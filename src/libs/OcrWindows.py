@@ -1,0 +1,81 @@
+"""OCR backend on Windows.Media.Ocr (WinRT), the engine the AHK OCR library used: a few ms a read.
+
+Two engines per language, created once: one for checks that run on a timer (background) and one for one-off
+reads. An engine runs one read at a time, so each has its own lock and a timer check never makes a macro
+read wait.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import threading
+
+import numpy as np
+
+from automaton_commons.libs.OcrResult import Line, Rect, Result, Word
+
+NAME = "Windows.Media.Ocr"
+DEFAULT_LANGUAGE = "en-US"
+
+
+class WindowsOcrBackend:
+    _engines: dict = {}
+    _locks: dict = {}
+    _locksGuard = threading.Lock()
+
+    @classmethod
+    def _Lock(cls, key: tuple) -> threading.Lock:
+        with cls._locksGuard:
+            return cls._locks.setdefault(key, threading.Lock())
+
+    # Caller holds the key's lock.
+    @classmethod
+    def _GetEngine(cls, key: tuple):
+        if key not in cls._engines:
+            from winrt.windows.globalization import Language
+            from winrt.windows.media.ocr import OcrEngine
+            engine = OcrEngine.try_create_from_language(Language(key[1]))
+            if engine is None:
+                raise OSError(f"Windows OCR has no {key[1]} language installed (Settings > Time & language > Language)")
+            cls._engines[key] = engine
+        return cls._engines[key]
+
+    # Creating an engine takes a few ms; loaded here so the first read skips importing WinRT.
+    @classmethod
+    def Preload(cls) -> None:
+        for background in (False, True):
+            key = (background, DEFAULT_LANGUAGE)
+            with cls._Lock(key):
+                cls._GetEngine(key)
+
+    @classmethod
+    def Recognize(cls, image: np.ndarray, background: bool = False, language: str = DEFAULT_LANGUAGE) -> Result:
+        key = (background, language or DEFAULT_LANGUAGE)
+        bitmap = cls._Bitmap(image)
+        with cls._Lock(key):
+            engine = cls._GetEngine(key)
+            output = asyncio.run(cls._Read(engine, bitmap))
+        lines = [Line(line.text, [Word(word.text, cls._Rect(word.bounding_rect)) for word in line.words])
+                 for line in output.lines]
+        return Result(lines, output.text)
+
+    @staticmethod
+    async def _Read(engine, bitmap):
+        return await engine.recognize_async(bitmap)
+
+    @staticmethod
+    def _Bitmap(image: np.ndarray):
+        from winrt.windows.graphics.imaging import BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap
+        from winrt.windows.storage.streams import DataWriter
+        height, width = image.shape[:2]
+        bgra = np.empty((height, width, 4), dtype=np.uint8)
+        bgra[:, :, :3] = image[:, :, :3]
+        bgra[:, :, 3] = 255
+        writer = DataWriter()
+        writer.write_bytes(bgra.tobytes())
+        return SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.BGRA8, width, height,
+                                                      BitmapAlphaMode.PREMULTIPLIED)
+
+    @staticmethod
+    def _Rect(rect) -> Rect:
+        return Rect(int(rect.x), int(rect.y), int(rect.width), int(rect.height))

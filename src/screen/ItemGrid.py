@@ -1,0 +1,130 @@
+from automaton_commons.screen.ScrollShift import ScrollShift
+from automaton_commons.utils.Logger import Logger, LogLevel
+from automaton_commons.utils.QoLKey import QoLKey
+from yorha import MouseClick, MouseGetPos, MouseMove, Sleep
+from yorha import Win32Api as api
+
+
+def _Round(value: float) -> int:
+    """AHK Round: halves go away from zero."""
+    return int(value + 0.5) if (value >= 0) else -int(-value + 0.5)
+
+
+class ItemGrid:
+    MAX_SCROLL_BURSTS = 4
+    LEARN_WHEEL_NOTCHES = 0
+    WHEEL_DELTA = 120
+    WHEEL_EVENT_GAP_MS = 10
+    MOUSEEVENTF_WHEEL = 0x0800
+
+    # wheelNotches: notches that scroll about one row, or LEARN_WHEEL_NOTCHES to measure it on the first scroll.
+    def __init__(self, name: str, marker, firstTile, lastTile, columns: int, rows: int, hint: dict,
+                 wheelNotches: int) -> None:
+        self.name = name
+        self.marker = marker
+        self.firstTile = firstTile
+        self.lastTile = lastTile
+        self.columns = columns
+        self.rows = rows
+        self._hints = [hint]
+        self.wheelNotches = wheelNotches
+        # The tile this grid last clicked: other keys leave the cursor on their button, off the grid.
+        self._lastSelected: tuple[float, float] | None = None
+
+    def Hints(self) -> list:
+        return self._hints
+
+    def IsOnScreen(self):
+        return self.marker.IsOnScreen()
+
+    def Keys(self) -> dict:
+        return {
+            QoLKey.Up: lambda: self.Step(0, -1),
+            QoLKey.Left: lambda: self.Step(-1, 0),
+            QoLKey.Down: lambda: self.Step(0, 1),
+            QoLKey.Right: lambda: self.Step(1, 0),
+        }
+
+    # The tiles currently on screen; a grid whose size changes at runtime overrides this.
+    def Layout(self) -> dict:
+        return {"first": self.firstTile.GetCoords(), "last": self.lastTile.GetCoords(), "columns": self.columns,
+                "rows": self.rows}
+
+    def Step(self, dx: int, dy: int) -> None:
+        layout = self.Layout()
+        first = layout["first"]
+        last = layout["last"]
+        columns = layout["columns"]
+        pitchX = (last[0] - first[0]) / (columns - 1)
+        pitchY = (last[1] - first[1]) / (layout["rows"] - 1)
+
+        mouseX, mouseY = MouseGetPos()
+        if (not self._IsInside(mouseX, mouseY, first, last, pitchX, pitchY)) and (self._lastSelected is not None):
+            mouseX, mouseY = self._lastSelected
+        if not self._IsInside(mouseX, mouseY, first, last, pitchX, pitchY):
+            Logger.Log(f"{self.name}: mouse outside the grid, selecting the first tile", LogLevel.VERYVERBOSE)
+            self._Select(first[0], first[1])
+            return
+
+        column = _Round((mouseX - first[0]) / pitchX) + dx
+        if column >= columns:
+            column = 0
+            dy = 1
+        elif column < 0:
+            column = columns - 1
+            dy = -1
+        x = first[0] + (column * pitchX)
+        y = mouseY + (dy * pitchY)
+        if not self._IsClickable(y, first, last, pitchY):
+            y = self._ScrollIntoView(x, y, mouseY, first, last, pitchY)
+            if y == "":
+                return
+        self._Select(x, y)
+
+    @staticmethod
+    def _IsClickable(y, first, last, pitchY) -> bool:
+        return (y >= (first[1] - (pitchY / 4))) and (y <= (last[1] + (pitchY / 4)))
+
+    def _ScrollIntoView(self, x, targetY, mouseY, first, last, pitchY):
+        direction = 1 if (targetY > last[1]) else -1
+        top = _Round(first[1] - (pitchY / 2))
+        bottom = _Round(last[1] + (pitchY / 2))
+        for _ in range(ItemGrid.MAX_SCROLL_BURSTS):
+            learning = (self.wheelNotches == ItemGrid.LEARN_WHEEL_NOTCHES)
+            notches = 1 if learning else self.wheelNotches
+            before = ScrollShift.Capture(_Round(x), top, bottom)
+            self._Wheel(_Round(x), mouseY, direction, notches)
+            after = ScrollShift.WaitSettled(_Round(x), top, bottom)
+            shift = ScrollShift.Measure(before, after, direction, 0 if learning else pitchY)
+            Logger.Log(f"{self.name}: wheel {direction * notches} moved the list {shift} px", LogLevel.VERYVERBOSE)
+            if shift == 0:
+                return ""
+            if learning:
+                self.wheelNotches = max(1, _Round(pitchY / abs(shift)))
+                Logger.Log(f"{self.name}: one wheel notch scrolls {abs(shift)} px, using {self.wheelNotches} notches per row",
+                           LogLevel.DEBUG)
+            targetY -= shift
+            if self._IsClickable(targetY, first, last, pitchY):
+                return targetY
+        return ""
+
+    # One event per notch: Genshin scrolls one notch per wheel event whatever its delta.
+    # The gap keeps the events in separate frames so the game does not merge them.
+    @staticmethod
+    def _Wheel(x: int, y: int, direction: int, notches: int) -> None:
+        MouseMove(x, y, 0)
+        for index in range(notches):
+            if index > 0:
+                Sleep(ItemGrid.WHEEL_EVENT_GAP_MS)
+            api.mouseEvent(ItemGrid.MOUSEEVENTF_WHEEL, 0, 0, (-direction * ItemGrid.WHEEL_DELTA) & 0xFFFFFFFF, 0)
+
+    # Not the commons Click(): its 100 ms sleep makes walking the grid sluggish.
+    def _Select(self, x, y) -> None:
+        MouseClick("left", _Round(x), _Round(y), 1, 0)
+        self._lastSelected = (x, y)
+
+    @staticmethod
+    def _IsInside(x, y, first, last, pitchX, pitchY) -> bool:
+        insideX = (x >= (first[0] - (pitchX / 2))) and (x <= (last[0] + (pitchX / 2)))
+        insideY = (y >= (first[1] - (pitchY / 2))) and (y <= (last[1] + (pitchY / 2)))
+        return insideX and insideY

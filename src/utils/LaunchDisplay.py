@@ -1,0 +1,124 @@
+"""LaunchDisplay: the conf's launch_resolution, launch_display and launch_borderless as Unity
+command line args, plus a check that the game window really came up on that display.
+launch_display holds the monitor's device interface path (automaton_gui/displays.py), which
+survives Windows renumbering the screens.
+
+  args()          args for the game exe, "" when nothing is set; arms PlaceWindow() when a display is set
+  borderless()    launch_borderless is on
+  PlaceWindow()  once the game runs, moves its window onto the launch display if it opened on another one
+"""
+
+from __future__ import annotations
+
+import re
+
+from automaton_commons.screen.LibScreen import IsGameMinimized, _GameWinTitle
+from automaton_commons.utils import FileHelper as FileHelperModule
+from automaton_commons.utils.FileHelper import FileHelper
+from automaton_commons.utils.IniValidator import IniValidator
+from automaton_commons.utils.Logger import Logger, LogLevel
+from automaton_commons.utils.SettingsCache import SettingsCache
+from yorha import MonitorGet, MonitorGetCount, SetTimer, TickCount, WinExist, WinGetPos, WinMove
+
+EDD_GET_DEVICE_INTERFACE_NAME = 1
+
+
+class LaunchDisplay:
+    # Flags args() writes, with whether each takes a value. XxmiLaunchOptions strips these before adding its own.
+    FLAGS = {"screen-width": True, "screen-height": True, "screen-fullscreen": True, "popupwindow": False, "monitor": True}
+    WINDOW_WAIT_MS = 120000
+    SETTLE_MS = 3000
+    POLL_MS = 1000
+
+    _armed = False
+    _deadline = 0
+    _seenAt = 0
+
+    @classmethod
+    def Args(cls) -> str:
+        args = ""
+        size = re.match(r"^(\d+)x(\d+)$", str(cls._Conf("launch_resolution", "")))
+        if size:
+            args += f" -screen-width {size[1]} -screen-height {size[2]}"
+        if cls.Borderless():
+            args += " -screen-fullscreen 0 -popupwindow"
+        monitor = cls._MonitorIndex()
+        if monitor:
+            args += f" -monitor {monitor}"
+            cls._armed = True
+        return args.strip()
+
+    @classmethod
+    def Borderless(cls) -> bool:
+        return IniValidator.ValidateBool(cls._Conf("launch_borderless", 0))
+
+    @classmethod
+    def PlaceWindow(cls) -> None:
+        if not cls._armed:
+            return
+        cls._armed = False
+        cls._deadline = TickCount() + cls.WINDOW_WAIT_MS
+        cls._seenAt = 0
+        SetTimer(cls._TryPlace, cls.POLL_MS)
+
+    @classmethod
+    def _TryPlace(cls) -> None:
+        if TickCount() > cls._deadline:
+            Logger.Log("Launch display: the game window never showed up, not moving it", LogLevel.WARN)
+            SetTimer(cls._TryPlace, 0)
+            return
+        title = _GameWinTitle()
+        if (not title) or (not WinExist(title)) or IsGameMinimized():
+            return
+        # Unity creates the window and then resizes it, so let it settle before measuring
+        if not cls._seenAt:
+            cls._seenAt = TickCount()
+            return
+        if (TickCount() - cls._seenAt) < cls.SETTLE_MS:
+            return
+        SetTimer(cls._TryPlace, 0)
+        monitor = cls._MonitorIndex()
+        if not monitor:
+            return
+        left, top, right, bottom = MonitorGet(monitor)
+        x, y, w, h = WinGetPos(title)
+        centerX = x + (w // 2)
+        centerY = y + (h // 2)
+        if (centerX >= left) and (centerX < right) and (centerY >= top) and (centerY < bottom):
+            Logger.Log(f"Launch display: the game opened on monitor {monitor}", LogLevel.DEBUG)
+            return
+        WinMove(left + (((right - left) - w) // 2), top + (((bottom - top) - h) // 2), None, None, title)
+        Logger.Log(f"Launch display: moved the game window to monitor {monitor}", LogLevel.INFO)
+
+    # 1-based MonitorGet index of the conf's launch display, 0 when none is set or it is not connected.
+    @classmethod
+    def _MonitorIndex(cls) -> int:
+        path = str(cls._Conf("launch_display", ""))
+        if path == "":
+            return 0
+        names = cls._MonitorNames()
+        for index in range(1, MonitorGetCount() + 1):
+            if (index <= len(names)) and (cls._DevicePath(names[index - 1]).lower() == path.lower()):
+                return index
+        Logger.Log("Launch display is not connected, the game picks its own: " + path, LogLevel.WARN)
+        return 0
+
+    # MonitorGetName for every monitor, in EnumDisplayMonitors order like MonitorGet.
+    @staticmethod
+    def _MonitorNames() -> list[str]:
+        import win32api
+        return [win32api.GetMonitorInfo(handle[0])["Device"] for handle in win32api.EnumDisplayMonitors()]
+
+    # Monitor device interface path of a GDI display name like \\.\DISPLAY1.
+    @staticmethod
+    def _DevicePath(gdiName: str) -> str:
+        import win32api
+        try:
+            device = win32api.EnumDisplayDevices(gdiName, 0, EDD_GET_DEVICE_INTERFACE_NAME)
+        except win32api.error:
+            return ""
+        return device.DeviceID
+
+    @staticmethod
+    def _Conf(key: str, default):
+        return SettingsCache.Read(FileHelper.GetConfFileLocation(), FileHelperModule.Ini.Config.Section.GENERAL, key, default)

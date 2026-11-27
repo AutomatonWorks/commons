@@ -1,0 +1,49 @@
+"""Manifest: <App.name>.manifest.json next to the conf, the only place Ultra-Automaton
+learns this automaton's launch modes and macros from. Written on every start;
+started with EXPORT_ARG the automaton writes it and exits before anything else.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+from automaton_commons.utils import FileHelper as FileHelperModule
+from automaton_commons.utils.AppVersion import AppVersion
+from automaton_commons.utils.FileHelper import FileHelper
+from automaton_commons.utils.Logger import Logger, LogLevel
+
+
+class Manifest:
+    # Bump when the file's shape changes, Ultra compares it with the version it expects.
+    VERSION = 2
+    EXPORT_ARG = "--export-manifest"
+
+    @classmethod
+    def Build(cls, launchOptions, macroMenu, lockClass) -> dict:
+        return {
+            "manifest_version": cls.VERSION,
+            "app": FileHelperModule.App.name,
+            "app_version": AppVersion.Get(),
+            "commons_version": AppVersion.Commons(),
+            "launch_modes": launchOptions.ManifestJson(),
+            "macros": macroMenu.ManifestJson(),
+            "locks": lockClass.CatalogJson(),
+        }
+
+    @classmethod
+    def Export(cls, launchOptions, macroMenu, lockClass) -> None:
+        text = json.dumps(cls.Build(launchOptions, macroMenu, lockClass), ensure_ascii=False, separators=(",", ":"))
+        path = FileHelper.GetManifestFileLocation()
+        # written aside and moved in, so Ultra never reads half a file
+        try:
+            with open(path + ".tmp", "w", encoding="utf-8", newline="") as tmpFile:
+                tmpFile.write(text)
+            os.replace(path + ".tmp", path)
+        except OSError as e:
+            Logger.Log("Could not write the manifest: " + str(e), LogLevel.WARN)
+
+    @classmethod
+    def IsExportRun(cls) -> bool:
+        return (len(sys.argv) >= 2) and (sys.argv[1].lower() == cls.EXPORT_ARG)

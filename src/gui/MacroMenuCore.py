@@ -1,0 +1,127 @@
+"""MacroMenuCore: the macro launcher's data + dispatch. sections() is per game (@host):
+  [{title, cols, rows?, items: [{id, run, menuRun?, label?, gui?, stagePicker?, visible?}]}]
+  id          what Ultra and remoteMacro match on, never shown when a label is set
+  menuRun     replaces run when the user picked the macro in this menu (remote runs keep run)
+  rows        buttons per row, otherwise cols per row
+  visible     function returning false to leave the button out of the menu (its row shrinks), still in the manifest
+  gui         true when the macro opens an interactive GUI, so it can't run unattended
+  stagePicker "combat" | "interactive" when Ultra has its own stage picker for it
+"""
+
+from __future__ import annotations
+
+import threading
+
+from automaton_commons.gui.GuiBridge import GuiBridge
+from automaton_commons.gui.StatusOverlay import StatusOverlay
+from automaton_commons.LibCommon import ActivateGame
+from automaton_commons.utils.Logger import Logger, LogLevel
+
+# @host: the game's config_block(), assigned by the game's main.
+configBlock = None
+
+
+class MacroMenuCore:
+
+    _showing = False
+    # Home can fire again from another thread while the menu is open.
+    _showingLock = threading.Lock()
+
+    # true to show the account / preset stage / skip picker row above the sections
+    PresetRow = False
+
+    @classmethod
+    def Sections(cls) -> list[dict]:
+        raise NotImplementedError
+
+    @staticmethod
+    def _Label(item: dict) -> str:
+        return item["label"] if ("label" in item) else item["id"]
+
+    # The "macros" list of the manifest Ultra-Automaton reads.
+    @classmethod
+    def ManifestJson(cls) -> list[dict]:
+        macros = []
+        for section in cls.Sections():
+            for item in section["items"]:
+                macros.append({
+                    "id": item["id"], "label": cls._Label(item), "section": section["title"],
+                    "needs_gui": bool(item.get("gui", False)), "stage_picker": item.get("stagePicker"),
+                })
+        return macros
+
+    @classmethod
+    def RunById(cls, id_: str) -> None:
+        cls._Start(id_)
+
+    # Open the macro menu (blocking) and run whatever the user picks.
+    # Any macro_chosen reply runs the macro right away; any other reply = dismissed.
+    @classmethod
+    def Show(cls) -> None:
+        if not GuiBridge.IsConnected():
+            Logger.Log("GUI host not connected; cannot open the macro menu.", LogLevel.WARN)
+            return
+        # Guard against re-opening the menu while it is already on screen (Home
+        # can fire again during the blocking request). Released before dispatch
+        # so the macro itself does not lock out a fresh Home press. A press while
+        # it is open brings it back in front of the game instead.
+        with cls._showingLock:
+            alreadyShowing = cls._showing
+            cls._showing = True
+        if alreadyShowing:
+            GuiBridge.ActivateHostWindow()
+            return
+        try:
+            if "macro_refresh" not in GuiBridge.OnNotify:
+                GuiBridge.OnNotify["macro_refresh"] = lambda data: GuiBridge.Send(
+                    "macro_sections", {"sections": cls._SectionsJson(), "config": configBlock()})
+            payload = cls._Payload()
+            reply = GuiBridge.RequestWhileShown("show_macro", payload)
+        finally:
+            cls._showing = False
+
+        if GuiBridge.JsonStr(reply, "type") != "macro_chosen":
+            return
+        id_ = GuiBridge.JsonStr(reply, "id")
+        Logger.Log("Macro chosen: " + id_, LogLevel.DEBUG)
+        cls._Start(id_, True)
+
+    # ---- internals ------------------------------------------------------------
+
+    @classmethod
+    def _Payload(cls) -> dict:
+        return {"sections": cls._SectionsJson(), "preset_row": bool(cls.PresetRow), "config": configBlock()}
+
+    @classmethod
+    def _SectionsJson(cls) -> list[dict]:
+        sections = []
+        for section in cls.Sections():
+            items = []
+            rows = list(section.get("rows", []))
+            rowIndex = 0
+            rowSlot = 0
+            for item in section["items"]:
+                rowSlot += 1
+                while (len(rows) > rowIndex) and (rowSlot > section["rows"][rowIndex]):
+                    rowIndex += 1
+                    rowSlot = 1
+                isVisible = item.get("visible", lambda: True)
+                if not isVisible():
+                    if len(rows) > rowIndex:
+                        rows[rowIndex] -= 1
+                    continue
+                items.append({"id": item["id"], "label": cls._Label(item)})
+            sections.append({"title": section["title"], "columns": section["cols"],
+                             "rows": [count for count in rows if count > 0], "items": items})
+        return sections
+
+    @classmethod
+    def _Start(cls, id_: str, fromMenu: bool = False) -> None:
+        ActivateGame()
+        for section in cls.Sections():
+            for item in section["items"]:
+                if item["id"].lower() == id_.lower():
+                    action = item["menuRun"] if (fromMenu and ("menuRun" in item)) else item["run"]
+                    StatusOverlay.RunMacro(cls._Label(item), action)
+                    return
+        raise RuntimeError("This macro isn't implemented yet: " + id_)

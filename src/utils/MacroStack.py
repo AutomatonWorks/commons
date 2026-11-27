@@ -1,0 +1,146 @@
+"""MacroStack: the macros running right now, outermost first, with the current step and lock text.
+StatusOverlay forwards its RunMacro / step / SetLock here and draws what this holds.
+
+  RunMacro(label, fn)     runs fn as the active macro; a nested call shows up as the step.
+  step(text)               current step under the macro name.
+  SetLock(text)           lock text, cleared when the outermost macro ends.
+  running()                true while a macro runs.
+  label() / StartTick()   the outermost macro's label and start tick.
+  StepText() / lock_text() what step and SetLock last set.
+
+The outermost macro runs on the macro thread: a call from any other thread (hotkeys, the GUI)
+starts it there and returns at once, and is refused while another macro runs. Nested calls come
+from the macro thread itself and run in place, as in the AHK version.
+"""
+
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass
+from typing import Callable
+
+from automaton_commons.gui.OverlayNotice import OverlayNotice
+from automaton_commons.screen.ScreenNav import ScreenNavError
+from automaton_commons.utils.Logger import Logger, LogLevel
+from automaton_commons.utils.ModsToggle import ModsToggle
+from automaton_commons.utils.PerfTimer import PerfTimer
+from automaton_commons.utils.SettingsCache import SettingsCache
+from yorha import ClearMacroTimers, ClearStop, IsMacroThread, MacroStopped, MarkMacroThread, TickCount
+
+# @host: the game's report class, assigned by the game's main before any macro runs.
+GlobalReport = None
+
+
+@dataclass(slots=True)
+class _Entry:
+    label: str
+    start: int
+    outerStep: str
+
+
+class MacroStack:
+    _macros: list[_Entry] = []
+    _step = ""
+    _lockText = ""
+    _thread: threading.Thread | None = None
+    _startLock = threading.Lock()
+
+    @classmethod
+    def RunMacro(cls, label: str, fn: Callable[[], object]):
+        if IsMacroThread():
+            return cls._RunOnMacroThread(label, fn)
+        with cls._startLock:
+            if cls.Running() or ((cls._thread is not None) and cls._thread.is_alive()):
+                Logger.Log(f"{label} not started: {cls.Label()} is still running", LogLevel.INFO)
+                return None
+            cls._thread = threading.Thread(target=cls._MacroThread, args=(label, fn, PerfTimer.Counter()), name="macro", daemon=True)
+            cls._thread.start()
+        return None
+
+    @classmethod
+    def _MacroThread(cls, label: str, fn: Callable[[], object], queuedAt: int) -> None:
+        MarkMacroThread()
+        # A stop stays raised until the next macro starts, so a combat loop still running on the
+        # macro-timers thread meets it at its next wait instead of carrying on after the stop.
+        ClearStop()
+        ClearMacroTimers()
+        try:
+            cls._RunOnMacroThread(label, fn, queuedAt)
+        except MacroStopped:
+            Logger.Log(f"{label} stopped", LogLevel.INFO)
+        except Exception as error:
+            Logger.Log(f"{label} failed: {error!r}", LogLevel.ERROR)
+            Logger.LogException(error)
+
+    @classmethod
+    def _RunOnMacroThread(cls, label: str, fn: Callable[[], object], queuedAt: int = 0):
+        outerStep = cls._step
+        outermost = len(cls._macros) == 0
+        if outermost:
+            SettingsCache.Invalidate()
+        else:
+            cls._step = label
+        cls._macros.append(_Entry(label, TickCount(), outerStep))
+        try:
+            if outermost:
+                perf = PerfTimer(f"{label} start")
+                if queuedAt:
+                    perf.Note("key to macro thread", PerfTimer.ToMs(PerfTimer.Counter() - queuedAt))
+                ModsToggle.Begin()
+                perf.Lap("ModsToggle.begin")
+                perf.Done()
+            return fn()
+        except ScreenNavError as navErr:
+            if not outermost:
+                raise
+            Logger.Log(str(navErr), LogLevel.ERROR)
+            GlobalReport.AddError(navErr)
+            GlobalReport.EndReport()
+        finally:
+            entry = cls._macros.pop()
+            if len(cls._macros) == 0:
+                cls._step = ""
+                cls._lockText = ""
+                OverlayNotice.Dismiss()
+                ModsToggle.End()
+            else:
+                cls._step = entry.outerStep
+        return None
+
+    @classmethod
+    def Step(cls, text: str) -> None:
+        cls._step = text
+
+    @classmethod
+    def SetLock(cls, text: str) -> None:
+        cls._lockText = text
+
+    # Waits for the macro thread to end (after a stop); False when it is still running at the timeout.
+    @classmethod
+    def WaitUntilStopped(cls, timeoutMs: int) -> bool:
+        thread = cls._thread
+        if thread is None:
+            return True
+        thread.join(timeoutMs / 1000)
+        return not thread.is_alive()
+
+    @classmethod
+    def Running(cls) -> bool:
+        return len(cls._macros) > 0
+
+    @classmethod
+    def Label(cls) -> str:
+        macros = cls._macros
+        return macros[0].label if (len(macros) > 0) else ""
+
+    @classmethod
+    def StartTick(cls) -> int:
+        return cls._macros[0].start
+
+    @classmethod
+    def StepText(cls) -> str:
+        return cls._step
+
+    @classmethod
+    def LockText(cls) -> str:
+        return cls._lockText
