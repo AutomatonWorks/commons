@@ -71,7 +71,6 @@ class DevMode:
     @classmethod
     def RegisterHotkeys(cls, testFunction) -> None:
         from automaton_commons.LibCommon import ShowPixelInfo
-        from automaton_commons.tools.KeyRecorder import KeyRecorder
         if not cls.IsEnabled():
             return
         devHotkeys = [
@@ -80,5 +79,7 @@ class DevMode:
             {"name": "CaptureOverlayHK", "default": "!c", "opt": "P10 T1", "func": lambda *_: DevMode.ToggleCaptureOverlay()},
         ]
         if not FileHelper.A_IS_COMPILED:
+            # the exe leaves the dev tools out
+            from automaton_commons.tools.KeyRecorder import KeyRecorder
             devHotkeys.append({"name": "KeyRecorderHK", "default": "ScrollLock", "opt": "P0 T1", "func": lambda *_: KeyRecorder.Toggle()})
         IniValidator.MakeHotkey(devHotkeys, _DevSection())

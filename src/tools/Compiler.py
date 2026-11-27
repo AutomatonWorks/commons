@@ -9,6 +9,9 @@ Run from the game repo's root, in its environment (PyInstaller is a dev dependen
 The exe unpacks itself to a temporary folder on every start and keeps its data (conf, accounts, sav, logs) next to
 itself, like the AHK compiled build. The game comes from the pyproject's only [project.scripts] entry
 ("package.Module:Function") and its name from the game's Constants.App.name.
+
+The exe is for players: it carries only the code the game imports, never the dev tools, the test fixtures or the
+libraries only those use.
 """
 
 from __future__ import annotations
@@ -16,19 +19,62 @@ from __future__ import annotations
 import argparse
 import importlib
 import importlib.util
-import os
 import shutil
 import sys
 import tomllib
 from datetime import date
+from fnmatch import fnmatch
 from pathlib import Path
 
 SHARED_PACKAGES = ("automaton_commons", "automaton_gui", "yorha")
 # Loaded by file path (automaton_gui.Inischema.FindSchema), so it must exist on disk inside the exe too
 FILE_LOADED_MODULES = ("IniGenerator.py",)
-THIRD_PARTY_DATA = ("rapidocr",)
-# Pulled in by dependencies but never used by the automatons
-EXCLUDED_MODULES = ("tkinter",)
+
+# Modules the exe never runs; excluded so no import, conditional or not, drags them in.
+# Our own dev-only code: this compiler, the key recorder and the shared pytest fixtures
+DEV_MODULES = ("automaton_commons.tools", "automaton_gui.Testing")
+# Test and build libraries
+DEV_LIBRARIES = ("pytest", "_pytest", "pluggy", "PyInstaller", "setuptools", "pkg_resources", "pip", "pygments")
+# The exe is Windows-only and reads text with Windows.Media.Ocr; the rapidocr backend is for other systems
+NON_WINDOWS_MODULES = ("automaton_commons.libs.OcrRapid", "rapidocr", "onnxruntime", "cv2")
+UNUSED_STDLIB = ("tkinter", "_tkinter")
+
+# Qt files the widgets never load (paths inside the exe). KeyNames loads the qtbase_*.qm translations, so they stay.
+UNUSED_QT_FILES = (
+    # the software OpenGL fallback; the widgets never draw through OpenGL
+    "PySide6/opengl32sw.dll", "PySide6/Qt6OpenGL.dll",
+    # the virtual keyboard input plugin, which drags in Qt Quick and QML
+    "PySide6/plugins/platforminputcontexts/*", "PySide6/Qt6VirtualKeyboard.dll", "PySide6/Qt6Quick.dll",
+    "PySide6/Qt6Qml*.dll",
+    # image formats the app never reads: it ships png, ico and svg, and bmp is built into Qt
+    "PySide6/plugins/imageformats/qgif.dll", "PySide6/plugins/imageformats/qicns.dll",
+    "PySide6/plugins/imageformats/qjpeg.dll", "PySide6/plugins/imageformats/qpdf.dll", "PySide6/Qt6Pdf.dll",
+    "PySide6/plugins/imageformats/qtga.dll", "PySide6/plugins/imageformats/qtiff.dll",
+    "PySide6/plugins/imageformats/qwbmp.dll", "PySide6/plugins/imageformats/qwebp.dll",
+    # platforms other than the Windows desktop one, touch input, and TLS: QtNetwork only serves the local
+    # single-instance socket
+    "PySide6/plugins/platforms/qdirect2d.dll", "PySide6/plugins/platforms/qminimal.dll",
+    "PySide6/plugins/platforms/qoffscreen.dll", "PySide6/plugins/generic/*", "PySide6/plugins/tls/*",
+    "PySide6/plugins/networkinformation/*",
+    # Qt's other catalogs: Qt Help and the qt_* bundles
+    "PySide6/translations/qt_*",
+    # left behind by the excluded tkinter
+    "tcl*.dll", "tk*.dll", "_tcl_data/*", "_tk_data/*",
+)
+
+SPEC = """\
+from automaton_commons.tools.Compiler import ShippedOnly
+
+a = Analysis({scripts!r}, pathex={pathex!r}, datas={datas!r}, excludes={excludes!r})
+a.binaries = ShippedOnly(a.binaries)
+a.datas = ShippedOnly(a.datas)
+pyz = PYZ(a.pure)
+exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], name={name!r}, console={console!r}, uac_admin={uacAdmin!r},
+          icon={icon!r}, version={version!r},
+          # UPX, when installed, breaks Qt DLLs
+          upx=False)
+"""
+
 COMPANY = "AutomatonWorks"
 VERSION_INFO = """\
 VSVersionInfo(
@@ -48,6 +94,12 @@ VSVersionInfo(
     ],
 )
 """
+
+
+def ShippedOnly(entries: list[tuple]) -> list[tuple]:
+    """Drops the UNUSED_QT_FILES from an Analysis TOC; the spec calls it on the binaries and the datas."""
+    return [entry for entry in entries
+            if not any(fnmatch(entry[0].replace("\\", "/"), pattern) for pattern in UNUSED_QT_FILES)]
 
 
 def _EntryPoint(root: Path) -> tuple[str, str, str]:
@@ -76,26 +128,13 @@ def _Stage(packages: list[str], staging: Path) -> None:
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
 
 
-def _DataFiles(staging: Path, packages: list[str]) -> list[str]:
-    arguments = []
+def _DataFiles(staging: Path, packages: list[str]) -> list[tuple[str, str]]:
+    datas = []
     for package in packages:
         for path in (staging / package).rglob("*"):
             if path.is_file() and ((path.suffix != ".py") or (path.name in FILE_LOADED_MODULES)):
-                target = path.parent.relative_to(staging).as_posix()
-                arguments += ["--add-data", f"{path}{os.pathsep}{target}"]
-    return arguments
-
-
-def _HiddenImports(staging: Path, packages: list[str]) -> list[str]:
-    """Every module of the packages, since some are only reached through lazy imports."""
-    arguments = []
-    for package in packages:
-        for path in (staging / package).rglob("*.py"):
-            parts = path.relative_to(staging).with_suffix("").parts
-            if parts[-1] == "__init__":
-                parts = parts[:-1]
-            arguments += ["--hidden-import", ".".join(parts)]
-    return arguments
+                datas.append((str(path), path.parent.relative_to(staging).as_posix()))
+    return datas
 
 
 def _VersionFile(root: Path, build: Path, name: str) -> Path:
@@ -108,7 +147,7 @@ def _VersionFile(root: Path, build: Path, name: str) -> Path:
     return path
 
 
-def _Arguments(options: argparse.Namespace, root: Path, game: dict) -> list[str]:
+def _WriteSpec(options: argparse.Namespace, root: Path, game: dict) -> Path:
     build = root / "build" / "compiler"
     staging = build / "staging"
     packages = [game["package"], *SHARED_PACKAGES]
@@ -116,23 +155,15 @@ def _Arguments(options: argparse.Namespace, root: Path, game: dict) -> list[str]
     launcher = build / f"{game['name']}.py"
     launcher.write_text(f"from {game['module']} import {game['function']}\n\nraise SystemExit({game['function']}())\n",
                         encoding="utf-8")
-    arguments = [
-        str(launcher), "--name", game["name"], "--onefile", "--noconfirm", "--clean",
-        # UPX, when installed, breaks Qt and onnxruntime DLLs
-        "--noupx",
-        "--console" if options.console else "--windowed",
-        "--icon", str(staging / game["package"] / ".img" / "game.ico"),
-        "--version-file", str(_VersionFile(root, build, game["name"])),
-        "--paths", str(staging),
-        "--distpath", str(root / ".compiled"), "--workpath", str(build / "work"), "--specpath", str(build),
-    ]
-    if not options.noAdmin:
-        arguments.append("--uac-admin")
-    for package in THIRD_PARTY_DATA:
-        arguments += ["--collect-data", package]
-    for module in EXCLUDED_MODULES:
-        arguments += ["--exclude-module", module]
-    return arguments + _DataFiles(staging, packages) + _HiddenImports(staging, packages)
+    spec = build / f"{game['name']}.spec"
+    spec.write_text(SPEC.format(
+        scripts=[str(launcher)], pathex=[str(staging)], datas=_DataFiles(staging, packages),
+        excludes=[*DEV_MODULES, *DEV_LIBRARIES, *NON_WINDOWS_MODULES, *UNUSED_STDLIB],
+        name=game["name"], console=options.console, uacAdmin=(not options.noAdmin),
+        icon=str(staging / game["package"] / ".img" / "game.ico"),
+        version=str(_VersionFile(root, build, game["name"])),
+    ), encoding="utf-8")
+    return spec
 
 
 def Main() -> int:
@@ -146,7 +177,9 @@ def Main() -> int:
     game = {"package": package, "module": module, "function": function, "name": name}
     from PyInstaller.__main__ import run
 
-    run(_Arguments(options, root, game))
+    spec = _WriteSpec(options, root, game)
+    run([str(spec), "--noconfirm", "--clean",
+         "--distpath", str(root / ".compiled"), "--workpath", str(root / "build" / "compiler" / "work")])
     print(f"Built {root / '.compiled' / (name + '.exe')}")
     return 0
 
