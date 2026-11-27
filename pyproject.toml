@@ -8,9 +8,10 @@ dependencies = [
     "automaton-gui",
     "yorha",
     "numpy>=2.3",
-    "onnxruntime>=1.32.0",
+    # the OCR backend for systems without Windows.Media.Ocr
+    "onnxruntime>=1.32.0; sys_platform != 'win32'",
     "pywin32>=306; sys_platform == 'win32'",
-    "rapidocr>=3.10.0",
+    "rapidocr>=3.10.0; sys_platform != 'win32'",
     "winrt-runtime>=4.2.1; sys_platform == 'win32'",
     "winrt-Windows.Foundation>=10.0.28000.2957; sys_platform == 'win32'",
     "winrt-Windows.Globalization>=10.0.28000.2957; sys_platform == 'win32'",
@@ -29,6 +30,9 @@ automaton_commons = ["VERSION"]
 [dependency-groups]
 dev = [
     "complexipy>=9.0.0",
+    # test_Ocr compares both OCR backends on Windows too
+    "onnxruntime>=1.32.0",
+    "rapidocr>=3.10.0",
     "pytest>=8",
     "ruff>=0.8",
     # the commons tests run against ZZZ, the only game so far
