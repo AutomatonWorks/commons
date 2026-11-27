@@ -269,45 +269,68 @@ class LibOCR:
     # OCRs a screen rect and returns the {x,y,w,h} of whichever card text best matches expectedName.
     @classmethod
     def LocateCardBlock(cls, x, y, w, h, expectedName: str, threshold: float = 0.30, scales=DEFAULT_SCALES):
-        normalizedName = cls.NormalizeName(expectedName)
-
         for scale in scales:
-            result = OCR.FromRect(x, y, w, h, {"scale": scale, "lang": "en-us"})
-            if (not result) or (len(result.lines) == 0):
-                continue
-            Logger.Log("-- Detected OCR text: " + result.text, LogLevel.VERBOSE)
-
-            avgH = 0
-            for line in result.lines:
-                avgH += line.h
-            avgH = avgH // len(result.lines)
-
-            def CompareFunc(p1, p2, avgH=avgH):
-                overlapX = (p1.x < (p2.x + p2.w)) and ((p1.x + p1.w) > p2.x)
-                return overlapX and (abs(p1.y - p2.y) < (avgH * 2.5))
-
-            blocks = OCR.Cluster(result.lines, -1, -1, 1, CompareFunc)
-
-            bestRect = None
-            bestScore = 1.0
-            for block in blocks:
-                lines = block.words
-                OCR.SortArray(lines, "N", "y")
-                blockText = ""
-                for line in lines:
-                    blockText += line.text + " "
-                normalizedOCR = cls.NormalizeName(blockText)
-                if normalizedOCR == "":
-                    continue
-                if (normalizedOCR == normalizedName) or (normalizedName in normalizedOCR):
-                    return block.boundingRect
-                score = cls.Score(normalizedOCR, normalizedName)
-                if score < bestScore:
-                    bestScore = score
-                    bestRect = block.boundingRect
-            if (bestRect is not None) and (bestScore <= threshold):
-                return bestRect
+            blocks = cls._ReadCardBlocksAt(x, y, w, h, scale)
+            rect = cls.MatchCardBlock(blocks, expectedName, threshold)
+            if rect:
+                return rect
         return False
+
+    # The cards of a screen rect as (normalized text, {x,y,w,h}) pairs, left to right, from the first scale
+    # that reads any text; [] when none does.
+    @classmethod
+    def ReadCardBlocks(cls, x, y, w, h, scales=DEFAULT_SCALES) -> list:
+        for scale in scales:
+            blocks = cls._ReadCardBlocksAt(x, y, w, h, scale)
+            if blocks:
+                return blocks
+        return []
+
+    # The {x,y,w,h} of the card in blocks whose text holds expectedName, exactly or fuzzily within threshold.
+    @classmethod
+    def MatchCardBlock(cls, blocks: list, expectedName: str, threshold: float = 0.30):
+        normalizedName = cls.NormalizeName(expectedName)
+        bestRect = None
+        bestScore = 1.0
+        for normalizedOCR, rect in blocks:
+            if (normalizedOCR == normalizedName) or (normalizedName in normalizedOCR):
+                return rect
+            score = cls.Score(normalizedOCR, normalizedName)
+            if score < bestScore:
+                bestScore = score
+                bestRect = rect
+        if (bestRect is not None) and (bestScore <= threshold):
+            return bestRect
+        return False
+
+    @classmethod
+    def _ReadCardBlocksAt(cls, x, y, w, h, scale) -> list:
+        result = OCR.FromRect(x, y, w, h, {"scale": scale, "lang": "en-us"})
+        if (not result) or (len(result.lines) == 0):
+            return []
+        Logger.Log("-- Detected OCR text: " + result.text, LogLevel.VERBOSE)
+
+        avgH = 0
+        for line in result.lines:
+            avgH += line.h
+        avgH = avgH // len(result.lines)
+
+        def CompareFunc(p1, p2, avgH=avgH):
+            overlapX = (p1.x < (p2.x + p2.w)) and ((p1.x + p1.w) > p2.x)
+            return overlapX and (abs(p1.y - p2.y) < (avgH * 2.5))
+
+        blocks = []
+        for block in OCR.Cluster(result.lines, -1, -1, 1, CompareFunc):
+            lines = block.words
+            OCR.SortArray(lines, "N", "y")
+            blockText = ""
+            for line in lines:
+                blockText += line.text + " "
+            normalizedOCR = cls.NormalizeName(blockText)
+            if normalizedOCR != "":
+                blocks.append((normalizedOCR, block.boundingRect))
+        blocks.sort(key=lambda pair: pair[1].x)
+        return blocks
 
     # LocateCardBlock with a settle-and-retry loop, for screens that may still be mid-animation.
     @classmethod
