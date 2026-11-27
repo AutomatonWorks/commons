@@ -211,11 +211,11 @@ class AppBootstrap:
             if Suspended():
                 cls._SetTrayIcon("game.ico")
                 Suspend(False)
-                Logger.Log("Game active: hotkeys on", LogLevel.DEBUG)
+                Logger.Log("Game active: hotkeys on", LogLevel.VERBOSE)
         elif not Suspended():
             cls._SetTrayIcon("suspend.ico")
             Suspend(True)
-            Logger.Log("Game not active: hotkeys suspended", LogLevel.DEBUG)
+            Logger.Log("Game not active: hotkeys suspended", LogLevel.VERBOSE)
 
     # Windows drops a low-level hook that answers too slowly; without it no hotkey fires. Elevated runs
     # only: a hook without admin rights never sees input aimed at elevated windows, which looks the same.
