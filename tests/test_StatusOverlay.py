@@ -3,12 +3,14 @@ import threading
 import types
 
 import pytest
+from HostStubs import App, Ini
 from PySide6.QtWidgets import QApplication
 
 from automaton_commons.gui import OverlayAccountCell
 from automaton_commons.gui import StatusOverlay as StatusOverlayModule
 from automaton_commons.gui.StatusOverlay import StatusOverlay
 from automaton_commons.i18n import Locale
+from automaton_commons.i18n.LangCommons_en import LangCommons_en
 from automaton_commons.screen.ResolutionWatch import ResolutionWatch
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.AccountSettings import AccountSettings
@@ -20,8 +22,6 @@ from automaton_commons.utils.Logger import Logger
 from automaton_commons.utils.MacroStack import MacroStack, _Entry
 from automaton_commons.utils.ModsToggle import ModsToggle
 from yorha import TickCount
-from zzz_automaton import Constants
-from zzz_automaton.i18n.Lang_en import Lang_en
 
 GAME_RECT = (100, 50, 1920, 1080)
 
@@ -34,9 +34,9 @@ def _FakeModule(monkeypatch, name, className, **methods):
 
 @pytest.fixture
 def overlay(qapp, monkeypatch):
-    monkeypatch.setattr(FileHelperModule, "App", Constants.App)
-    monkeypatch.setattr(FileHelperModule, "Ini", Constants.Ini)
-    monkeypatch.setattr(Locale, "Lang_en", Lang_en)
+    monkeypatch.setattr(FileHelperModule, "App", App)
+    monkeypatch.setattr(FileHelperModule, "Ini", Ini)
+    monkeypatch.setattr(Locale, "Lang_en", LangCommons_en)
     monkeypatch.setattr(AppVersion, "Get", staticmethod(lambda: "1.2.3"))
     _FakeModule(monkeypatch, "automaton_commons.utils.boss_key", "BossKey", register_hotkey=lambda: None)
     _FakeModule(monkeypatch, "automaton_commons.utils.game_audio", "GameAudio", register_hotkey=lambda: None, muted=lambda: "")

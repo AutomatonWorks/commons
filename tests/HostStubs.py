@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import pytest
 
+from automaton_gui.FakeGame.GameConf import APP_NAME
+
 
 class App:
-    name = "Test-Automaton"
+    name = APP_NAME
     gameExecutable = ""
     ZOOM_AMOUNT = 50
     exclamationColor = "0xFF0100"
@@ -20,16 +22,17 @@ class Ini:
             ACCOUNT = "Account"
 
     class Config:
-        NAME = "Test-Automaton"
+        NAME = APP_NAME
 
         class Section:
             GENERAL = "General"
+            EVENT_REMINDERS = "EventReminders"
             HOTKEYS = "Hotkeys"
             GAME_KEYS = "GameKeys"
             DEV = "Dev"
 
     class Save:
-        NAME = "Test-Automaton"
+        NAME = APP_NAME
 
 
 class ResetRules:
@@ -43,7 +46,8 @@ class ResetRules:
 def host(tmp_path, monkeypatch):
     """The data folder in tmp_path and the game's constants assigned, like the game's main does."""
     from automaton_commons import LibCommon
-    from automaton_commons.utils import DevMode, FileHelper as FileHelperModule, IniValidator
+    from automaton_commons.utils import DevMode, IniValidator
+    from automaton_commons.utils import FileHelper as FileHelperModule
     from automaton_commons.utils.FileHelper import FileHelper
     from automaton_commons.utils.Logger import Logger
     from automaton_commons.utils.SettingsCache import SettingsCache
@@ -54,7 +58,7 @@ def host(tmp_path, monkeypatch):
     monkeypatch.setattr(IniValidator, "ResetRules", ResetRules)
     monkeypatch.setattr(FileHelper, "dataDir", str(tmp_path))
     monkeypatch.setattr(FileHelper, "logDir", str(tmp_path / ".logs"))
-    monkeypatch.setattr(DevMode, "CONF_FILE", str(tmp_path / "Test-Automaton.conf"))
+    monkeypatch.setattr(DevMode, "CONF_FILE", str(tmp_path / f"{APP_NAME}.conf"))
     SettingsCache.Invalidate()
     yield tmp_path
     Logger.CloseLog()

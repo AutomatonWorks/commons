@@ -10,6 +10,8 @@ if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
 
+from HostStubs import App  # noqa: E402
+
 from automaton_commons.utils import Logger as LoggerModule  # noqa: E402
 from automaton_commons.utils.FileHelper import FileHelper  # noqa: E402
 from automaton_commons.utils.Logger import Logger, LogLevel, LogRotation  # noqa: E402
@@ -70,6 +72,6 @@ def test_RotationZipsTheLogAndStartsANewOne(host, monkeypatch):
     archive = FileHelper.GetLogZipLocation(1)
     assert os.path.exists(archive)
     with zipfile.ZipFile(archive) as zipped:
-        assert zipped.namelist() == ["Test-Automaton.log"]
+        assert zipped.namelist() == [f"{App.name}.log"]
     lines = LogLines()
     assert len(lines) == 0

@@ -40,19 +40,12 @@ dev = [
     "rapidocr>=3.10.0",
     "pytest>=8",
     "ruff>=0.8",
-    # the commons tests run against ZZZ, the only game so far
-    "zzz-automaton",
 ]
-
-[tool.uv]
-# the tests install ZZZ, which asks for commons from git: resolve it to this checkout instead
-override-dependencies = ["automaton-commons"]
 
 [tool.uv.sources]
 automaton-commons = { workspace = true }
 automaton-gui = { git = "https://github.com/AutomatonWorks/GUI", branch = "main" }
 yorha = { git = "https://github.com/AutomatonWorks/Yorha", branch = "main" }
-zzz-automaton = { git = "https://github.com/AutomatonWorks/ZZZ-Automaton", branch = "main" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,14 +1,19 @@
-"""The published event calendar: endpoint resolution in the account's region and the startup update of the local copy."""
+"""The published event calendar: endpoint resolution in the account's region, the startup update of the local copy
+and the pre-combat reminder built from it."""
 
 import json
 import time
 
 import pytest
 
+from automaton_commons.i18n import Locale as LocaleModule
+from automaton_commons.i18n.LangCommons_en import LangCommons_en
 from automaton_commons.utils import CalendarUpdate
+from automaton_commons.utils import Reminder as ReminderModule
 from automaton_commons.utils.EventCalendar import EventCalendar
 from automaton_commons.utils.FileHelper import FileHelper
 from automaton_commons.utils.IniFile import IniWrite
+from automaton_commons.utils.Reminder import Reminder
 
 HOUR = 3600
 
@@ -118,3 +123,33 @@ def test_UnreachableCalendarKeepsTheLocalCopy(published, tmp_path, monkeypatch):
     monkeypatch.setattr(CalendarUpdate, "CALENDAR_URL", (tmp_path / "missing.json").as_uri())
     CalendarUpdate.Check()
     assert (LocalCalendar()["version"], LocalCalendar()["revision"]) == ("3.3", 1)
+
+
+@pytest.fixture
+def reminders(host, monkeypatch):
+    """The reminder hosts assigned like the game's main does."""
+    monkeypatch.setattr(ReminderModule, "CONF_FILE", FileHelper.GetConfFileLocation())
+    monkeypatch.setattr(ReminderModule, "BOUNTY_IDS", ["TestBounty"])
+    monkeypatch.setattr(LocaleModule, "Lang_en", LangCommons_en)
+    return host
+
+
+def test_ReminderWarnsTheDayAfterThePatchEnds(reminders):
+    WriteLocal(Calendar(patchEnd=int(time.time()) - 86400 - HOUR))
+    assert "New patch out" in Reminder.CheckReminders()
+
+
+def ExpiredBounty():
+    now = int(time.time())
+    return {"id": "TestBounty", "kind": "bounty", "multiplier": 2, "start": {"utc": now - (2 * HOUR)}, "end": {"utc": now - HOUR}}
+
+
+def test_NothingToRemindIsAnEmptyText(reminders):
+    WriteLocal(Calendar(events=[ExpiredBounty()]))
+    assert Reminder.CheckReminders() == ""
+
+
+def test_ReminderOffShowsNothing(reminders):
+    IniWrite(0, FileHelper.GetConfFileLocation(), "EventReminders", "pre_combat_reminder")
+    WriteLocal(Calendar(patchEnd=int(time.time()) - 86400 - HOUR))
+    assert Reminder.CheckReminders() == ""

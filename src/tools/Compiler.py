@@ -33,7 +33,7 @@ FILE_LOADED_MODULES = ("IniGenerator.py",)
 
 # Modules the exe never runs; excluded so no import, conditional or not, drags them in.
 # Our own dev-only code: this compiler, the key recorder and the shared pytest fixtures
-DEV_MODULES = ("automaton_commons.tools", "automaton_gui.Testing")
+DEV_MODULES = ("automaton_commons.tools", "automaton_gui.Testing", "automaton_gui.Fakes", "automaton_gui.FakeGame")
 # Test and build libraries
 DEV_LIBRARIES = ("pytest", "_pytest", "pluggy", "PyInstaller", "setuptools", "pkg_resources", "pip", "pygments")
 # The exe is Windows-only and reads text with Windows.Media.Ocr; the rapidocr backend is for other systems.
@@ -139,6 +139,17 @@ def _Stage(packages: list[str], staging: Path) -> None:
     for package in packages:
         shutil.copytree(_PackageDir(package), staging / package,
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    _DropDevModules(staging)
+
+
+# Excluding a module only stops its import: a staged dev package would still ship its files as data
+def _DropDevModules(staging: Path) -> None:
+    for module in DEV_MODULES:
+        path = staging.joinpath(*module.split("."))
+        if path.is_dir():
+            shutil.rmtree(path)
+        elif path.with_suffix(".py").is_file():
+            path.with_suffix(".py").unlink()
 
 
 def _DataFiles(staging: Path, packages: list[str]) -> list[tuple[str, str]]:
