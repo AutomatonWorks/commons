@@ -71,6 +71,9 @@ def _ToInt(value) -> int:
 
 
 class IniValidator:
+    # hotkey def name -> the key it was registered on, so AppBootstrap.LockHotkeysTo can find ReloadHK and PauseHK
+    registeredKeys: dict[str, str] = {}
+
     @staticmethod
     def ValidateSavedStageType(stageTypeID) -> int:
         stageTypeDB = StageTypeDatabase.GetInstance()
@@ -192,13 +195,16 @@ class IniValidator:
                 continue
             try:
                 Hotkey(value, hkDef["func"], hkDef["opt"])
+                cls.registeredKeys[hkDef["name"]] = value
             except Exception:
                 if hkDef["default"] == "unassigned":
                     continue
                 elif hkDef["default"] != "":
                     Logger.Log(f"Invalid hotkey in conf file for {hkDef['name']} ({value}).", LogLevel.ERROR)
                     Logger.Log("Using default: " + hkDef["default"], LogLevel.ERROR)
-                    Hotkey(cls.ForcePassthrough(hkDef["default"]), hkDef["func"], hkDef["opt"])
+                    default = cls.ForcePassthrough(hkDef["default"])
+                    Hotkey(default, hkDef["func"], hkDef["opt"])
+                    cls.registeredKeys[hkDef["name"]] = default
                 else:
                     Logger.Log(f"Secret hotkey in conf file for {hkDef['name']} ({value}) not defined.", LogLevel.VERBOSE)
 

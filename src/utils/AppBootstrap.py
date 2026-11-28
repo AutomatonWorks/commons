@@ -68,6 +68,7 @@ from yorha import (
     SetMouseCurvedMotion,
     SetMouseDelay,
     SetPaused,
+    SetSuspendExempt,
     SetTimer,
     Sleep,
     Suspend,
@@ -126,6 +127,8 @@ class _LogBridge(logging.Handler):
 
 class AppBootstrap:
     manualPause = False
+    # the hotkeys that still fire while a bot owns the input (LockHotkeysTo); empty when nothing is locked
+    lockedKeys: list[str] = []
     firstStatementMs = 0.0
     # epoch ms: when this process was asked to reload, and when the reload that started it was pressed
     reloadRequestedAt = 0.0
@@ -199,6 +202,8 @@ class AppBootstrap:
 
     @classmethod
     def ToggleManualPause(cls) -> None:
+        if cls.lockedKeys:
+            return
         cls.manualPause = not cls.manualPause
         Suspend(cls.manualPause)
         # Suspend only stops hotkeys; pausing the thread underneath freezes a macro that is already running.
@@ -207,7 +212,7 @@ class AppBootstrap:
 
     @classmethod
     def SuspendOnGameInactive(cls) -> None:
-        if cls.manualPause:
+        if cls.manualPause or cls.lockedKeys:
             return
         if WinActive(f"ahk_pid {FileHelper.GetGamePID()}"):
             if Suspended():
@@ -218,6 +223,34 @@ class AppBootstrap:
             cls._SetTrayIcon("suspend.ico")
             Suspend(True)
             Logger.Log("Game not active: hotkeys suspended", LogLevel.VERBOSE)
+
+    # A bot that owns the input (fishing, a rhythm game) leaves only its stop keys and the reload key working:
+    # every other hotkey, the pause key and the tray's suspend toggle stay off until UnlockHotkeys.
+    @classmethod
+    def LockHotkeysTo(cls, keys: list[str]) -> None:
+        reloadKey = IniValidator.registeredKeys.get("ReloadHK", "")
+        pauseKey = IniValidator.registeredKeys.get("PauseHK", "")
+        cls.lockedKeys = [key for key in [*keys, reloadKey] if key != ""]
+        if pauseKey != "":
+            SetSuspendExempt(pauseKey, False)
+        for key in cls.lockedKeys:
+            SetSuspendExempt(key)
+        Suspend(True)
+        Logger.Log(f"Hotkeys locked to {', '.join(cls.lockedKeys)}", LogLevel.DEBUG)
+
+    @classmethod
+    def UnlockHotkeys(cls) -> None:
+        if not cls.lockedKeys:
+            return
+        for key in cls.lockedKeys:
+            SetSuspendExempt(key, False)
+        pauseKey = IniValidator.registeredKeys.get("PauseHK", "")
+        if pauseKey != "":
+            SetSuspendExempt(pauseKey)
+        cls.lockedKeys = []
+        # SuspendOnGameInactive suspends them again on its next tick if the game is not in front
+        Suspend(cls.manualPause)
+        Logger.Log("Hotkeys unlocked", LogLevel.DEBUG)
 
     # Windows drops a low-level hook that answers too slowly; without it no hotkey fires. Elevated runs
     # only: a hook without admin rights never sees input aimed at elevated windows, which looks the same.
