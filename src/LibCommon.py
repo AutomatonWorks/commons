@@ -329,12 +329,15 @@ POWER_CONFIRM_SECONDS = 60
 def ConfirmPowerAction(kind: str) -> bool:
     from automaton_commons.gui.GuiBridge import GuiBridge
     from automaton_commons.i18n.Locale import Locale
+    from automaton_commons.utils.MacroStack import MacroStack
     if kind == "shutdown":
         textId = "power.shutdown"
         icon = "shutdown"
     else:
         textId = "power.suspend"
         icon = "sleep"
+    # The macro is still running while the countdown waits; without this the overlay keeps its last step.
+    MacroStack.Step(Locale.Get(textId + ".step"))
     msg = Locale.Get(textId + ".message").replace("{n}", str(POWER_CONFIRM_SECONDS))
     return GuiBridge.Confirm(msg, Locale.Get(textId + ".title"), POWER_CONFIRM_SECONDS, icon)
 

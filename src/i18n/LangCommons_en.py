@@ -206,6 +206,8 @@ class LangCommons_en:
         'power.shutdown.message': 'The computer is about to shut down.\nIt will proceed automatically in {n} seconds.\n\n',
         'power.suspend.title': 'Suspend computer',
         'power.suspend.message': 'The computer is about to go to sleep.\nIt will proceed automatically in {n} seconds.\n\n',
+        'power.shutdown.step': 'Waiting to shut down',
+        'power.suspend.step': 'Waiting to suspend',
 
         'resolution.unsupported.title': 'Unsupported resolution',
         'resolution.unsupported.message': 'The game switched to {size}, which is not supported.\n\nChange it back to one of these:\n{list}.',
