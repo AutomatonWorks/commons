@@ -65,6 +65,7 @@ from yorha import (
     RequestStop,
     SetDefaultMouseSpeed,
     SetKeyDelay,
+    SetMouseCurvedMotion,
     SetMouseDelay,
     SetPaused,
     SetTimer,
@@ -148,7 +149,8 @@ class AppBootstrap:
         logging.getLogger("automaton_commons").addHandler(bridge)
         SetKeyDelay(25)
         SetMouseDelay(5)
-        SetDefaultMouseSpeed(3)
+        SetDefaultMouseSpeed(17, 8)
+        SetMouseCurvedMotion(100, 0)
         atexit.register(cls._OnExit)
 
         CONF_FILE = FileHelper.GetConfFileLocation()

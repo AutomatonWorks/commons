@@ -22,6 +22,10 @@ StageTypeDatabase = None
 ResetRules = None
 
 
+# Layout-dependent keys (º, ^ on German, ...) the GUI saves as their virtual-key code.
+_LAYOUT_KEY = re.compile(r"^VK[0-9A-F]{2}$")
+
+
 def _BuildValidKeys() -> dict[str, bool]:
     keys = {}
     # Letters
@@ -135,7 +139,7 @@ class IniValidator:
         keyStr = str(key).upper().strip()
 
         # Return key if valid, otherwise the provided default
-        return key if (keyStr in cls._validKeys) else default
+        return key if ((keyStr in cls._validKeys) or _LAYOUT_KEY.match(keyStr)) else default
 
     @classmethod
     def ValidateBool(cls, value) -> bool:

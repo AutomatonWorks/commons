@@ -33,8 +33,16 @@ from yorha import Run, Send, SetTimer, Sleep, TickCount, WinActivate
 _KEY_NAMES = {"esc": "ESCAPE", "enter": "RETURN", "pgup": "PRIOR", "pgdn": "NEXT", "ins": "INSERT", "del": "DELETE",
               "backspace": "BACK"}
 _MODIFIER_NAMES = {"^": ("Ctrl", "CTRL "), "!": ("Alt", "ALT "), "+": ("Shift", "SHIFT ")}
+_RAW_VK = re.compile(r"^vk([0-9a-f]{2})$", re.IGNORECASE)
 TH32CS_SNAPMODULE = 0x08
 TH32CS_SNAPMODULE32 = 0x10
+
+
+def _MigotoKeyName(raw: str) -> str:
+    vk = _RAW_VK.match(raw)
+    if vk:
+        return "0x" + vk[1].upper()
+    return _KEY_NAMES[raw.lower()] if (raw.lower() in _KEY_NAMES) else raw.upper()
 
 
 class _ModuleEntry32W(ctypes.Structure):
@@ -111,7 +119,7 @@ class ModsToggle:
             mods.append(name)
             migotoMods += migotoName
             raw = raw[1:]
-        migotoKey = _KEY_NAMES[raw.lower()] if (raw.lower() in _KEY_NAMES) else raw.upper()
+        migotoKey = _MigotoKeyName(raw)
         return {"mods": mods, "key": raw, "migoto": (migotoMods if (migotoMods != "") else "no_modifiers ") + migotoKey}
 
     @classmethod

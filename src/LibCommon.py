@@ -122,7 +122,7 @@ def ResolveClickCoords(position):
 
 # Clicks after a delay
 # Accepts both an object or a list
-def Click(position, delay: int = 0, speed: int = 0) -> None:
+def Click(position, delay: int = 0, speed: int | None = None) -> None:
     coords = ResolveClickCoords(position)
 
     if isinstance(coords, (list, tuple)):
@@ -168,7 +168,7 @@ def ClickWhile(clickPixel, whilePixel, delay: int = 300, variation: int = 0, tim
     return True
 
 
-def TestClick(position, delay: int = 0, speed: int = 0) -> None:
+def TestClick(position, delay: int = 0, speed: int | None = None) -> None:
     coords = ResolveClickCoords(position)
 
     if isinstance(coords, (list, tuple)):

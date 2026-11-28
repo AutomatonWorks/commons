@@ -223,7 +223,7 @@ class GuiBridge:
     @classmethod
     def ActivateHostWindow(cls) -> None:
         """Brings the window the GUI is showing (a menu left behind the game) to the front."""
-        hwnd = cls._host.shown_window_hwnd() if cls.IsConnected() else 0
+        hwnd = cls._host.ShownWindowHwnd() if cls.IsConnected() else 0
         if hwnd == 0:
             return
         try:
