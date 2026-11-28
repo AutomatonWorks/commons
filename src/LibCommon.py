@@ -6,6 +6,7 @@ import ctypes
 from datetime import UTC, datetime
 
 from automaton_commons.screen import LibScreen, ScreenSnapshot
+from automaton_commons.screen.GameFocus import KeepGameInFront
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils import Logger as LoggerModule
 from automaton_commons.utils.AccountSettings import AccountSettings
@@ -127,6 +128,7 @@ def Click(position, delay: int = 0, speed: int | None = None) -> None:
 
     if isinstance(coords, (list, tuple)):
         Sleep(delay)
+        KeepGameInFront()
         MouseClick("left", int(coords[0]), int(coords[1]), 1, speed)
         Sleep(100)
 

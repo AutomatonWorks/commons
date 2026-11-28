@@ -22,6 +22,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from automaton_commons.screen.GameFocus import KeepGameInFront
 from yorha import WinExist
 
 SRCCOPY = 0x00CC0020
@@ -228,6 +229,7 @@ class ScreenSnapshot:
     @classmethod
     def _Capture(cls, x1, y1, x2, y2) -> Frame | None:
         """The active window's client area from (x1, y1) to (x2, y2); None when no window is active."""
+        KeepGameInFront()
         hwnd = WinExist("A")
         return _Grab(hwnd, x1, y1, x2, y2) if hwnd else None
 

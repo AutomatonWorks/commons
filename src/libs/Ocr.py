@@ -24,6 +24,7 @@ import threading
 import numpy as np
 
 from automaton_commons.libs.OcrResult import Cluster, Line, Rect, Result, Word, WordsBoundingRect
+from automaton_commons.screen.GameFocus import KeepGameInFront
 from yorha import ClientToScreen, WinExist
 
 if sys.platform == "win32":
@@ -58,6 +59,7 @@ class OCR:
         from automaton_commons.screen.ScreenSnapshot import ScreenSnapshot
         options = dict(options or {})
         scale = options.get("scale", 1)
+        KeepGameInFront()
         hwnd = WinExist("A")
         if not hwnd:
             raise OSError("no capture of the active window")

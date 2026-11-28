@@ -12,6 +12,7 @@ from automaton_commons.gui.OverlayNotice import OverlayNotice
 from automaton_commons.gui.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import SendKey
+from automaton_commons.screen.GameFocus import KeepGameInFront
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.AccountSettings import AccountSettings
 from automaton_commons.utils.FileHelper import FileHelper
@@ -84,10 +85,13 @@ class LoginCore:
             return
 
         cls.FocusEmailField()
+        KeepGameInFront()
         SendText(mail)
         Sleep(150)
         SendKey("Tab")
         Sleep(150)
+        # never type the password into whatever window the user clicked meanwhile
+        KeepGameInFront()
         SendText(passwd)
         Sleep(300)
 
