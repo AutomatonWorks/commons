@@ -1,12 +1,12 @@
 [project]
 name = "automaton-commons"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Shared runtime of the automatons"
 requires-python = ">=3.14"
 dependencies = [
     "PySide6>=6.11.2",
-    "automaton-gui",
-    "yorha",
+    "automaton-gui>=0.1.1",
+    "yorha>=0.1.2",
     "numpy>=2.3",
     # the OCR backend for systems without Windows.Media.Ocr
     "onnxruntime>=1.32.0; sys_platform != 'win32'",
@@ -24,6 +24,9 @@ dependencies = [
 requires = ["setuptools>=80"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools.dynamic]
+version = { file = "src/VERSION" }
+
 [tool.setuptools.package-data]
 automaton_commons = ["VERSION"]
 
@@ -39,7 +42,12 @@ dev = [
     "zzz-automaton",
 ]
 
+[tool.uv]
+# the tests install ZZZ, which asks for commons from git: resolve it to this checkout instead
+override-dependencies = ["automaton-commons"]
+
 [tool.uv.sources]
+automaton-commons = { workspace = true }
 automaton-gui = { git = "https://github.com/AutomatonWorks/GUI", branch = "main" }
 yorha = { git = "https://github.com/AutomatonWorks/Yorha", branch = "main" }
 zzz-automaton = { git = "https://github.com/AutomatonWorks/ZZZ-Automaton", branch = "main" }
