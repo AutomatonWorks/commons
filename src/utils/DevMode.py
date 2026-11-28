@@ -74,8 +74,8 @@ class DevMode:
         if not cls.IsEnabled():
             return
         devHotkeys = [
-            {"name": "ShowPixelHK", "default": "PgDn", "opt": "P0 T1", "func": lambda *_: ShowPixelInfo()},
-            {"name": "TestFunctionHK", "default": "PgUp", "opt": "P0 T1", "func": lambda *_: testFunction()},
+            {"name": "ShowPixelHK", "default": "PgUp", "opt": "P0 T1", "func": lambda *_: ShowPixelInfo()},
+            {"name": "TestFunctionHK", "default": "PgDn", "opt": "P0 T1", "func": lambda *_: testFunction()},
             {"name": "CaptureOverlayHK", "default": "!c", "opt": "P10 T1", "func": lambda *_: DevMode.ToggleCaptureOverlay()},
         ]
         if not FileHelper.A_IS_COMPILED:
