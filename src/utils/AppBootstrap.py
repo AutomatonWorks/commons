@@ -76,6 +76,8 @@ from yorha import (
     Suspended,
     WaitForReplacedProcess,
     WinActive,
+    WinExist,
+    WinGetTitle,
 )
 
 # The reload hands its key press time (epoch ms) to the new process, so PerfMetrics can time the whole reload.
@@ -211,6 +213,7 @@ class AppBootstrap:
             return
         cls.manualPause = not cls.manualPause
         Suspend(cls.manualPause)
+        Logger.Log(("Pause key: paused" if cls.manualPause else "Pause key: resumed"), LogLevel.INFO)
         # Suspend only stops hotkeys; pausing the thread underneath freezes a macro that is already running.
         if IsPaused() != cls.manualPause:
             SetPaused(cls.manualPause)
@@ -227,7 +230,8 @@ class AppBootstrap:
         elif not Suspended():
             cls._SetTrayIcon("suspend.ico")
             Suspend(True)
-            Logger.Log("Game not active: hotkeys suspended", LogLevel.VERBOSE)
+            front = WinGetTitle("A") if WinExist("A") else "no window"
+            Logger.Log(f"Game not active ({front!r} in front): hotkeys suspended", LogLevel.VERBOSE)
 
     # A bot that owns the input (fishing, a rhythm game) leaves only its stop keys and the app and status bar
     # controls working: every other hotkey, the pause key and the tray's suspend toggle stay off until UnlockHotkeys.
