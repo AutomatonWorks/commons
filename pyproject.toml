@@ -8,6 +8,8 @@ dependencies = [
     "automaton-gui>=0.1.1",
     "yorha>=0.1.2",
     "numpy>=2.3",
+    # screen grabs of worker.Capture
+    "mss>=10.2",
     # the OCR backend for systems without Windows.Media.Ocr
     "onnxruntime>=1.32.0; sys_platform != 'win32'",
     "pywin32>=306; sys_platform == 'win32'",
