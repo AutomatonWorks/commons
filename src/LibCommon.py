@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ctypes
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from automaton_commons.screen import LibScreen, ScreenSnapshot
 from automaton_commons.utils import FileHelper as FileHelperModule
@@ -403,12 +403,12 @@ class ServerTime:
     # SystemTimeToTzSpecificLocalTime / TzSpecificLocalTimeToSystemTime with the current time zone.
     @staticmethod
     def _UtcToLocal(utcStamp) -> str:
-        moment = ParseTimestamp(utcStamp).replace(tzinfo=timezone.utc)
+        moment = ParseTimestamp(utcStamp).replace(tzinfo=UTC)
         return _Stamp(moment.astimezone().replace(tzinfo=None))
 
     @staticmethod
     def _LocalToUtc(localStamp) -> str:
-        moment = ParseTimestamp(localStamp).astimezone(timezone.utc)
+        moment = ParseTimestamp(localStamp).astimezone(UTC)
         return _Stamp(moment.replace(tzinfo=None))
 
     @classmethod

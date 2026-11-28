@@ -16,8 +16,8 @@ from the macro thread itself and run in place, as in the AHK version.
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 from automaton_commons.gui.OverlayNotice import OverlayNotice
 from automaton_commons.screen.ScreenNav import ScreenNavError

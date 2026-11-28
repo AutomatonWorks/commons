@@ -34,7 +34,7 @@ class KeyCapStyle:
                 raise ValueError(f"KeyCapStyle has no property {name}")
             setattr(self, name, value)
 
-    def AsPressed(self) -> "KeyCapStyle":
+    def AsPressed(self) -> KeyCapStyle:
         pressed = copy.copy(self)
         if self.pressedFill:
             pressed.fill = self.pressedFill

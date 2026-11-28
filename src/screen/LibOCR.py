@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 import threading
-from typing import Callable
+from collections.abc import Callable
 
 from automaton_commons.libs.Ocr import OCR
 from automaton_commons.screen.LibScreen import GetGameClientOrigin

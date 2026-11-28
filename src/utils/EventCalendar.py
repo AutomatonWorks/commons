@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from automaton_commons.LibCommon import ServerTime
 from automaton_commons.utils.FileHelper import FileHelper
@@ -56,7 +56,7 @@ class EventCalendar:
     def ResolveEndpoint(endpoint: dict, account="") -> int:
         if "utc" in endpoint:
             return int(endpoint["utc"])
-        wallClock = datetime.strptime(endpoint["server"], _SERVER_FORMAT).replace(tzinfo=timezone.utc)
+        wallClock = datetime.strptime(endpoint["server"], _SERVER_FORMAT).replace(tzinfo=UTC)
         return int(wallClock.timestamp() - (ServerTime.ServerUtcOffset(account) * 3600))
 
     @classmethod

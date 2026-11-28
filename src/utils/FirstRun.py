@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import shutil
-from typing import Callable
+from collections.abc import Callable
 
 from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.utils import Backup

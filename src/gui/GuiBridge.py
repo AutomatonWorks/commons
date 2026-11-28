@@ -10,8 +10,8 @@ callbacks in `on_notify`, run on a worker thread so the GUI never waits on macro
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Callable
 
 from PySide6.QtCore import QCoreApplication, QEventLoop, QObject, QThread, Signal
 
