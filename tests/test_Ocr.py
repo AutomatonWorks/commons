@@ -12,6 +12,7 @@ import numpy as np  # noqa: E402
 from automaton_commons.libs.Ocr import OCR, Backend, Line, Rect, Result, Word  # noqa: E402
 from automaton_commons.libs.OcrRapid import RapidOcrBackend  # noqa: E402
 from automaton_commons.libs.OcrWindows import WindowsOcrBackend  # noqa: E402
+from automaton_commons.screen.ScreenSnapshot import LoadImageBgr  # noqa: E402
 from yorha import TargetError  # noqa: E402
 
 BACKENDS = [WindowsOcrBackend, RapidOcrBackend]
@@ -72,17 +73,15 @@ def test_WordsDetectedApartAreRegroupedIntoLinesReadLeftToRight():
 @pytest.mark.skipif(not ERRANDS_CROP.exists(), reason="errands capture not available")
 @pytest.mark.parametrize("backend", BACKENDS, ids=lambda backend: backend.__name__)
 def test_BothBackendsFindAPhrasePaddleDetectsAsSeparateBoxes(backend):
-    from PIL import Image
-    rgb = np.array(Image.open(ERRANDS_CROP).convert("RGB"))
-    result = backend.Recognize(np.ascontiguousarray(rgb[:, :, ::-1]))
+    bgr = LoadImageBgr(str(ERRANDS_CROP)).astype(np.uint8)
+    result = backend.Recognize(bgr)
     assert result.FindString("Try 1 coffee").text == "Try 1 coffee"
 
 
 @pytest.mark.skipif((SCREENSHOT_LIBRARY == "") or (not SCREENSHOT.exists()), reason="screenshot library not available")
 def test_ReadsAgentNamesFromARealScreenshot():
-    from PIL import Image
-    rgb = np.array(Image.open(SCREENSHOT).convert("RGB"))
-    bgra = np.dstack([rgb[:, :, ::-1], np.zeros(rgb.shape[:2], dtype=np.uint8)])
+    bgr = LoadImageBgr(str(SCREENSHOT)).astype(np.uint8)
+    bgra = np.dstack([bgr, np.zeros(bgr.shape[:2], dtype=np.uint8)])
     x, y, w, h = 420, 680, 880, 50
     image = OCR.PrepareImage(bgra, x, y, w, h, {"scale": 2})
     result = OCR.NormalizeCoordinates(OCR.Recognize(image), 2, x, y)
