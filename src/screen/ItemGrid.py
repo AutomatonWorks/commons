@@ -112,7 +112,7 @@ class ItemGrid:
     # The gap keeps the events in separate frames so the game does not merge them.
     @staticmethod
     def _Wheel(x: int, y: int, direction: int, notches: int) -> None:
-        MouseMove(x, y)
+        MouseMove(x, y, 0)
         for index in range(notches):
             if index > 0:
                 Sleep(ItemGrid.WHEEL_EVENT_GAP_MS)
@@ -120,7 +120,7 @@ class ItemGrid:
 
     # Not the commons Click(): its 100 ms sleep makes walking the grid sluggish.
     def _Select(self, x, y) -> None:
-        MouseClick("left", _Round(x), _Round(y), 1)
+        MouseClick("left", _Round(x), _Round(y), 1, 0)
         self._lastSelected = (x, y)
 
     @staticmethod

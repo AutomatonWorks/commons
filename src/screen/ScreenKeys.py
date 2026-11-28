@@ -13,6 +13,7 @@ from yorha import Hotkey, WinActive
 # A press runs on the "screen-key-press" worker, not on the hotkey dispatcher: a grid scroll waits for the list to
 # settle, and the dispatcher also runs reload, fold, hide and the menu hotkeys. One press waits behind the one
 # running; any more are dropped, so held or mashed keys never pile up.
+# Every action moves the mouse instantly (speed 0): the player is waiting on the key, not watching the cursor.
 class ScreenKeys:
     sets: list = []
     active: dict = {}
