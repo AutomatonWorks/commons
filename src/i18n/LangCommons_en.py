@@ -212,8 +212,9 @@ class LangCommons_en:
         'resolution.unsupported.exit': 'Unsupported resolution: {size}. Exiting.',
         'resolution.unsupported.overlay': 'Unsupported resolution {size}. Screen detection paused.',
 
-        'gui.hotkey.press_keys': 'Press a key or combination (Esc to cancel)',
+        'gui.hotkey.press_keys': 'Press a key or key combo',
         'gui.hotkey.not_set': 'Click, then press a key',
+        'gui.hotkey.menu_hint': 'Right-click for Tab, Shift + Tab and the right mouse button',
         'gui.hotkey.clear': 'Clear',
         'gui.hotkey.reset': 'Restore default ({value})',
         'gui.hotkey.conflict': 'Already used by {name}. Pick another one.',
