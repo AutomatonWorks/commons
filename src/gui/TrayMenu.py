@@ -107,7 +107,7 @@ class TrayIcon(QObject):
         pauseAction = menu.addAction("&Pause Script", lambda: SetPaused(not IsPaused()))
         pauseAction.setCheckable(True)
         pauseAction.setChecked(IsPaused())
-        # a bot that owns the input locked the hotkeys: only its stop key and the reload undo that
+        # a bot that owns the input locked the hotkeys: only its stop key and the status bar controls undo that
         hotkeysLocked = bool(_AppBootstrap().lockedKeys)
         suspendAction.setEnabled(not hotkeysLocked)
         pauseAction.setEnabled(not hotkeysLocked)

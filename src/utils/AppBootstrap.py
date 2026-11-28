@@ -29,6 +29,7 @@ from PySide6.QtCore import QCoreApplication, QObject, QThread, QTimer, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from automaton_commons.gui.GuiBridge import GuiBridge
+from automaton_commons.gui.OverlayLegend import OverlayLegend
 from automaton_commons.gui.StatusOverlay import StatusOverlay
 from automaton_commons.gui.TrayMenu import TrayIcon
 from automaton_commons.i18n.Locale import Locale
@@ -94,6 +95,10 @@ CONF_FILE = None
 SINGLE_INSTANCE_WAIT_MS = 1000
 ASFW_ANY = -1
 CTRL_C_POLL_MS = 200
+
+# Hotkeys that keep working while a bot owns the input (LockHotkeysTo): the status bar's own controls (reload,
+# kill, fold, hide, darken), the boss key and the game mute.
+LOCK_CONTROL_HOTKEYS = [hint["name"] for hint in OverlayLegend.HINTS] + ["BossKeyHK", "MuteGameHK"]
 
 
 class _QtCaller(QObject):
@@ -224,13 +229,14 @@ class AppBootstrap:
             Suspend(True)
             Logger.Log("Game not active: hotkeys suspended", LogLevel.VERBOSE)
 
-    # A bot that owns the input (fishing, a rhythm game) leaves only its stop keys and the reload key working:
-    # every other hotkey, the pause key and the tray's suspend toggle stay off until UnlockHotkeys.
+    # A bot that owns the input (fishing, a rhythm game) leaves only its stop keys and the app and status bar
+    # controls working: every other hotkey, the pause key and the tray's suspend toggle stay off until UnlockHotkeys.
     @classmethod
     def LockHotkeysTo(cls, keys: list[str]) -> None:
-        reloadKey = IniValidator.registeredKeys.get("ReloadHK", "")
-        pauseKey = IniValidator.registeredKeys.get("PauseHK", "")
-        cls.lockedKeys = [key for key in [*keys, reloadKey] if key != ""]
+        registered = IniValidator.registeredKeys
+        controls = [registered.get(name, "") for name in LOCK_CONTROL_HOTKEYS]
+        pauseKey = registered.get("PauseHK", "")
+        cls.lockedKeys = [key for key in [*keys, *controls] if key != ""]
         if pauseKey != "":
             SetSuspendExempt(pauseKey, False)
         for key in cls.lockedKeys:
