@@ -18,7 +18,7 @@ from automaton_commons.utils import FileHelper
 from automaton_commons.utils.IniValidator import IniValidator
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.SettingsCache import SettingsCache
-from yorha import GetKeyState, Hotkey, MouseClick, Sleep
+from yorha import GetKeyState, Hotkey, MouseClick, Sleep, ThisHotkey
 
 # @host: the game's conf file path, assigned by the game's main.
 CONF_FILE = None
@@ -130,14 +130,13 @@ class BasicAutoCore:
         if key == "":
             return
         try:
-            Hotkey(cls.HotkeyName(key), lambda thisHotkey="": BasicAutoCore.HoldClick(thisHotkey), "On")
+            Hotkey(cls.HotkeyName(key), lambda _name: BasicAutoCore.HoldClick(), "On")
         except Exception:
             Logger.Log(f"Invalid HoldClickHK in the conf file ({key}).", LogLevel.ERROR)
 
-    # thisHotkey: A_ThisHotkey, the name the hotkey callback receives.
     @classmethod
-    def HoldClick(cls, thisHotkey: str) -> None:
-        physical = cls.PhysicalKey(thisHotkey)
+    def HoldClick(cls) -> None:
+        physical = cls.PhysicalKey(ThisHotkey())
         while GetKeyState(physical, "P"):
             MouseClick("left")
             Sleep(BasicAutoCore.AUTOCLICK_DELAY)

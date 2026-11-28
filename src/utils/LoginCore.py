@@ -19,12 +19,7 @@ from automaton_commons.utils.HumanWait import HumanWait
 from automaton_commons.utils.IniFile import IniRead
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_gui import Secrets
-from yorha import GetKeyState, Send, Sleep, TickCount, WinActivate, WinActive, WinExist
-
-
-def _SendText(text: str) -> None:
-    """SendText: every character as itself, none read as a modifier or a key name."""
-    Send("".join("{" + char + "}" for char in text))
+from yorha import GetKeyState, Send, SendText, Sleep, TickCount, WinActivate, WinActive, WinExist
 
 
 def _SetNumLockState(on: bool) -> None:
@@ -89,11 +84,11 @@ class LoginCore:
             return
 
         cls.FocusEmailField()
-        _SendText(mail)
+        SendText(mail)
         Sleep(150)
         SendKey("Tab")
         Sleep(150)
-        _SendText(passwd)
+        SendText(passwd)
         Sleep(300)
 
         deadline = TickCount() + cls.LOGIN_RETRY_MS
