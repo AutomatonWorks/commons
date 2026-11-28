@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import importlib.util
+import re
 import shutil
 import sys
 import tomllib
@@ -35,8 +36,11 @@ FILE_LOADED_MODULES = ("IniGenerator.py",)
 DEV_MODULES = ("automaton_commons.tools", "automaton_gui.Testing")
 # Test and build libraries
 DEV_LIBRARIES = ("pytest", "_pytest", "pluggy", "PyInstaller", "setuptools", "pkg_resources", "pip", "pygments")
-# The exe is Windows-only and reads text with Windows.Media.Ocr; the rapidocr backend is for other systems
+# The exe is Windows-only and reads text with Windows.Media.Ocr; the rapidocr backend is for other systems.
+# A game that lists one of them in its own dependencies still ships it (GI's fishing bot uses cv2).
 NON_WINDOWS_MODULES = ("automaton_commons.libs.OcrRapid", "rapidocr", "onnxruntime", "cv2")
+# Distributions whose import name is not the distribution name
+DISTRIBUTION_MODULES = {"opencv-python": "cv2", "opencv-python-headless": "cv2"}
 UNUSED_STDLIB = ("tkinter", "_tkinter")
 
 # Qt files the widgets never load (paths inside the exe). KeyNames loads the qtbase_*.qm translations, so they stay.
@@ -111,6 +115,15 @@ def _EntryPoint(root: Path) -> tuple[str, str, str]:
     return module.split(".")[0], module, function
 
 
+def Excludes(root: Path) -> list[str]:
+    """The modules kept out of the exe: NON_WINDOWS_MODULES minus the ones the game's pyproject depends on."""
+    dependencies = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
+    names = [re.split(r"[\s<>=!~;\[]", dependency, maxsplit=1)[0].lower() for dependency in dependencies]
+    gameModules = {DISTRIBUTION_MODULES.get(name, name.replace("-", "_")) for name in names}
+    nonWindows = [module for module in NON_WINDOWS_MODULES if module not in gameModules]
+    return [*DEV_MODULES, *DEV_LIBRARIES, *nonWindows, *UNUSED_STDLIB]
+
+
 def _PackageDir(package: str) -> Path:
     spec = importlib.util.find_spec(package)
     if (spec is None) or (not spec.submodule_search_locations):
@@ -158,7 +171,7 @@ def _WriteSpec(options: argparse.Namespace, root: Path, game: dict) -> Path:
     spec = build / f"{game['name']}.spec"
     spec.write_text(SPEC.format(
         scripts=[str(launcher)], pathex=[str(staging)], datas=_DataFiles(staging, packages),
-        excludes=[*DEV_MODULES, *DEV_LIBRARIES, *NON_WINDOWS_MODULES, *UNUSED_STDLIB],
+        excludes=Excludes(root),
         name=game["name"], console=options.console, uacAdmin=(not options.noAdmin),
         icon=str(staging / game["package"] / ".img" / "game.ico"),
         version=str(_VersionFile(root, build, game["name"])),
