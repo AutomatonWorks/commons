@@ -100,7 +100,7 @@ def test_AllMarkersWithoutACheapMarkerAlwaysReadsTheOcr():
 def mouse(host, monkeypatch):
     state = {"pos": (0, 0), "clicks": []}
     monkeypatch.setattr(ItemGridModule, "MouseGetPos", lambda: state["pos"])
-    monkeypatch.setattr(ItemGridModule, "MouseClick", lambda button, x, y, count, speed: state["clicks"].append((x, y)))
+    monkeypatch.setattr(ItemGridModule, "MouseClick", lambda button, x, y, count, speed=None: state["clicks"].append((x, y)))
     return state
 
 
