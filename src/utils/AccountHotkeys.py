@@ -4,6 +4,7 @@ loginClass is the game's LoginManager (a LoginCore); add the result to the entry
 from __future__ import annotations
 
 from automaton_commons.gui.StatusOverlay import StatusOverlay
+from automaton_commons.utils.Logger import Logger, LogLevel
 
 
 class AccountHotkeys:
@@ -17,8 +18,15 @@ class AccountHotkeys:
             defs.append(cls._Def(loginClass, index, key))
         return defs
 
-    @staticmethod
-    def _Def(loginClass, num: int, key: str) -> dict:
+    @classmethod
+    def _Def(cls, loginClass, num: int, key: str) -> dict:
         return {"name": f"Account{num}HK", "default": key, "opt": "P10 T1",
-                "func": lambda *_: StatusOverlay.RunMacro(loginClass.SwitchLabel(num),
-                                                           lambda: loginClass.SwitchAccount(num))}
+                "func": lambda *_: cls._Switch(loginClass, num)}
+
+    # Checked before the macro starts: outside the login prompt no macro runs, so the overlay never shows the switch.
+    @staticmethod
+    def _Switch(loginClass, num: int) -> None:
+        if not loginClass.IsShown(loginClass.LoginBox(), 1):
+            Logger.Log(f"Account {num} hotkey ignored: not in the login prompt", LogLevel.VERBOSE)
+            return
+        StatusOverlay.RunMacro(loginClass.SwitchLabel(num), lambda: loginClass.SwitchAccount(num))
