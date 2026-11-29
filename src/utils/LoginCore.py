@@ -13,6 +13,8 @@ from automaton_commons.gui.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import SendKey
 from automaton_commons.screen.GameFocus import KeepGameInFront
+from automaton_commons.screen.ScreenNav import IsInScreen
+from automaton_commons.types.PixelGroup import AnyOf
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.AccountSettings import AccountSettings
 from automaton_commons.utils.FileHelper import FileHelper
@@ -31,6 +33,7 @@ def _SetNumLockState(on: bool) -> None:
 class LoginCore:
     LOGIN_RETRY_MS = 60000
     LOGIN_SCREEN_MS = 60000
+    LOGIN_PROGRESS_MS = 2000
     EULA_SWITCH_MS = 500
     EULA_LOGIN_MS = 3000
     TERMS_SWITCH_MS = 1000
@@ -114,7 +117,16 @@ class LoginCore:
         cls.OnLoginScreen()
 
         triedCredentials = False
-        while not cls.IsInGame(2000):
+        while True:
+            seen = cls.WaitLoginProgress(cls.LOGIN_PROGRESS_MS)
+            if seen is cls.InGameScreen():
+                return True
+            if (seen != "") and (seen is cls.MaintenancePopup()):
+                cls.IsInMaintenance()
+                return False
+            if (seen != "") and (seen is cls.CaptchaPopup()) and cls.IsLoginPuzzle():
+                return False
+
             cls.KeepGameActive()
 
             if (not triedCredentials) and cls.IsShown(cls.LoginBox(), 50):
@@ -127,13 +139,20 @@ class LoginCore:
                 cls.AcceptTerms(cls.TERMS_LOGIN_MS)
                 StatusOverlay.Step(Locale.Get("login.step.logging_into_game"))
 
-            if cls.IsLoginPuzzle() or cls.IsInMaintenance():
-                return False
-
+            # The world may have loaded since the poll; a click now would land as an attack.
+            if cls.IsInGame(1):
+                return True
             cls.AdvanceLogin()
             cls.AcceptUpdateNotice()
             cls.DismissEventPopup()
-        return True
+
+    # Polls the in-game HUD, captcha and maintenance together for up to `timeout` ms: the one seen first, or "".
+    @classmethod
+    def WaitLoginProgress(cls, timeout: int):
+        candidates = (cls.InGameScreen(), cls.CaptchaPopup(), cls.MaintenancePopup())
+        progress = AnyOf(*[pixels for pixels in candidates if not isinstance(pixels, str)])
+        progress.Wait(timeout, 0, False)
+        return progress.matched
 
     @staticmethod
     def KeepGameActive() -> None:
@@ -235,6 +254,10 @@ class LoginCore:
             return True
         return ""
 
+    @classmethod
+    def IsInGame(cls, delay: int) -> bool:
+        return IsInScreen(cls.InGameScreen(), delay)
+
     @staticmethod
     def IsShown(popup, delay: int) -> bool:
         return (not isinstance(popup, str)) and popup.Wait(delay)
@@ -243,14 +266,15 @@ class LoginCore:
     # Hooks a game overrides:
     # =========================
 
-    # Must be implemented. IsInLoginScreen / IsInGame wait up to `delay` ms for their screen.
+    # Must be implemented. IsInLoginScreen waits up to `delay` ms for its screen.
     @classmethod
     def IsInLoginScreen(cls, delay: int) -> bool:
         raise RuntimeError("LoginManager.IsInLoginScreen is not implemented")
 
+    # The HUD that means in game: a PixelDef or group, always the same object so the login poll can tell it apart.
     @classmethod
-    def IsInGame(cls, delay: int) -> bool:
-        raise RuntimeError("LoginManager.IsInGame is not implemented")
+    def InGameScreen(cls):
+        raise RuntimeError("LoginManager.InGameScreen is not implemented")
 
     # From in game, back out to the login screen (including the wait until it shows).
     @classmethod
