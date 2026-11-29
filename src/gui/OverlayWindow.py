@@ -19,7 +19,7 @@ from __future__ import annotations
 import sys
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QRegion, QTransform
 from PySide6.QtWidgets import QWidget
 
 SWP_NOACTIVATE = 0x0010
@@ -79,7 +79,8 @@ class OverlayCanvas(QWidget):
         flags = (Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
                  | Qt.WindowType.WindowTransparentForInput | Qt.WindowType.WindowDoesNotAcceptFocus)
         super().__init__(None, flags)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        # No WA_TranslucentBackground: Windows 10 refuses capture exclusion on per-pixel alpha windows (error 8).
+        # The see-through look is whole-window opacity and the rounded shape is a window mask.
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.backColor = backColor
         self.shape: QPainterPath | None = None
@@ -95,6 +96,13 @@ class OverlayCanvas(QWidget):
         self._font.setBold(bold)
         if color is not None:
             self._color = color
+
+    def SetShape(self, shape: QPainterPath) -> None:
+        self.shape = shape
+        ratio = self.devicePixelRatioF()
+        logical = QTransform.fromScale(1 / ratio, 1 / ratio).map(shape)
+        self.setMask(QRegion(logical.toFillPolygon().toPolygon()))
+        self.update()
 
     def AddText(self, x: int, y: int, width: int, height: int, align: str = "Left", vcenter: bool = False,
                  background: str = "") -> OverlayText:
@@ -134,32 +142,26 @@ class OverlayWindow:
         affinity = cls.WDA_NONE if StatusOverlay.CaptureAllowed() else cls.WDA_EXCLUDEFROMCAPTURE
         cls.SetDisplayAffinity(window, affinity)
 
-    # Windows 10 refuses the affinity of a window that is not on screen yet (error 8), so a hidden
-    # window only records it and Show() applies it.
+    # Call it before the window's first show: Windows 10 refuses it (error 8) on a per-pixel alpha window
+    # that has already been painted, but keeps an affinity set before that.
     @classmethod
     def SetDisplayAffinity(cls, window: QWidget, affinity: int) -> None:
-        window.displayAffinity = affinity
-        if window.isVisible():
-            cls._ApplyAffinity(window)
-
-    # The capture eye reads this instead of trusting the request.
-    @staticmethod
-    def ExcludeFailed(window: QWidget | None) -> bool:
-        return (window is not None) and getattr(window, "excludeFailed", False)
-
-    @classmethod
-    def _ApplyAffinity(cls, window: QWidget) -> None:
-        if (sys.platform != "win32") or (not hasattr(window, "displayAffinity")):
+        if sys.platform != "win32":
             return
         import ctypes
         user32 = ctypes.WinDLL("user32", use_last_error=True)
-        applied = bool(user32.SetWindowDisplayAffinity(int(window.winId()), window.displayAffinity))
-        window.excludeFailed = (window.displayAffinity == cls.WDA_EXCLUDEFROMCAPTURE) and (not applied)
+        applied = bool(user32.SetWindowDisplayAffinity(int(window.winId()), affinity))
+        window.excludeFailed = (affinity == cls.WDA_EXCLUDEFROMCAPTURE) and (not applied)
         if window.excludeFailed and (not cls._failureLogged):
             cls._failureLogged = True
             from automaton_commons.utils.Logger import Logger, LogLevel
             Logger.Log(f"Overlay capture exclusion refused (error {ctypes.get_last_error()}): "
                        "screenshots, pixel reads and OCR will see the overlay.", LogLevel.WARN)
+
+    # The capture eye reads this instead of trusting the request.
+    @staticmethod
+    def ExcludeFailed(window: QWidget | None) -> bool:
+        return (window is not None) and getattr(window, "excludeFailed", False)
 
     @classmethod
     def New(cls) -> OverlayCanvas:
@@ -175,12 +177,11 @@ class OverlayWindow:
         cls.ApplyCaptureAffinity(g)
         return g
 
-    @classmethod
-    def Show(cls, g: QWidget, x: int, y: int, width: int, height: int) -> None:
+    @staticmethod
+    def Show(g: QWidget, x: int, y: int, width: int, height: int) -> None:
         ratio = g.devicePixelRatioF()
         g.resize(round(width / ratio), round(height / ratio))
         g.show()
-        cls._ApplyAffinity(g)
         if sys.platform == "win32":
             import ctypes
             ctypes.windll.user32.SetWindowPos(int(g.winId()), None, x, y, width, height, (SWP_NOACTIVATE | SWP_NOZORDER))
@@ -202,8 +203,7 @@ class OverlayWindow:
         diameter = min(2 * round(StatusOverlay.CORNER_RADIUS * scale), width, height)
         region = QPainterPath()
         region.addRoundedRect(QRectF(0, 0, width, height), diameter / 2, diameter / 2)
-        g.shape = region
-        g.update()
+        g.SetShape(region)
 
     @classmethod
     def RoundWithPanel(cls, g: OverlayCanvas, width: int, barHeight: int, panelLeft: int, panelWidth: int,
@@ -220,8 +220,7 @@ class OverlayWindow:
             region = region.united(panel)
             region = region.united(cls._Fillet(panelLeft - radius, barHeight, radius, panelLeft - diameter))
             region = region.united(cls._Fillet(right, barHeight, radius, right))
-        g.shape = region
-        g.update()
+        g.SetShape(region)
 
     @staticmethod
     def TextWidth(control: OverlayText, text: str) -> int:

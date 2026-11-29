@@ -2,7 +2,7 @@ import sys
 from collections.abc import Callable
 
 from PySide6.QtCore import QCoreApplication, Qt, QTimer
-from PySide6.QtGui import QImage, QPainter
+from PySide6.QtGui import QBitmap, QColor, QImage, QPainter, QRegion, QTransform
 from PySide6.QtWidgets import QWidget
 
 from automaton_commons.gui.KeyCapPainter import KeyCapPainter
@@ -13,13 +13,16 @@ from yorha import GetKeyState
 
 
 class _HintWindow(QWidget):
-    """The layered Gui of one hint: per-pixel alpha, click-through, never activated."""
+    """The layered Gui of one hint: per-pixel alpha, click-through, never activated.
+    A solid hint paints on the overlay background and is cut to the caps' shape by a window mask."""
 
-    def __init__(self) -> None:
+    def __init__(self, solid: bool) -> None:
         flags = (Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
                  | Qt.WindowType.WindowTransparentForInput | Qt.WindowType.WindowDoesNotAcceptFocus)
         super().__init__(None, flags)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.solid = solid
+        if not solid:
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.image: QImage | None = None
         if sys.platform == "win32":
@@ -29,13 +32,24 @@ class _HintWindow(QWidget):
             style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
             user32.SetWindowLongW(hwnd, GWL_EXSTYLE, (style | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT))
 
+    def SetImage(self, image: QImage) -> None:
+        self.image = image
+        if self.solid:
+            ratio = self.devicePixelRatioF()
+            region = QRegion(QBitmap.fromImage(image.createAlphaMask()))
+            self.setMask(QTransform.fromScale(1 / ratio, 1 / ratio).map(region))
+        self.update()
+
     def paintEvent(self, _event) -> None:
         if self.image is None:
             return
         ratio = self.devicePixelRatioF()
         painter = QPainter(self)
-        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
         painter.scale(1 / ratio, 1 / ratio)
+        if self.solid:
+            painter.fillRect(0, 0, self.image.width(), self.image.height(), QColor("#" + StatusOverlay.COLOR_BG))
+        else:
+            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
         painter.drawImage(0, 0, self.image)
         painter.end()
 
@@ -54,6 +68,7 @@ class KeyHints:
     _pressedKey = ""
     _releaseTimer: QTimer | None = None
     _revealTimer: QTimer | None = None
+    _solid = False
 
     @staticmethod
     def _OnQt(fn: Callable[[], None]) -> None:
@@ -153,8 +168,7 @@ class KeyHints:
             return
         for shown in cls._shown:
             if cls._HasKey(shown["hint"], key):
-                shown["gui"].image = KeyCapPainter.paint(shown["hint"], shown["scale"], pressedKey)
-                shown["gui"].update()
+                shown["gui"].SetImage(KeyCapPainter.paint(shown["hint"], shown["scale"], pressedKey))
 
     @staticmethod
     def _HasKey(hint: dict, key: str) -> bool:
@@ -171,8 +185,8 @@ class KeyHints:
             signature += f"|{id(hint)}"
         return signature
 
-    @staticmethod
-    def _Build(hint: dict, origin: list, scale: float) -> dict:
+    @classmethod
+    def _Build(cls, hint: dict, origin: list, scale: float) -> dict:
         size = KeyCapPainter.Measure(hint, scale)
         center = hint["at"].GetCoords()
         x = origin[0] + center[0] - (size[0] // 2)
@@ -180,11 +194,24 @@ class KeyHints:
 
         revealKey = hint.get("revealKey", "")
         visible = (revealKey == "")
-        g = _HintWindow()
-        OverlayWindow.ApplyCaptureAffinity(g)
-        g.image = KeyCapPainter.paint(hint, scale)
+        g = cls._NewWindow()
+        g.SetImage(KeyCapPainter.paint(hint, scale))
         if visible:
             OverlayWindow.Show(g, x, y, size[0], size[1])
             OverlayWindow.PlaceBelow(g, StatusOverlay.ShownWindow())
         return {"gui": g, "hint": hint, "scale": scale, "x": x, "y": y, "w": size[0], "h": size[1],
                 "revealKey": revealKey, "visible": visible}
+
+    # Windows 10 refuses capture exclusion on per-pixel alpha windows, so the first refusal
+    # switches every hint to solid for the rest of the run.
+    @classmethod
+    def _NewWindow(cls) -> _HintWindow:
+        g = _HintWindow(cls._solid)
+        OverlayWindow.ApplyCaptureAffinity(g)
+        if cls._solid or (not OverlayWindow.ExcludeFailed(g)):
+            return g
+        cls._solid = True
+        g.deleteLater()
+        g = _HintWindow(True)
+        OverlayWindow.ApplyCaptureAffinity(g)
+        return g

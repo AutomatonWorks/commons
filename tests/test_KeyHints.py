@@ -1,10 +1,12 @@
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 
 from automaton_commons.gui.KeyCapPainter import KeyCapPainter
 from automaton_commons.gui.KeyCapStyle import KeyCapStyle
 from automaton_commons.gui.KeyHints import KeyHints
+from automaton_commons.gui.OverlayWindow import OverlayWindow
 
 
 class At:
@@ -80,3 +82,19 @@ def test_ShowBuildsOneWindowPerHintAndHideRemovesThem(host, qapp):
     KeyHints.Hide()
     qapp.processEvents()
     assert VisibleHintWindows() == []
+
+
+@pytest.mark.parametrize("refused", [False, True], ids=["exclusion-accepted", "exclusion-refused"])
+def test_HintsTurnSolidOnlyWhenWindowsRefusesToHideThem(host, qapp, monkeypatch, refused):
+    def FakeAffinity(window, affinity):
+        window.excludeFailed = refused and (affinity == OverlayWindow.WDA_EXCLUDEFROMCAPTURE)
+
+    monkeypatch.setattr(OverlayWindow, "SetDisplayAffinity", staticmethod(FakeAffinity))
+    monkeypatch.setattr(KeyHints, "_solid", False)
+    KeyHints.Show([WasdHint()])
+    qapp.processEvents()
+    [window] = VisibleHintWindows()
+    assert window.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground) == (not refused)
+    assert window.mask().isEmpty() == (not refused)
+    KeyHints.Hide()
+    qapp.processEvents()
