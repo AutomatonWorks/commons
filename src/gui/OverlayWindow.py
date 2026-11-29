@@ -126,17 +126,30 @@ class OverlayWindow:
     WDA_NONE = 0
     WDA_EXCLUDEFROMCAPTURE = 0x11
 
+    # True while the last exclusion request was refused (Windows older than 10 2004 has no 0x11),
+    # so the capture eye shows the overlay as capturable instead of trusting the request.
+    excludeFailed = False
+
     @classmethod
     def ApplyCaptureAffinity(cls, window: QWidget) -> None:
         from automaton_commons.gui.StatusOverlay import StatusOverlay
         affinity = cls.WDA_NONE if StatusOverlay.CaptureAllowed() else cls.WDA_EXCLUDEFROMCAPTURE
         cls.SetDisplayAffinity(window, affinity)
 
-    @staticmethod
-    def SetDisplayAffinity(window: QWidget, affinity: int) -> None:
-        if sys.platform == "win32":
-            import ctypes
-            ctypes.windll.user32.SetWindowDisplayAffinity(int(window.winId()), affinity)
+    @classmethod
+    def SetDisplayAffinity(cls, window: QWidget, affinity: int) -> None:
+        if sys.platform != "win32":
+            return
+        import ctypes
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        applied = bool(user32.SetWindowDisplayAffinity(int(window.winId()), affinity))
+        if affinity != cls.WDA_EXCLUDEFROMCAPTURE:
+            return
+        if (not applied) and (not cls.excludeFailed):
+            from automaton_commons.utils.Logger import Logger, LogLevel
+            Logger.Log(f"Overlay capture exclusion refused (error {ctypes.get_last_error()}): "
+                       "screenshots, pixel reads and OCR will see the overlay.", LogLevel.WARN)
+        cls.excludeFailed = not applied
 
     @classmethod
     def New(cls) -> OverlayCanvas:

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 
 from automaton_commons.gui import OverlayAccountCell
 from automaton_commons.gui import StatusOverlay as StatusOverlayModule
+from automaton_commons.gui.OverlayDarken import OverlayDarken
 from automaton_commons.gui.StatusOverlay import StatusOverlay
 from automaton_commons.i18n import Locale
 from automaton_commons.i18n.LangCommons_en import LangCommons_en
@@ -131,3 +132,9 @@ def test_ToggleVisibleHidesStripAndAllowsCapture(overlay):
     overlay.ToggleVisible()
     assert not overlay._main.isVisible()
     assert overlay.CaptureAllowed()
+
+
+def test_DarkenedNeverAllowsCapture(overlay, monkeypatch):
+    monkeypatch.setattr(DevMode, "CaptureOverlay", staticmethod(lambda: True))
+    monkeypatch.setattr(OverlayDarken, "_active", True)
+    assert not overlay.CaptureAllowed()

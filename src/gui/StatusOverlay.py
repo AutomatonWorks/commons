@@ -214,9 +214,11 @@ class StatusOverlay:
     def ShownWindow(cls) -> OverlayCanvas | None:
         return cls._shown
 
+    # Never while darkened: the darken window is always excluded, so anything captured on top of it
+    # would be the only thing the bot reads.
     @classmethod
     def CaptureAllowed(cls) -> bool:
-        return DevMode.CaptureOverlay() or cls._disabled
+        return (DevMode.CaptureOverlay() or cls._disabled) and (not OverlayDarken.Active())
 
     @staticmethod
     def _OnQtThread() -> bool:
