@@ -332,6 +332,7 @@ class AppBootstrap:
         os.environ[RELOAD_ENV] = str(cls.reloadRequestedAt)
         RequestStop()
         RelaunchOverlapped([sys.executable, *sys.orig_argv[1:]])
+        cls._ArmExitWatchdog(kill=True)
         cls.ExitApp()
 
     @classmethod
@@ -395,15 +396,17 @@ class AppBootstrap:
         cls.replacedProcessWaitMs = WaitForReplacedProcess()
 
     # If the exit is still running 2 s later, every thread's stack goes to the log: a hang shows where it is.
+    # With kill the process also ends then: a restart must not wait on a hung GUI or an open report while the
+    # new copy waits on this one. faulthandler's watchdog is native, so it fires even with the GIL stuck.
     @classmethod
-    def _ArmExitWatchdog(cls) -> None:
+    def _ArmExitWatchdog(cls, kill: bool = False) -> None:
         if cls._exitWatchdogFile is not None:
             return
         try:
             cls._exitWatchdogFile = open(FileHelper.GetLogFileLocation(), "a", encoding="utf-8")
         except OSError:
             return
-        faulthandler.dump_traceback_later(EXIT_WATCHDOG_S, file=cls._exitWatchdogFile)
+        faulthandler.dump_traceback_later(EXIT_WATCHDOG_S, file=cls._exitWatchdogFile, exit=kill)
 
     # Runs after the other exit handlers (registered later, run first). Ends with os._exit: Python's own
     # shutdown after this point once hung for 4 s with macro threads still inside native code.
