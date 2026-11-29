@@ -155,6 +155,6 @@ class OverlayIndicators:
         from automaton_commons.gui.StatusOverlay import StatusOverlay
         if not DevMode.IsEnabledCached():
             return {"text": "", "color": StatusOverlay.COLOR_DIM, "badge": ""}
-        if StatusOverlay.CaptureAllowed() or OverlayWindow.excludeFailed:
+        if StatusOverlay.CaptureAllowed() or OverlayWindow.ExcludeFailed(StatusOverlay.ShownWindow()):
             return {"text": cls.GLYPH_EYE, "color": StatusOverlay.COLOR_ERROR, "badge": cls.GLYPH_BLOCKED}
         return {"text": cls.GLYPH_EYE, "color": StatusOverlay.COLOR_RUNNING, "badge": ""}

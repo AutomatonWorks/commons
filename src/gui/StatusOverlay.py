@@ -421,7 +421,7 @@ class StatusOverlay:
     @classmethod
     def _SyncCapture(cls) -> None:
         capture = cls.CaptureAllowed()
-        if capture == cls._captureApplied:
+        if (capture == cls._captureApplied) and (not OverlayWindow.ExcludeFailed(cls._shown)):
             return
         cls._captureApplied = capture
         for overlayGui in [cls._main, cls._pill, OverlayNotice.window]:

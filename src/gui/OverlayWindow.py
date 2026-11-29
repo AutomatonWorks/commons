@@ -126,9 +126,7 @@ class OverlayWindow:
     WDA_NONE = 0
     WDA_EXCLUDEFROMCAPTURE = 0x11
 
-    # True while the last exclusion request was refused (Windows older than 10 2004 has no 0x11),
-    # so the capture eye shows the overlay as capturable instead of trusting the request.
-    excludeFailed = False
+    _failureLogged = False
 
     @classmethod
     def ApplyCaptureAffinity(cls, window: QWidget) -> None:
@@ -136,20 +134,32 @@ class OverlayWindow:
         affinity = cls.WDA_NONE if StatusOverlay.CaptureAllowed() else cls.WDA_EXCLUDEFROMCAPTURE
         cls.SetDisplayAffinity(window, affinity)
 
+    # Windows 10 refuses the affinity of a window that is not on screen yet (error 8), so a hidden
+    # window only records it and Show() applies it.
     @classmethod
     def SetDisplayAffinity(cls, window: QWidget, affinity: int) -> None:
-        if sys.platform != "win32":
+        window.displayAffinity = affinity
+        if window.isVisible():
+            cls._ApplyAffinity(window)
+
+    # The capture eye reads this instead of trusting the request.
+    @staticmethod
+    def ExcludeFailed(window: QWidget | None) -> bool:
+        return (window is not None) and getattr(window, "excludeFailed", False)
+
+    @classmethod
+    def _ApplyAffinity(cls, window: QWidget) -> None:
+        if (sys.platform != "win32") or (not hasattr(window, "displayAffinity")):
             return
         import ctypes
         user32 = ctypes.WinDLL("user32", use_last_error=True)
-        applied = bool(user32.SetWindowDisplayAffinity(int(window.winId()), affinity))
-        if affinity != cls.WDA_EXCLUDEFROMCAPTURE:
-            return
-        if (not applied) and (not cls.excludeFailed):
+        applied = bool(user32.SetWindowDisplayAffinity(int(window.winId()), window.displayAffinity))
+        window.excludeFailed = (window.displayAffinity == cls.WDA_EXCLUDEFROMCAPTURE) and (not applied)
+        if window.excludeFailed and (not cls._failureLogged):
+            cls._failureLogged = True
             from automaton_commons.utils.Logger import Logger, LogLevel
             Logger.Log(f"Overlay capture exclusion refused (error {ctypes.get_last_error()}): "
                        "screenshots, pixel reads and OCR will see the overlay.", LogLevel.WARN)
-        cls.excludeFailed = not applied
 
     @classmethod
     def New(cls) -> OverlayCanvas:
@@ -165,11 +175,12 @@ class OverlayWindow:
         cls.ApplyCaptureAffinity(g)
         return g
 
-    @staticmethod
-    def Show(g: QWidget, x: int, y: int, width: int, height: int) -> None:
+    @classmethod
+    def Show(cls, g: QWidget, x: int, y: int, width: int, height: int) -> None:
         ratio = g.devicePixelRatioF()
         g.resize(round(width / ratio), round(height / ratio))
         g.show()
+        cls._ApplyAffinity(g)
         if sys.platform == "win32":
             import ctypes
             ctypes.windll.user32.SetWindowPos(int(g.winId()), None, x, y, width, height, (SWP_NOACTIVATE | SWP_NOZORDER))
