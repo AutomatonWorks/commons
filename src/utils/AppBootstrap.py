@@ -37,6 +37,7 @@ from automaton_commons.libs.Ocr import OCR
 from automaton_commons.screen.LibScreen import AssertSupportedResolution, CloseConsole, PrintScreenReport, SetupConsole
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils import Logger as LoggerModule
+from automaton_commons.utils import SystemReport
 from automaton_commons.utils.AppVersion import AppVersion
 from automaton_commons.utils.BackupRunner import BackupRunner
 from automaton_commons.utils.BasicAutoCore import BasicAutoCore
@@ -531,8 +532,10 @@ class AppBootstrap:
         Logger.Log("=================================== Welcome to " + FileHelperModule.App.name + " v" + AppVersion.Get()
                    + " ===================================", LogLevel.INFO)
         PrintScreenReport()
+        SystemReport.RegisterWithGui()
+        SystemReport.PrintSystemReport()
         AssertSupportedResolution()
-        cls.perf.Lap("log rotate and screen report")
+        cls.perf.Lap("log rotate, screen and system report")
 
     @classmethod
     def _UpdateSettings(cls) -> None:

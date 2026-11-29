@@ -241,8 +241,11 @@ class ModsToggle:
 
     @classmethod
     def _Wanted(cls) -> bool:
-        if cls._importer == "":
-            return False
+        return (cls._importer != "") and cls.Enabled()
+
+    @classmethod
+    def Enabled(cls) -> bool:
+        """The settings ask for a launch with mods: an XXMI exe that exists and "Launch with mods" ticked."""
         path = str(cls._Conf("xxmi_exe", ""))
         return (path != "") and os.path.exists(path) and IniValidator.ValidateBool(cls._Conf("xxmi_enabled", 1))
 

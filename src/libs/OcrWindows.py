@@ -48,6 +48,12 @@ class WindowsOcrBackend:
             with cls._Lock(key):
                 cls._GetEngine(key)
 
+    @staticmethod
+    def Languages() -> list[str]:
+        """The language tags Windows has OCR installed for, like "en-US"."""
+        from winrt.windows.media.ocr import OcrEngine
+        return [language.language_tag for language in OcrEngine.available_recognizer_languages]
+
     @classmethod
     def Recognize(cls, image: np.ndarray, background: bool = False, language: str = DEFAULT_LANGUAGE) -> Result:
         key = (background, language or DEFAULT_LANGUAGE)

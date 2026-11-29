@@ -60,6 +60,11 @@ class RapidOcrBackend:
                 cls._GetEngine(background)
             cls.Recognize(sample, background)
 
+    @staticmethod
+    def Languages() -> list[str]:
+        """None to install: the models carry their languages."""
+        return []
+
     # The models read English and Chinese whatever the language asked for.
     @classmethod
     def Recognize(cls, image: np.ndarray, background: bool = False, language: str = "") -> Result:
