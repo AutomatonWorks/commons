@@ -44,8 +44,8 @@ dev = [
 
 [tool.uv.sources]
 automaton-commons = { workspace = true }
-automaton-gui = { git = "https://github.com/AutomatonWorks/GUI", branch = "main" }
-yorha = { git = "https://github.com/AutomatonWorks/Yorha", branch = "main" }
+automaton-gui = { path = "../GUI", editable = true }
+yorha = { path = "../Yorha", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
