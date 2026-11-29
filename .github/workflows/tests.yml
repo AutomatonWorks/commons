@@ -1,0 +1,45 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    # the commons runtime is Windows-only; off it most of the suite would skip
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: commons
+    steps:
+      # GUI and Yorha are path dependencies (../GUI, ../Yorha), so they are checked out beside commons
+      - uses: actions/checkout@v5
+        with:
+          path: commons
+
+      - uses: actions/checkout@v5
+        with:
+          repository: AutomatonWorks/GUI
+          path: GUI
+
+      - uses: actions/checkout@v5
+        with:
+          repository: AutomatonWorks/Yorha
+          path: Yorha
+
+      - uses: astral-sh/setup-uv@v6
+
+      # --frozen, not --locked: the lock records the siblings' versions, and a bump there must not fail commons
+      - name: Install
+        run: uv sync --frozen --python 3.14
+
+      - name: Test
+        run: uv run pytest -q
