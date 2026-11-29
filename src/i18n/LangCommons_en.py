@@ -179,6 +179,7 @@ class LangCommons_en:
         'overlay.state.paused': 'PAUSED',
         'overlay.state.unsupported_resolution': 'UNSUPPORTED\nRESOLUTION',
         'overlay.state.idle': 'IDLE',
+        'overlay.state.reloaded': 'RELOADED',
         'overlay.state.warning': 'WARNING',
         'overlay.state.error': 'ERROR',
         'overlay.state.running': 'RUNNING',

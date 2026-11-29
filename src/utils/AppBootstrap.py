@@ -381,6 +381,7 @@ class AppBootstrap:
         released = ReleaseHeldInputs()
         if cls.manualPause:
             cls.ToggleManualPause()
+        StatusOverlay.FlashReloaded()
         elapsed = PerfTimer.ToMs(PerfTimer.Counter() - started)
         if stopped:
             Logger.Log(f"Reload: stopped in {elapsed} ms, {released} held keys released", LogLevel.INFO)

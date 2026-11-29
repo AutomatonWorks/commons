@@ -9,6 +9,7 @@ pixel reads and OCR never see it; HideDuring covers a read that still collides.
   AddField(id, getter)   extra line under the timer, getter returns "" to hide it.
   toggle()                collapse to a pill / expand.
   ToggleVisible()        hide / show the whole overlay, pill included; starts from the conf's overlay_enabled.
+  FlashReloaded()        the idle state reads RELOADED for RELOADED_MS (a reload that only stopped the macros).
   HideDuring(fn)         hides the overlay while fn runs.
 
 The account cell text is OverlayAccountCell, the state cells after the account name (mods, SetToggle, mute) are OverlayIndicators, the key
@@ -69,6 +70,7 @@ class StatusOverlay:
     PILL_HEIGHT = 26
     TOP_MARGIN = 6
     TICK_MS = 250
+    RELOADED_MS = 2000
     # Above the P10 hotkeys (relog, account switch, reset), or the timer cannot interrupt their threads
     TIMER_PRIORITY = 20
     OPACITY = 210
@@ -96,6 +98,7 @@ class StatusOverlay:
     _cAccountX = 0
     _centerW = 0
     _dirty = False
+    _reloadedUntil = 0
 
     _main: OverlayCanvas | None = None
     _detailLeft = 0
@@ -173,6 +176,12 @@ class StatusOverlay:
     def Toggle(cls) -> None:
         with cls._lock:
             cls._hidden = not cls._hidden
+        cls.Refresh()
+
+    # A reload that only stops the macros leaves the strip as it was; this shows it did something.
+    @classmethod
+    def FlashReloaded(cls) -> None:
+        cls._reloadedUntil = TickCount() + cls.RELOADED_MS
         cls.Refresh()
 
     @classmethod
@@ -424,6 +433,8 @@ class StatusOverlay:
         if ResolutionWatch.Unsupported != "":
             return [Locale.Get("overlay.state.unsupported_resolution"), cls.COLOR_ERROR]
         if not MacroStack.Running():
+            if TickCount() < cls._reloadedUntil:
+                return [Locale.Get("overlay.state.reloaded"), cls.COLOR_RUNNING]
             return [Locale.Get("overlay.state.idle"), cls.COLOR_IDLE]
         message = OverlayMessage.Current()
         if message:
