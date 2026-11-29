@@ -38,6 +38,19 @@ def locks(host, utcLocal, monkeypatch):
     return Lock
 
 
+FIXED_NOW = "20261124120000"
+
+
+@pytest.fixture
+def fixedNow(monkeypatch):
+    monkeypatch.setattr(sys.modules[LockCore.__module__], "ANow", lambda: FIXED_NOW)
+
+
+def _Node(lockId):
+    root = json.load(open(FileHelper.GetLocksFileLocation(), encoding="utf-8"))
+    return root["accounts"]["0"][lockId]
+
+
 def test_LocalUtcRoundTrip():
     for stamp in ("20260115120000", "20260715120000"):
         assert ServerTime._UtcToLocal(ServerTime._LocalToUtc(stamp)) == stamp
@@ -54,31 +67,33 @@ def test_NextWeeklyResetLandsOnMonday(utcLocal, host):
     assert ServerTime.NextWeeklyReset("20261124120000") == "20261130030000"
 
 
-def test_DailyLockHoldsUntilTheNextReset(locks):
+def test_DailyLockHoldsUntilTheNextReset(locks, fixedNow):
     assert locks.IsUnlocked("Daily")
     locks.UpdateLock("Daily")
     assert locks.IsLocked("Daily")
-    node = json.load(open(FileHelper.GetLocksFileLocation(), encoding="utf-8"))["accounts"]["0"]["Daily"]
-    assert node["unlocks_at"] == ServerTime.NextReset(node["locked_at"])
+    node = _Node("Daily")
+    assert node["locked_at"] == FIXED_NOW
+    assert node["unlocks_at"] == "20261125030000"
     locks.ReleaseLock("Daily")
     assert locks.IsUnlocked("Daily")
 
 
-def test_CooldownLockAddsItsHours(locks):
+def test_CooldownLockAddsItsHours(locks, fixedNow):
     locks.UpdateLock("Cooldown")
-    node = json.load(open(FileHelper.GetLocksFileLocation(), encoding="utf-8"))["accounts"]["0"]["Cooldown"]
-    assert node["unlocks_at"] == DateAdd(node["locked_at"], 20, "Hours")
+    node = _Node("Cooldown")
+    assert node["unlocks_at"] == "20261125080000"
 
 
-def test_QuotaLockCountsUntilItsMax(locks):
+def test_QuotaLockCountsUntilItsMax(locks, fixedNow):
     locks.UpdateLock("Quota")
     assert locks.count("Quota") == 1
-    node = json.load(open(FileHelper.GetLocksFileLocation(), encoding="utf-8"))["accounts"]["0"]["Quota"]
-    assert node["unlocks_at"] == ServerTime.NextReset(node["locked_at"])
+    node = _Node("Quota")
+    assert node["unlocks_at"] == "20261125030000"
+    assert node["count_resets_at"] == "20261130030000"
     locks.UpdateLock("Quota")
     assert locks.count("Quota") == 2
-    node = json.load(open(FileHelper.GetLocksFileLocation(), encoding="utf-8"))["accounts"]["0"]["Quota"]
-    assert node["unlocks_at"] == node["count_resets_at"] == ServerTime.NextWeeklyReset(node["locked_at"])
+    node = _Node("Quota")
+    assert node["unlocks_at"] == node["count_resets_at"] == "20261130030000"
 
 
 def test_SetCountBelowMaxFreesAQuotaHold(locks):

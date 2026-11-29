@@ -1,6 +1,7 @@
 import datetime
 import json
 import os
+import types
 import zipfile
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from automaton_commons.i18n import Locale as LocaleModule
 from automaton_commons.i18n.LangCommons_en import LangCommons_en
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.utils import Backup
+from automaton_commons.utils import BackupRunner as BackupRunnerModule
 from automaton_commons.utils import IniUpdater as IniUpdaterModule
 from automaton_commons.utils.AppVersion import AppVersion
 from automaton_commons.utils.BackupRunner import BackupRunner
@@ -169,10 +171,25 @@ def test_LastAutoCountsBackupsWrittenInTheSameSecond(data):
     assert Backup.LastAuto() == datetime.datetime(2026, 11, 25, 8, 0, 0)
 
 
-def test_TwoBackupsInTheSameSecondBothKept(data):
+def _FreezeClock(monkeypatch, moment):
+    class FrozenDatetime(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return moment[0]
+
+    frozen = types.SimpleNamespace(datetime=FrozenDatetime, timedelta=datetime.timedelta)
+    monkeypatch.setattr(Backup, "datetime", frozen)
+    monkeypatch.setattr(BackupRunnerModule, "datetime", frozen)
+
+
+def test_TwoBackupsInTheSameSecondBothKept(data, monkeypatch):
+    _FreezeClock(monkeypatch, [datetime.datetime(2026, 11, 25, 8, 0, 0)])
     first = Backup.Create(Backup.MANUAL)
-    second = Backup._FreePath(os.path.dirname(first), os.path.basename(first)[:-len(".zip")])
-    assert second.endswith("_manual-2.zip")
+    second = Backup.Create(Backup.MANUAL)
+    assert os.path.basename(first) == f"{GameConf.APP_NAME}-backup_2026-11-25_080000_manual.zip"
+    assert os.path.basename(second) == f"{GameConf.APP_NAME}-backup_2026-11-25_080000_manual-2.zip"
+    assert os.path.isfile(first) and os.path.isfile(second)
+    assert Backup.Validate(first)["origin"] == Backup.Validate(second)["origin"] == "manual"
 
 
 def test_RunnerWritesTheFirstAutomaticBackup(data):
@@ -180,10 +197,22 @@ def test_RunnerWritesTheFirstAutomaticBackup(data):
     assert Backup.LastAuto() is not None
 
 
-def test_RunnerWaitsForTheInterval(data):
-    _Auto(FileHelper.GetBackupFolder(), datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S"))
+def test_RunnerWaitsForTheInterval(data, monkeypatch):
+    moment = [datetime.datetime(2026, 11, 25, 8, 0, 0)]
+    _FreezeClock(monkeypatch, moment)
+    _Auto(FileHelper.GetBackupFolder(), "2026-11-25_080000")
+    folder = FileHelper.GetBackupFolder()
+
+    moment[0] = datetime.datetime(2026, 11, 26, 7, 59, 59)
     BackupRunner.Check()
-    assert len(os.listdir(FileHelper.GetBackupFolder())) == 1
+    assert len(os.listdir(folder)) == 1
+
+    moment[0] = datetime.datetime(2026, 11, 26, 8, 0, 0)
+    BackupRunner.Check()
+    assert sorted(os.listdir(folder)) == [
+        f"{GameConf.APP_NAME}-backup_2026-11-25_080000_auto.zip",
+        f"{GameConf.APP_NAME}-backup_2026-11-26_080000_auto.zip",
+    ]
 
 
 def test_RunnerDoesNothingWhenSwitchedOff(data):
