@@ -276,8 +276,9 @@ class ScreenSnapshot:
     @classmethod
     def Signature(cls, x1, y1, x2, y2, step: int = 6):
         """A number that changes when what is drawn in the area changes, from every `step`-th pixel;
-        "" outside the capture. Lets a reader skip an OCR while its area looks the same as last time."""
-        frame = cls._Pinned()
+        "" outside the capture or when nothing is active. Lets a reader skip an OCR while its area looks the
+        same as last time. Reads the pinned capture when there is one, else captures just the area."""
+        frame = cls._Pinned() if cls.IsActive() else cls._Capture(x1, y1, x2, y2)
         clipped = frame.Clip(x1, y1, x2, y2) if (frame is not None) else None
         if clipped is None:
             return ""

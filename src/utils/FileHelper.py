@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 
 from automaton_commons.utils.SettingsCache import SettingsCache
-from yorha import FormatTime, ProcessExist, Run
+from yorha import FormatTime, ProcessExist, Run, TickCount
+from yorha.Window import ProcessImagePath
 
 # @host: the game's App and Ini constant classes (Constants.ahk2), assigned by the game's main before anything runs.
 App = None
@@ -121,6 +122,12 @@ class FileHelper:
     # =======================================
     # Helpers to launch the game
     # =======================================
+    # Timers ask for the PID several times a second (overlay, mods indicator, focus and audio) and a process
+    # snapshot walks every process: a found PID is reused while it still runs one of the game's exes, and
+    # "not running" is rechecked at most once per GAME_PID_RECHECK_MS.
+    GAME_PID_RECHECK_MS = 1000
+    _gamePid = {"exes": (), "pid": 0, "checkedAt": -GAME_PID_RECHECK_MS}
+
     @classmethod
     def GetGamePID(cls) -> int:
         gamePath = SettingsCache.Read(FileHelper.GetConfFileLocation(), Ini.Config.Section.GENERAL, "game_exe", "")
@@ -130,6 +137,19 @@ class FileHelper:
         # (e.g. copy-pasted from a URL-style source) would make exeName the
         # whole tail of the path instead of just the filename.
         exeName = ntpath.basename(gamePath.replace("/", "\\"))
+        exes = tuple(exe.lower() for exe in (exeName, App.gameExecutable) if (exe != ""))
+        cached = cls._gamePid
+        if cached["exes"] == exes:
+            if cached["pid"] and (ntpath.basename(ProcessImagePath(cached["pid"])).lower() in exes):
+                return cached["pid"]
+            if (not cached["pid"]) and ((TickCount() - cached["checkedAt"]) < cls.GAME_PID_RECHECK_MS):
+                return 0
+        pid = cls._FindGamePid(exeName)
+        cls._gamePid = {"exes": exes, "pid": pid, "checkedAt": TickCount()}
+        return pid
+
+    @staticmethod
+    def _FindGamePid(exeName: str) -> int:
         pid = ProcessExist(exeName)
         if pid:
             return pid

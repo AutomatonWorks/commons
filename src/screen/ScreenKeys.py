@@ -3,6 +3,7 @@ import threading
 
 from automaton_commons.gui.KeyHints import KeyHints
 from automaton_commons.screen.LibScreen import _GameWinTitle
+from automaton_commons.screen.PixelReadMemo import PixelReadMemo
 from automaton_commons.utils.Logger import Logger, LogLevel
 from yorha import Hotkey, WinActive
 
@@ -34,8 +35,9 @@ class ScreenKeys:
         wanted = {}
         hints = []
         # Pixel checks read live: one pixel's capture costs a few ms, a whole-client snapshot ~50 ms at 3440x1440,
-        # and a set's first failing pixel skips the rest.
-        cls._Collect(wanted, hints)
+        # and a set's first failing pixel skips the rest. Sets sharing a pixel read it once per refresh.
+        with PixelReadMemo.Scope():
+            cls._Collect(wanted, hints)
         if len(hints) > 0:
             KeyHints.Show(hints)
         else:

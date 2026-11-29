@@ -28,14 +28,19 @@ class ItemGrid:
         self.rows = rows
         self._hints = [hint]
         self.wheelNotches = wheelNotches
-        # The tile this grid last clicked: other keys leave the cursor on their button, off the grid.
+        # The tile this grid last clicked on this visit: other keys leave the cursor on their button, off the grid.
         self._lastSelected: tuple[float, float] | None = None
 
     def Hints(self) -> list:
         return self._hints
 
+    # A big grid nearly always has the cursor somewhere over it on arrival, between tiles; leaving the screen
+    # makes the next visit start on the first tile instead.
     def IsOnScreen(self):
-        return self.marker.IsOnScreen()
+        onScreen = self.marker.IsOnScreen()
+        if not onScreen:
+            self._lastSelected = None
+        return onScreen
 
     def Keys(self) -> dict:
         return {
@@ -58,13 +63,13 @@ class ItemGrid:
         pitchX = (last[0] - first[0]) / (columns - 1)
         pitchY = (last[1] - first[1]) / (layout["rows"] - 1)
 
-        mouseX, mouseY = MouseGetPos()
-        if (not self._IsInside(mouseX, mouseY, first, last, pitchX, pitchY)) and (self._lastSelected is not None):
-            mouseX, mouseY = self._lastSelected
-        if not self._IsInside(mouseX, mouseY, first, last, pitchX, pitchY):
-            Logger.Log(f"{self.name}: mouse outside the grid, selecting the first tile", LogLevel.VERYVERBOSE)
+        if self._lastSelected is None:
+            Logger.Log(f"{self.name}: first press on this screen, selecting the first tile", LogLevel.VERYVERBOSE)
             self._Select(first[0], first[1])
             return
+        mouseX, mouseY = MouseGetPos()
+        if not self._IsInside(mouseX, mouseY, first, last, pitchX, pitchY):
+            mouseX, mouseY = self._lastSelected
 
         column = _Round((mouseX - first[0]) / pitchX) + dx
         if column >= columns:
@@ -94,7 +99,7 @@ class ItemGrid:
             notches = 1 if learning else self.wheelNotches
             before = ScrollShift.Capture(_Round(x), top, bottom)
             self._Wheel(_Round(x), mouseY, direction, notches)
-            after = ScrollShift.WaitSettled(_Round(x), top, bottom)
+            after = ScrollShift.WaitSettled(_Round(x), top, bottom, before)
             shift = ScrollShift.Measure(before, after, direction, 0 if learning else pitchY)
             Logger.Log(f"{self.name}: wheel {direction * notches} moved the list {shift} px", LogLevel.VERYVERBOSE)
             if shift == 0:

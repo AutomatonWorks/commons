@@ -27,6 +27,7 @@ Usage:
 from __future__ import annotations
 
 from automaton_commons.screen.LibScreen import _16_10BaseHeight, _YZone, GetGameClientSize
+from automaton_commons.screen.PixelReadMemo import PixelReadMemo
 from automaton_commons.types.PixelColor import PixelColor
 from automaton_commons.types.PixelColorArea import PixelColorArea
 from automaton_commons.utils.Logger import Logger, LogLevel
@@ -120,12 +121,18 @@ class PixelDef:
 
     def Wait(self, timeout=50, variation=0, log=True):
         """Waits until the pixel is found or timeout (ms) is reached; false on timeout."""
+        memoKey = (self, variation)
+        remembered = PixelReadMemo.Lookup(memoKey)
+        if remembered is not None:
+            return remembered
         obj = self.Get()
         if not obj:
             if log:
                 Logger.Log(f"PixelDef.wait '{self._name}': {self._UnavailableReason()}", LogLevel.VERBOSE)
             return False
-        return obj.Wait(timeout, variation, log)
+        found = obj.Wait(timeout, variation, log)
+        PixelReadMemo.Store(memoKey, found)
+        return found
 
     def Click(self, timeout, variation=0, delay=500):
         """Clicks the pixel after waiting for it to appear: [x, y] of the found pixel, or False on timeout."""

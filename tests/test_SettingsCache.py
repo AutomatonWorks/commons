@@ -1,4 +1,3 @@
-import os
 import sys
 
 import pytest
@@ -8,7 +7,9 @@ if sys.platform != "win32":
 
 
 from automaton_commons.utils.FileHelper import FileHelper  # noqa: E402
+from automaton_commons.utils.IniFile import IniApply as CommonsIniApply  # noqa: E402
 from automaton_commons.utils.SettingsCache import SettingsCache  # noqa: E402
+from automaton_gui.screens.IniFile import IniApply as GuiIniApply  # noqa: E402
 
 
 def WriteConf(text: str) -> str:
@@ -32,12 +33,27 @@ def test_WriteIsSeenByTheNextRead(host):
     assert SettingsCache.Read(path, "General", "language", "") == "de"
 
 
-def test_AFileChangedOnDiskDropsTheCache(host):
+def test_AFileChangedOutsideTheAppIsNotPickedUpUntilInvalidated(host):
     path = WriteConf("[General]\nlanguage=en\n")
     assert SettingsCache.Read(path, "General", "language", "") == "en"
-    WriteConf("[General]\nlanguage=fr-longer\n")
-    os.utime(path, ns=(1, 1))
-    assert SettingsCache.Read(path, "General", "language", "") == "fr-longer"
+    WriteConf("[General]\nlanguage=fr\n")
+    assert SettingsCache.Read(path, "General", "language", "") == "en"
+    SettingsCache.Invalidate()
+    assert SettingsCache.Read(path, "General", "language", "") == "fr"
+
+
+def test_AWriteThroughCommonsIniFileDropsTheCache(host):
+    path = WriteConf("[General]\nlanguage=en\n")
+    assert SettingsCache.Read(path, "General", "language", "") == "en"
+    CommonsIniApply(path, {("General", "language"): "de"})
+    assert SettingsCache.Read(path, "General", "language", "") == "de"
+
+
+def test_AWriteThroughTheGuiIniFileDropsTheCache(host):
+    path = WriteConf("[General]\nlanguage=en\n")
+    assert SettingsCache.Read(path, "General", "language", "") == "en"
+    GuiIniApply(path, {("General", "language"): "it"})
+    assert SettingsCache.Read(path, "General", "language", "") == "it"
 
 
 def test_MissingKeyFallsBackToTheDefault(host):

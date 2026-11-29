@@ -11,7 +11,9 @@ def _Round(value: float) -> int:
 class ScrollShift:
     STRIP_WIDTH = 8
     SETTLE_POLL_MS = 25
+    SETTLE_START_POLLS = 8
     SETTLE_MAX_POLLS = 15
+    SETTLED_POLLS = 2
     SETTLED_DIFF = 2
     COARSE_ROW_STEP = 4
     REFINE_RADIUS = 2
@@ -28,16 +30,30 @@ class ScrollShift:
         sums = pixels[:, :, :3].astype("int64").sum(axis=(1, 2))
         return [float(total) / (3 * width) for total in sums]
 
+    # The game reacts to the wheel a frame or two late and eases the list in: waiting only for two equal captures
+    # could read the list before it moved (0 px) or mid-ease (a wrong shift). So first wait for the strip to
+    # leave `before`, then for it to hold still twice in a row. A list at its end never moves: that costs
+    # SETTLE_START_POLLS polls and reads 0 px, as it should.
     @classmethod
-    def WaitSettled(cls, x: int, top: int, bottom: int) -> list[float]:
-        previous = cls.Capture(x, top, bottom)
-        for _ in range(cls.SETTLE_MAX_POLLS):
+    def WaitSettled(cls, x: int, top: int, bottom: int, before: list[float]) -> list[float]:
+        current = cls.Capture(x, top, bottom)
+        for _ in range(cls.SETTLE_START_POLLS):
+            if cls._Cost(before, current, 0, 1) > cls.SETTLED_DIFF:
+                break
             Sleep(cls.SETTLE_POLL_MS)
             current = cls.Capture(x, top, bottom)
-            if cls._Cost(previous, current, 0, 1) <= cls.SETTLED_DIFF:
-                return current
+        stillPolls = 0
+        for _ in range(cls.SETTLE_MAX_POLLS):
+            Sleep(cls.SETTLE_POLL_MS)
             previous = current
-        return previous
+            current = cls.Capture(x, top, bottom)
+            if cls._Cost(previous, current, 0, 1) <= cls.SETTLED_DIFF:
+                stillPolls += 1
+                if stillPolls >= cls.SETTLED_POLLS:
+                    return current
+            else:
+                stillPolls = 0
+        return current
 
     # Identical tiles also match one row further: prefer the shift closest to expected, never far past it.
     @classmethod

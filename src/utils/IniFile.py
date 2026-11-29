@@ -9,12 +9,25 @@ from __future__ import annotations
 
 import configparser
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 _MISSING = object()
 _QUOTES = ("'", '"')
 # Two threads must never interleave a read and rewrite of the same file.
 _lock = threading.RLock()
+# Run after every write, outside _lock: SettingsCache drops what it read (its lock is taken before _lock in
+# SettingsCache.Write, so taking it under _lock could deadlock).
+_afterWrite: list[Callable[[], None]] = []
+
+
+def OnWrite(fn: Callable[[], None]) -> None:
+    _afterWrite.append(fn)
+
+
+def _Written() -> None:
+    for fn in _afterWrite:
+        fn()
 
 
 def _Load(file: str | Path) -> configparser.ConfigParser:
@@ -83,6 +96,7 @@ def IniApply(file: str | Path, updates: dict[tuple[str, str], object]) -> None:
             keyName = _Find(list(parser[sectionName]), key) or key
             parser[sectionName][keyName] = _Text(value)
         _Save(parser, file)
+    _Written()
 
 
 def IniWrite(value: object, file: str | Path, section: str, key: str) -> None:
@@ -100,6 +114,7 @@ def ReplaceFiles(contents: dict[str, bytes]) -> None:
     with _lock:
         for file, content in contents.items():
             Path(file).write_bytes(content)
+    _Written()
 
 
 def IniDelete(file: str | Path, section: str, key: str | None = None) -> None:
@@ -117,6 +132,7 @@ def IniDelete(file: str | Path, section: str, key: str | None = None) -> None:
                 return
             parser.remove_option(sectionName, keyName)
         _Save(parser, file)
+    _Written()
 
 
 def IniReadSectionNames(file: str | Path) -> list[str]:

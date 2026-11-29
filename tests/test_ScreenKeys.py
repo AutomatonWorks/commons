@@ -109,18 +109,43 @@ def Grid() -> ItemGrid:
     return ItemGrid("Test grid", Marker(), Tile(100, 100), Tile(400, 300), 4, 3, {}, ItemGrid.LEARN_WHEEL_NOTCHES)
 
 
+def SteppedGrid(mouse) -> ItemGrid:
+    tiles = Grid()
+    tiles.Step(1, 0)
+    mouse["clicks"].clear()
+    return tiles
+
+
 @pytest.mark.parametrize(("dx", "dy", "clicked"), [(1, 0, (300, 196)), (-1, 0, (100, 196)), (0, 1, (200, 296)),
                                                    (0, -1, (200, 96))])
 def test_StepClicksTheNeighbourTile(mouse, dx, dy, clicked):
+    tiles = SteppedGrid(mouse)
     mouse["pos"] = (205, 196)
-    Grid().Step(dx, dy)
+    tiles.Step(dx, dy)
     assert mouse["clicks"] == [clicked]
 
 
 def test_StepPastTheLastColumnWrapsToTheNextRow(mouse):
+    tiles = SteppedGrid(mouse)
     mouse["pos"] = (400, 100)
-    Grid().Step(1, 0)
+    tiles.Step(1, 0)
     assert mouse["clicks"] == [(100, 200)]
+
+
+def test_FirstStepSelectsTheFirstTileEvenWithTheCursorOverTheGrid(mouse):
+    mouse["pos"] = (250, 250)
+    Grid().Step(0, 1)
+    assert mouse["clicks"] == [(100, 100)]
+
+
+def test_LeavingTheScreenMakesTheNextStepStartOnTheFirstTile(mouse):
+    tiles = SteppedGrid(mouse)
+    tiles.marker.on = False
+    tiles.IsOnScreen()
+    tiles.marker.on = True
+    mouse["pos"] = (300, 200)
+    tiles.Step(1, 0)
+    assert mouse["clicks"] == [(100, 100)]
 
 
 def test_StepFromOutsideTheGridSelectsTheFirstTile(mouse):
@@ -130,7 +155,7 @@ def test_StepFromOutsideTheGridSelectsTheFirstTile(mouse):
 
 
 def test_StepContinuesFromTheLastTileAfterAnotherKeyMovedTheCursorOffTheGrid(mouse):
-    tiles = Grid()
+    tiles = SteppedGrid(mouse)
     mouse["pos"] = (100, 100)
     tiles.Step(1, 0)
     mouse["pos"] = (900, 900)

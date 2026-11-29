@@ -118,7 +118,6 @@ class IniValidator:
     @staticmethod
     def ValidateLanguage(value) -> str:
         from automaton_commons.i18n.Locale import Locale
-        Logger.Log(f"===> ValidateLanguage: {value}", LogLevel.VERYVERBOSE)
         if not isinstance(value, (str, int, float)):
             return Locale.DEFAULT
         lang = str(value).strip()

@@ -45,7 +45,8 @@ class Locale:
 
     @classmethod
     def Lang(cls) -> str:
-        return IniValidator.ValidateLanguage(SettingsCache.Read(cls.Conf(), cls.Section(), "language", cls.DEFAULT))
+        return SettingsCache.Get("locale.lang", lambda: IniValidator.ValidateLanguage(
+            SettingsCache.Read(cls.Conf(), cls.Section(), "language", cls.DEFAULT)))
 
     @classmethod
     def Get(cls, id_: str) -> str:
