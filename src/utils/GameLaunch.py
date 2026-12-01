@@ -11,7 +11,7 @@ from automaton_commons.LibCommon import WaitForGameProcess
 from automaton_commons.utils.LaunchDisplay import LaunchDisplay
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.ModsToggle import ModsToggle
-from yorha import ProcessClose, SetTimer
+from yorha import Checkpoint, ProcessClose, SetTimer
 
 
 class GameLaunch:
@@ -27,6 +27,7 @@ class GameLaunch:
         if helperPaths is None:
             helperPaths = []
         while True:
+            Checkpoint()
             for attempt in range(1, cls.ATTEMPTS + 1):
                 if attempt > 1:
                     cls._CloseHelpers(helperPaths)

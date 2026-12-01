@@ -7,7 +7,7 @@ Members can be PixelDefs or other groups: AnyOf(Game.IN_GAME, AllOf(Game.TEAPOT_
 from __future__ import annotations
 
 from automaton_commons.utils.Logger import Logger, LogLevel
-from yorha import TickCount
+from yorha import Checkpoint, TickCount
 
 
 class PixelGroup:
@@ -46,6 +46,7 @@ class AnyOf(PixelGroup):
     def Wait(self, timeout=50, variation=0, log=True) -> bool:
         startTime = TickCount()
         while True:
+            Checkpoint()
             for member in self.members:
                 if member.Wait(1, variation, False):
                     self.matched = member

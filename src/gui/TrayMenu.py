@@ -92,9 +92,9 @@ class TrayIcon(QObject):
     def _Rebuild(self, actions: list) -> None:
         menu = self._menu
         menu.clear()
-        macroMenu = menu.addAction(Locale.Get("gui.tray.macro_menu"), lambda: self._OpenMacros())
-        macroMenu.setEnabled(self._GameExists())
-        menu.setDefaultAction(macroMenu)
+        if self._GameExists():
+            macroMenu = menu.addAction(Locale.Get("gui.tray.macro_menu"), lambda: self._OpenMacros())
+            menu.setDefaultAction(macroMenu)
         for action in actions:
             _DisableEmptyMenus(action)
             menu.addAction(action)

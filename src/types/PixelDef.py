@@ -31,6 +31,7 @@ from automaton_commons.screen.PixelReadMemo import PixelReadMemo
 from automaton_commons.types.PixelColor import PixelColor
 from automaton_commons.types.PixelColorArea import PixelColorArea
 from automaton_commons.utils.Logger import Logger, LogLevel
+from yorha import Checkpoint
 
 
 class PixelDef:
@@ -121,6 +122,8 @@ class PixelDef:
 
     def Wait(self, timeout=50, variation=0, log=True):
         """Waits until the pixel is found or timeout (ms) is reached; false on timeout."""
+        # a remembered read returns before PixelColor's own stop point, and a loop of them would never stop
+        Checkpoint()
         memoKey = (self, variation)
         remembered = PixelReadMemo.Lookup(memoKey)
         if remembered is not None:

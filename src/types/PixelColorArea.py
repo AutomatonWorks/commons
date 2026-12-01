@@ -5,7 +5,7 @@ from automaton_commons.screen.ScreenSnapshot import ScreenSnapshot
 from automaton_commons.types.PixelColorTarget import PixelColorTarget
 from automaton_commons.utils.DevMode import DevMode
 from automaton_commons.utils.Logger import Logger, LogLevel
-from yorha import TickCount
+from yorha import Checkpoint, TickCount
 
 
 class PixelColorArea(PixelColorTarget):
@@ -48,7 +48,9 @@ class PixelColorArea(PixelColorTarget):
 
     def Wait(self, timeout=50, variation=0, log=True):
         """Waits until the color is found in the area or timeout is reached: [x, y] of the first match, or False.
-        variation: 0-255, the allowed number of shades of variation."""
+        variation: 0-255, the allowed number of shades of variation.
+        On the macro thread every read is a stop point: a stop or pause applies here, not at the timeout."""
+        Checkpoint()
         startTime = TickCount()
         variation = max(variation, DevMode.ExtraVariation())
         color = self.GetColor()
@@ -63,6 +65,7 @@ class PixelColorArea(PixelColorTarget):
                            f"Snapshot: {'found' if found else 'not found'}. ({name})", LogLevel.VERBOSE)
             return found if found else False
         while True:
+            Checkpoint()
             try:
                 ret = ScreenSnapshot.PixelSearch(coords1[0], coords1[1], coords2[0], coords2[1], color, variation)
             except OSError as e:

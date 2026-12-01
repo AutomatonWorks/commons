@@ -108,14 +108,16 @@ class LauncherCore:
         # would kill the app mid-launch. Re-armed once the process is
         # confirmed (or definitely failed to appear, so a broken launch
         # doesn't hang forever instead of reporting it).
+        # A stop (Reload) during the wait raises MacroStopped: without the finally the timer stays off for good.
         appBootstrap = _AppBootstrap()
         appBootstrap.PauseExitTimer()
-        if wasRunning:
-            cls.LaunchGame()
-        elif not GameLaunch.Start(lambda: cls.LaunchGame(), _LaunchFlow().MenuFn, cls.HelperPaths()):
+        try:
+            if wasRunning:
+                cls.LaunchGame()
+            elif not GameLaunch.Start(lambda: cls.LaunchGame(), _LaunchFlow().MenuFn, cls.HelperPaths()):
+                return False
+        finally:
             appBootstrap.ResumeExitTimer()
-            return False
-        appBootstrap.ResumeExitTimer()
         ActivateGame()
 
         # If Login succeeded

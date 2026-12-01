@@ -12,11 +12,13 @@ from automaton_commons.screen.LibScreen import AspectRatio, Position  # noqa: E4
 from automaton_commons.screen.ScreenSnapshot import Frame, ScreenSnapshot  # noqa: E402
 from automaton_commons.types.PixelColor import PixelColor  # noqa: E402
 from automaton_commons.types.PixelColorArea import PixelColorArea  # noqa: E402
-from yorha import TickCount  # noqa: E402
+from yorha import ClearStop, MacroStopped, MarkMacroThread, RequestStop, TickCount  # noqa: E402
 
 RED = 0xFF0000
 WIDTH = 64
 HEIGHT = 48
+# a stop must end a 20 s wait well before its timeout
+STOP_REACHED_S = 1.0
 
 
 def AreaOf(pixels, x1, y1, x2, y2) -> Frame:
@@ -119,3 +121,29 @@ def test_AreaWaitReturnsTheFirstMatch(screen):
     area = PixelColorArea(RED, 30, 20, 40, 30, Position.F, AspectRatio.W, 0, "test.AREA")
     assert area.Wait(200) == [33, 22]
     assert PixelColorArea(RED, 0, 0, 5, 5, Position.F, AspectRatio.W, 0, "test.EMPTY").Wait(50) is False
+
+
+@pytest.mark.parametrize("wait", [
+    lambda: Pixel(10, 10).Wait(20000),
+    lambda: PixelColorArea(RED, 0, 0, 5, 5, Position.F, AspectRatio.W, 0, "test.EMPTY").Wait(20000),
+])
+def test_StopEndsALongWaitOnTheMacroThread(screen, wait):
+    outcome = []
+
+    def Macro():
+        MarkMacroThread()
+        try:
+            wait()
+            outcome.append("timed out")
+        except MacroStopped:
+            outcome.append("stopped")
+
+    macro = threading.Thread(target=Macro)
+    macro.start()
+    try:
+        threading.Event().wait(0.1)
+        RequestStop()
+        macro.join(STOP_REACHED_S)
+        assert outcome == ["stopped"]
+    finally:
+        ClearStop()
