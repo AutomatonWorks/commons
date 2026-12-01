@@ -1,6 +1,6 @@
 """Manifest: <App.name>.manifest.json next to the conf, the only place Ultra-Automaton
-learns this automaton's launch modes and macros from. Written on every start;
-started with EXPORT_ARG the automaton writes it and exits before anything else.
+learns this automaton's launch modes, macros and the account settings it may change from. Written on
+every start; started with EXPORT_ARG the automaton writes it and exits before anything else.
 """
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ import json
 import os
 import sys
 
+from automaton_commons.remote import RemoteSchema
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.AppVersion import AppVersion
 from automaton_commons.utils.FileHelper import FileHelper
@@ -17,7 +18,7 @@ from automaton_commons.utils.Logger import Logger, LogLevel
 
 class Manifest:
     # Bump when the file's shape changes, Ultra compares it with the version it expects.
-    VERSION = 2
+    VERSION = 3
     EXPORT_ARG = "--export-manifest"
 
     @classmethod
@@ -30,6 +31,7 @@ class Manifest:
             "launch_modes": launchOptions.ManifestJson(),
             "macros": macroMenu.ManifestJson(),
             "locks": lockClass.CatalogJson(),
+            "remote_settings": RemoteSchema.ManifestJson(),
         }
 
     @classmethod

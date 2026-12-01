@@ -74,6 +74,11 @@ class LangCommons_en:
         'gui.team_settings.discard_confirm': 'Discard unsaved changes?',
         'gui.team_settings.switch_confirm': 'Save your changes to this account before switching?',
 
+        'gui.remote_settings.preset_stage': 'Preset stage',
+        'gui.remote_settings.stage_teams': 'Team per stage',
+        'gui.remote_settings.no_team': 'None',
+        'gui.remote_settings.account_number': 'Account {number}',
+
         'login.step.going_to_login_screen': 'Going to the login screen',
         'login.step.switching_saved_account': 'Switching the saved account',
         'login.step.logging_into_account': 'Logging into the account',

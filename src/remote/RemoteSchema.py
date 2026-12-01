@@ -1,0 +1,154 @@
+"""RemoteSchema: which account settings the manager may read and write, and how the manifest describes them.
+
+Only the game's account form is offered, never the general, hotkey or dev settings. From that form only
+bools, numbers and choices go out, and never the account's identity or login (name, mail, password, server).
+The teams, the team of each stage and the preset stage are added when the game has them.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from automaton_commons.gui import ConfigPayloadCore
+from automaton_commons.gui.GuiBridge import GuiBridge
+from automaton_commons.remote.RemoteFields import (
+    MINDSCAPE_MAX,
+    MINDSCAPE_MIN,
+    SLOT_MAX,
+    SLOT_MIN,
+    Catalog,
+    PresetStageField,
+    SettingField,
+    StageTeamsField,
+)
+from automaton_gui import Game
+from automaton_gui.I18n import T
+from automaton_gui.screens.SettingsSchema import BoolSetting, ChoiceSetting, NumberSetting, SettingType
+
+SCHEMA_VERSION = 1
+# never offered, whatever type the game gives them
+IDENTITY_KEYS = {"accountname", "mail", "passwd", "server"}
+REMOTE_TYPES = {SettingType.BOOL, SettingType.NUMBER, SettingType.CHOICE}
+
+# @host: the game's account form, (strings) -> list[SettingGroup], assigned by the game's main.
+AccountGroups: Callable | None = None
+# @host: the game's team block (StageTeams.PayloadJson), None for a game without teams.
+StageTeams: Callable[[], dict] | None = None
+
+
+def _StageCatalogFromDatabase() -> dict | None:
+    stageTypeDB = ConfigPayloadCore.StageTypeDatabase
+    stageDB = ConfigPayloadCore.StageDatabase
+    if (stageTypeDB is None) or (stageDB is None):
+        return None
+    stages = stageDB.GetInstance()
+    types = []
+    for typeEntry in stageTypeDB.GetInstance().GetAll():
+        items = []
+        for displayName in stages.GetAllNamesByTypeID(typeEntry.id):
+            stage = stages.GetByNameAndType(displayName, typeEntry.id)
+            items.append({"id": stage.id, "name": displayName})
+        types.append({"id": typeEntry.id, "name": typeEntry.name, "stages": items})
+    return {"types": types}
+
+
+# the stage list the preset stage and the stages' teams pick from, None for a game without stages
+StageCatalog: Callable[[], dict | None] = _StageCatalogFromDatabase
+# the labels' texts in the app's language
+Strings: Callable[[], dict | None] = GuiBridge.Strings
+
+
+@dataclass
+class RemoteGroup:
+    title: str
+    fields: list = field(default_factory=list)
+
+
+@dataclass
+class TeamRules:
+    """Keys the default-team check reads: a default must be one of the enabled teams."""
+    defaultKey: str
+    enabledKeys: dict[int, str]
+
+
+@dataclass
+class Schema:
+    groups: list[RemoteGroup]
+    stages: dict | None
+    teamRules: TeamRules | None
+
+    def Fields(self) -> dict:
+        return {f.key: f for group in self.groups for f in group.fields}
+
+
+def Build() -> Schema:
+    strings = Strings()
+    raw = StageCatalog()
+    catalog = None if (raw is None) else Catalog(raw)
+    groups = _AccountGroups(strings)
+    hasPreset = (catalog is not None) and _AddPresetStage(groups, catalog, strings)
+    teamRules = None
+    if (StageTeams is not None) and (catalog is not None):
+        teamRules = _AddTeams(groups, StageTeams(), catalog, strings)
+    # the stage list only goes out when a field picks from it
+    stages = raw if (hasPreset or (teamRules is not None)) else None
+    return Schema([group for group in groups if group.fields], stages, teamRules)
+
+
+def ManifestJson() -> dict:
+    schema = Build()
+    out = {
+        "version": SCHEMA_VERSION,
+        "groups": [{"title": group.title, "fields": [f.Describe() for f in group.fields]} for group in schema.groups],
+    }
+    if schema.stages is not None:
+        out["stages"] = schema.stages
+    return out
+
+
+def _AccountGroups(strings: dict | None) -> list[RemoteGroup]:
+    groups = []
+    for settingGroup in AccountGroups(strings):
+        remote = RemoteGroup(settingGroup.title)
+        for row in settingGroup.rows:
+            for setting in row:
+                if (setting.type in REMOTE_TYPES) and (setting.key.casefold() not in IDENTITY_KEYS) and (not setting.transient):
+                    remote.fields.append(SettingField(setting))
+        groups.append(remote)
+    return groups
+
+
+# Returns whether the game has a preset stage (its GameConf leaves the keys blank when not).
+def _AddPresetStage(groups: list[RemoteGroup], catalog, strings: dict | None) -> bool:
+    conf = Game.Module()
+    if (conf.PRESET_TYPE_KEY == "") or (conf.PRESET_STAGE_KEY == ""):
+        return False
+    label = T(strings, "remote_settings.preset_stage", "Preset stage")
+    stageField = PresetStageField(conf.PRESET_TYPE_KEY, conf.PRESET_STAGE_KEY, catalog, label)
+    for group in groups:
+        if any(f.key == conf.PRESET_SKIP_KEY for f in group.fields):
+            group.fields.insert(0, stageField)
+            return True
+    groups.append(RemoteGroup(label, [stageField]))
+    return True
+
+
+def _AddTeams(groups: list[RemoteGroup], payload: dict, catalog, strings: dict | None) -> TeamRules:
+    teams = payload["teams"]
+    for team in teams:
+        mindscapeLabel = T(strings, "team_settings.mindscape", "{name} mindscape", name=team["mindscape_label"])
+        groups.append(RemoteGroup(team["label"], [
+            SettingField(BoolSetting(team["enabled_key"], T(strings, "team_settings.have", "Enable"), default=0)),
+            SettingField(NumberSetting(team["slot_key"], T(strings, "team_settings.slot", "Squad preset slot"),
+                                       default=SLOT_MIN, min=SLOT_MIN, max=SLOT_MAX)),
+            SettingField(NumberSetting(team["mindscape_key"], mindscapeLabel, default=MINDSCAPE_MIN,
+                                       min=MINDSCAPE_MIN, max=MINDSCAPE_MAX)),
+        ]))
+    choices = [(0, T(strings, "remote_settings.no_team", "None"))] + [(team["id"], team["label"]) for team in teams]
+    defaultTeam = ChoiceSetting(payload["default_key"], T(strings, "team_settings.default_team", "Default team used"),
+                                choices, default=0)
+    stageTeams = StageTeamsField(payload["key"], [team["id"] for team in teams], catalog,
+                                 T(strings, "remote_settings.stage_teams", "Team per stage"))
+    groups.append(RemoteGroup(T(strings, "team_settings.title", "Team settings"), [SettingField(defaultTeam), stageTeams]))
+    return TeamRules(payload["default_key"], {team["id"]: team["enabled_key"] for team in teams})

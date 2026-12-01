@@ -3,7 +3,9 @@ import sys
 
 from HostStubs import App
 
+from automaton_commons.remote import RemoteSchema
 from automaton_commons.utils import AppVersion, FileHelper, Manifest
+from automaton_gui.screens.SettingsSchema import BoolSetting, Group
 
 
 class LaunchOptions:
@@ -28,19 +30,24 @@ def _PatchIdentity(monkeypatch):
     monkeypatch.setattr(FileHelper, "App", App)
     monkeypatch.setattr(AppVersion.AppVersion, "Get", classmethod(lambda cls: "3.3.62"))
     monkeypatch.setattr(AppVersion.AppVersion, "Commons", classmethod(lambda cls: "1.91"))
+    monkeypatch.setattr(RemoteSchema, "AccountGroups", lambda strings: [Group("Run", [BoolSetting("fast", "Fast")])])
+    monkeypatch.setattr(RemoteSchema, "StageCatalog", lambda: None)
+    monkeypatch.setattr(RemoteSchema, "Strings", lambda: None)
 
 
-def test_ManifestListsModesMacrosAndLocks(monkeypatch):
+def test_ManifestListsModesMacrosLocksAndRemoteSettings(monkeypatch):
     _PatchIdentity(monkeypatch)
 
     built = Manifest.Manifest.Build(LaunchOptions, MacroMenu, Lock)
 
-    assert list(built) == ["manifest_version", "app", "app_version", "commons_version", "launch_modes", "macros", "locks"]
-    assert built["manifest_version"] == 2
+    assert list(built) == ["manifest_version", "app", "app_version", "commons_version", "launch_modes", "macros", "locks",
+                           "remote_settings"]
+    assert built["manifest_version"] == 3
     assert (built["app"], built["app_version"], built["commons_version"]) == (App.name, "3.3.62", "1.91")
     assert [mode["key"] for mode in built["launch_modes"]] == ["open_game", "dailies", "tiempo"]
     assert [macro["id"] for macro in built["macros"]] == ["run", "stop"]
     assert [lock["id"] for lock in built["locks"]] == ["Daily", "Weekly"]
+    assert [f["key"] for f in built["remote_settings"]["groups"][0]["fields"]] == ["fast"]
 
 
 def test_ExportWritesTheBuiltManifestAtomically(monkeypatch, tmp_path):

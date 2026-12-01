@@ -34,6 +34,7 @@ from automaton_commons.gui.StatusOverlay import StatusOverlay
 from automaton_commons.gui.TrayMenu import TrayIcon
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.libs.Ocr import OCR
+from automaton_commons.remote.RemoteSettings import RemoteSettings
 from automaton_commons.screen.LibScreen import AssertSupportedResolution, CloseConsole, PrintScreenReport, SetupConsole
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils import Logger as LoggerModule
@@ -185,6 +186,7 @@ class AppBootstrap:
         cls._PrepareConsoleAndImages()
         cls._StartLog()
         cls._UpdateSettings()
+        RemoteSettings.Serve(MacroStack.Running)
         cls._StartTimers()
 
     @classmethod
