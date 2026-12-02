@@ -8,7 +8,7 @@ import pytest
 if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
-from RemoteFixtures import AccountGroups, AccountsFile, Read, Write, remote  # noqa: E402, F401
+from RemoteFixtures import AccountGroups, AccountsFile, Read, Write  # noqa: E402
 
 from automaton_commons.remote import RemoteSchema  # noqa: E402
 from automaton_commons.remote.RemoteSettings import RemoteSettings  # noqa: E402

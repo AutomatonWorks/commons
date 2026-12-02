@@ -7,7 +7,6 @@ if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
 from HostStubs import App  # noqa: E402
-from RemoteFixtures import remote  # noqa: E402, F401
 
 from automaton_commons.remote import RemoteCli, RemotePipe  # noqa: E402
 from automaton_commons.utils.FileHelper import FileHelper  # noqa: E402

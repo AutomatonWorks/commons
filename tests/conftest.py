@@ -10,6 +10,7 @@ from automaton_gui.FakeGame import GameConf
 Game.Register(GameConf)
 
 from HostStubs import host  # noqa: F401
+from RemoteFixtures import remote  # noqa: F401
 
 from automaton_gui.Testing import (  # noqa: F401
     destroyLeftoverWindows,
