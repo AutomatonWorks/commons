@@ -156,8 +156,8 @@ class LockCore:
 
     @staticmethod
     def _MigrateTo2(root: dict) -> None:
-        for _account, locks in root["accounts"].items():
-            for _id, node in locks.items():
+        for locks in root["accounts"].values():
+            for node in locks.values():
                 if "ignored" in node:
                     node["ignore_enabled"] = node["ignored"]
                     del node["ignored"]

@@ -218,7 +218,7 @@ class Logger:
         try:
             if cls.logHandlePath != filePath:
                 cls.CloseLog()
-                cls.logHandle = open(filePath, "a", encoding="utf-8", newline="")
+                cls.logHandle = open(filePath, "a", encoding="utf-8", newline="")  # noqa: SIM115
                 cls.logHandlePath = filePath
             cls.logHandle.seek(0, os.SEEK_END)
             cls.logHandle.write(text)

@@ -105,4 +105,4 @@ class RingMarker:
 
 # AHK Round: halves away from zero (Python round() goes to even)
 def _Round(value):
-    return int(math.floor(abs(value) + 0.5)) * (1 if value >= 0 else -1)
+    return math.floor(abs(value) + 0.5) * (1 if value >= 0 else -1)

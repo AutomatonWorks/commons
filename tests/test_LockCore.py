@@ -1,5 +1,6 @@
 import json
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -47,7 +48,7 @@ def fixedNow(monkeypatch):
 
 
 def _Node(lockId):
-    root = json.load(open(FileHelper.GetLocksFileLocation(), encoding="utf-8"))
+    root = json.loads(Path(FileHelper.GetLocksFileLocation()).read_text(encoding="utf-8"))
     return root["accounts"]["0"][lockId]
 
 
@@ -103,7 +104,7 @@ def test_SetCountBelowMaxFreesAQuotaHold(locks):
     assert locks.IsUnlocked("Quota")
     assert locks.count("Quota") == 1
     locks.SetCount("Quota", 0)
-    node = json.load(open(FileHelper.GetLocksFileLocation(), encoding="utf-8"))["accounts"]["0"]["Quota"]
+    node = json.loads(Path(FileHelper.GetLocksFileLocation()).read_text(encoding="utf-8"))["accounts"]["0"]["Quota"]
     assert node["count_resets_at"] == ""
 
 
@@ -111,7 +112,7 @@ def test_IgnoredLockNeverBlocksAndFlagsAreJsonBooleans(locks):
     locks.UpdateLock("Daily")
     locks.SetIgnored("Daily", True)
     assert locks.IsUnlocked("Daily")
-    text = open(FileHelper.GetLocksFileLocation(), encoding="utf-8").read()
+    text = Path(FileHelper.GetLocksFileLocation()).read_text(encoding="utf-8")
     assert '"ignore_enabled": true' in text
     assert '"internal": false' in text
 
@@ -124,7 +125,7 @@ def test_UpdateMigratesIgnoredAndDropsUndeclaredLocks(locks):
     with open(FileHelper.GetLocksFileLocation(), "w", encoding="utf-8") as file:
         json.dump(old, file)
     locks.Update()
-    root = json.load(open(FileHelper.GetLocksFileLocation(), encoding="utf-8"))
+    root = json.loads(Path(FileHelper.GetLocksFileLocation()).read_text(encoding="utf-8"))
     node = root["accounts"]["0"]["Daily"]
     assert root["version"] == LockCore.VERSION
     assert "Gone" not in root["accounts"]["0"]
@@ -137,12 +138,12 @@ def test_UpdateMigratesIgnoredAndDropsUndeclaredLocks(locks):
 
 def test_HistoryKeepsOnlyTheCurrentServerWeek(locks):
     locks.UpdateLock("Daily")
-    root = json.load(open(FileHelper.GetLocksFileLocation(), encoding="utf-8"))
+    root = json.loads(Path(FileHelper.GetLocksFileLocation()).read_text(encoding="utf-8"))
     root["accounts"]["0"]["Daily"]["history"].insert(0, {"action": "lock", "at": "20200101000000", "by": "run", "count": 0})
     with open(FileHelper.GetLocksFileLocation(), "w", encoding="utf-8") as file:
         json.dump(root, file)
     locks.ReleaseLock("Daily")
-    history = json.load(open(FileHelper.GetLocksFileLocation(), encoding="utf-8"))["accounts"]["0"]["Daily"]["history"]
+    history = json.loads(Path(FileHelper.GetLocksFileLocation()).read_text(encoding="utf-8"))["accounts"]["0"]["Daily"]["history"]
     assert [entry["action"] for entry in history] == ["lock", "release"]
     assert all(entry["at"] <= ANow() for entry in history)
 

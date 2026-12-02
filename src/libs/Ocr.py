@@ -145,7 +145,7 @@ class OCR:
         decides whether two objects are neighbours; by default the middle y-coordinates must be less than
         epsY apart (median height / 2 when unset) and the objects less than epsX apart on the x-axis."""
         if not isinstance(objs, list):
-            raise ValueError("objs argument must be an Array")
+            raise TypeError("objs argument must be an Array")
         if len(objs) == 0:
             return []
         if CompareFunc is None:

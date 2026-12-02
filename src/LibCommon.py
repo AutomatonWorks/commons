@@ -312,7 +312,7 @@ def AddOffset(pixelObject, xOffset, yOffset):
         Logger.Log(f"Created a new area anchor at: [{c1[0] + xOffset}, {c1[1] + yOffset}] to "
                    f"[{c2[0] + xOffset}, {c2[1] + yOffset}] with color: {newAnchor.color}", LogLevel.VERYVERBOSE)
     else:
-        raise RuntimeError("Undefined Pixel Object. Adding Offset failed.")
+        raise TypeError("Undefined Pixel Object. Adding Offset failed.")
 
     return newAnchor
 

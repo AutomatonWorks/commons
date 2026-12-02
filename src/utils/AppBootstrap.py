@@ -403,7 +403,7 @@ class AppBootstrap:
         if cls._exitWatchdogFile is not None:
             return
         try:
-            cls._exitWatchdogFile = open(FileHelper.GetLogFileLocation(), "a", encoding="utf-8")
+            cls._exitWatchdogFile = open(FileHelper.GetLogFileLocation(), "a", encoding="utf-8")  # noqa: SIM115
         except OSError:
             return
         faulthandler.dump_traceback_later(EXIT_WATCHDOG_S, file=cls._exitWatchdogFile, exit=kill)

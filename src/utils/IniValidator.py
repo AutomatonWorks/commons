@@ -218,9 +218,7 @@ class IniValidator:
         try:
             if re.match(r"^\d{8}$", date):
                 normalized = date
-            elif m := re.match(r"^(\d{4})-(\d{2})-(\d{2})$", date):
-                normalized = m[1] + m[2] + m[3]
-            elif m := re.match(r"^(\d{4})/(\d{2})/(\d{2})$", date):
+            elif m := re.match(r"^(\d{4})[-/](\d{2})[-/](\d{2})$", date):
                 normalized = m[1] + m[2] + m[3]
             else:
                 Logger.Log(f"Date format not recognized ({section}): {date}", LogLevel.WARN)

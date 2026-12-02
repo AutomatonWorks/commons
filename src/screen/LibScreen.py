@@ -157,7 +157,7 @@ _16_10_LOOKUP = {1200: [Resolution.FHD, 60], 1600: [Resolution.QHD, 80], 2400: [
 # Maps a 16:10 height to its 16:9 base height and the Y offset to apply.
 # Returns [baseHeight, yOffset]. For non-16:10 heights returns [height, 0].
 def _16_10BaseHeight(height) -> list[int]:
-    return _16_10_LOOKUP[height] if (height in _16_10_LOOKUP) else [height, 0]
+    return _16_10_LOOKUP.get(height, [height, 0])
 
 
 # Report of the current screen: resolution, aspect ratio, window mode, and monitor info.
@@ -322,7 +322,7 @@ def SetupConsole(leftGap, columns) -> int:
     if kernel32.AllocConsole():
         _allocatedConsole[0] = True
         # pythonw starts with no stdout/stderr; the logger and tracebacks write to the new console
-        sys.stdout = open("CONOUT$", "w", encoding="utf-8")
+        sys.stdout = open("CONOUT$", "w", encoding="utf-8")  # noqa: SIM115
         sys.stderr = sys.stdout
     kernel32.SetConsoleOutputCP(65001)
     kernel32.SetConsoleCP(65001)

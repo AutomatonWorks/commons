@@ -32,18 +32,11 @@ class LaunchOptionCore:
     # index is 1-based, as in the AHK version
     @classmethod
     def Get(cls, index: int) -> int:
-        allIds = []
-        for id_ in cls.BUTTONS:
-            allIds.append(id_)
-        return allIds[index - 1]
+        return list(cls.BUTTONS)[index - 1]
 
     @classmethod
     def Max(cls) -> int:
-        max_ = 0
-        for id_ in cls.BUTTONS:
-            if id_ > max_:
-                max_ = id_
-        return max_
+        return max(cls.BUTTONS, default=0)
 
     # [[id, label], ...] for an IniEditor ChoiceSetting (config launchMode).
     @classmethod
