@@ -5,6 +5,7 @@ Run from the game repo's root, in its environment (PyInstaller is a dev dependen
     python -m automaton_commons.tools.Compiler              # .compiled\\<App.name>.exe, windowed, asks for admin
     python -m automaton_commons.tools.Compiler --console    # keeps a console window
     python -m automaton_commons.tools.Compiler --no-admin   # no UAC prompt at start
+    python -m automaton_commons.tools.Compiler --no-prompt  # no run/open folder dialog after the build
 
 The exe unpacks itself to a temporary folder on every start and keeps its data (conf, accounts, sav, logs) next to
 itself, like the AHK compiled build. The game comes from the pyproject's only [project.scripts] entry
@@ -23,9 +24,14 @@ import re
 import shutil
 import sys
 import tomllib
+import traceback
 from datetime import date
 from fnmatch import fnmatch
 from pathlib import Path
+
+from automaton_commons.tools.AfterBuildDialog import OfferAfterBuild
+from automaton_commons.tools.BuildConsole import CYAN, GREEN, RED, BuildTimer, Colored, ColorLogging
+from automaton_commons.tools.BuildProgress import PREPARE_STEP, BuildProgress
 
 SHARED_PACKAGES = ("automaton_commons", "automaton_gui", "yorha")
 # Loaded by file path (automaton_gui.Inischema.FindSchema), so it must exist on disk inside the exe too
@@ -190,21 +196,50 @@ def _WriteSpec(options: argparse.Namespace, root: Path, game: dict) -> Path:
     return spec
 
 
+def _Build(options: argparse.Namespace, root: Path, timer: BuildTimer) -> str:
+    """Builds the exe and returns the game's name; PyInstaller prints only its steps, warnings and errors."""
+    package, module, function = _EntryPoint(root)
+    name = importlib.import_module(f"{package}.Constants").App.name
+    game = {"package": package, "module": module, "function": function, "name": name}
+    print(Colored(f"Building {name}...", CYAN), flush=True)
+    from PyInstaller.__main__ import run
+    from PyInstaller.log import FORMAT
+
+    ColorLogging(FORMAT)
+    progress = BuildProgress(timer)
+    progress.Attach()
+    progress.Next(PREPARE_STEP)
+    spec = _WriteSpec(options, root, game)
+    run([str(spec), "--noconfirm", "--clean",
+         "--distpath", str(root / ".compiled"), "--workpath", str(root / "build" / "compiler" / "work")])
+    return name
+
+
 def Main() -> int:
     parser = argparse.ArgumentParser(description="Build the game in this folder into one Windows exe.")
     parser.add_argument("--console", action="store_true", help="keep a console window")
     parser.add_argument("--no-admin", dest="noAdmin", action="store_true", help="do not ask for admin at start")
+    parser.add_argument("--no-prompt", dest="noPrompt", action="store_true",
+                        help="do not offer to run the exe or open its folder after the build")
     options = parser.parse_args()
     root = Path.cwd()
-    package, module, function = _EntryPoint(root)
-    name = importlib.import_module(f"{package}.Constants").App.name
-    game = {"package": package, "module": module, "function": function, "name": name}
-    from PyInstaller.__main__ import run
-
-    spec = _WriteSpec(options, root, game)
-    run([str(spec), "--noconfirm", "--clean",
-         "--distpath", str(root / ".compiled"), "--workpath", str(root / "build" / "compiler" / "work")])
-    print(f"Built {root / '.compiled' / (name + '.exe')}")
+    timer = BuildTimer()
+    try:
+        name = _Build(options, root, timer)
+    except Exception:
+        traceback.print_exc()
+        print(Colored(f"Build FAILED after {timer.Elapsed()}", RED))
+        return 1
+    except SystemExit as failure:
+        if failure.code not in (None, 0):
+            print(Colored(f"Build FAILED after {timer.Elapsed()}: {failure.code}", RED))
+            return 1
+        raise
+    exe = root / ".compiled" / f"{name}.exe"
+    duration = timer.Elapsed()
+    print(Colored(f"Build succeeded in {duration}: {exe}", GREEN))
+    if not options.noPrompt:
+        OfferAfterBuild(name, exe, root / f"{name}.conf", duration)
     return 0
 
 
