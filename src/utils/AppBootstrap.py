@@ -45,6 +45,7 @@ from automaton_commons.utils.BasicAutoCore import BasicAutoCore
 from automaton_commons.utils.DataActions import DataActions
 from automaton_commons.utils.DevMode import DevMode
 from automaton_commons.utils.FileHelper import FileHelper
+from automaton_commons.utils.GameWatcher import GameWatcher
 from automaton_commons.utils.ImageLoader import ImageLoader
 from automaton_commons.utils.IniFile import IniRead
 from automaton_commons.utils.IniUpdater import IniUpdater
@@ -61,7 +62,6 @@ from yorha import (
     HookDropped,
     IsAdmin,
     IsPaused,
-    ProcessExist,
     RelaunchAsAdmin,
     RelaunchOverlapped,
     ReleaseHeldInputs,
@@ -197,18 +197,14 @@ class AppBootstrap:
         # after the hotkeys and the tray: loading the models would otherwise slow the startup down
         OCR.Preload()
 
+    # Runs on the watcher thread the moment the game exits: a macro left running would click and type into
+    # whatever window now sits where the game was.
     @classmethod
-    def PauseExitTimer(cls) -> None:
-        SetTimer(cls.ExitOnGameClose, 0)
-
-    @classmethod
-    def ResumeExitTimer(cls) -> None:
-        SetTimer(cls.ExitOnGameClose, FileHelperModule.App.WAIT_CLOSE)
-
-    @classmethod
-    def ExitOnGameClose(cls) -> None:
-        if not ProcessExist(FileHelper.GetGamePID()):
-            cls.ExitApp()
+    def _OnGameClosed(cls) -> None:
+        Logger.Log("Game closed: stopping every macro and exiting", LogLevel.INFO)
+        RequestStop()
+        ReleaseHeldInputs()
+        cls.ExitApp()
 
     @classmethod
     def ToggleManualPause(cls) -> None:
@@ -566,7 +562,7 @@ class AppBootstrap:
             cls.ApplyOnSave(BasicAutoCore.StartUnsupportedContext)
         else:
             cls.ApplyOnSave(BasicAutoCore.StartContextToggle)
-        cls.ResumeExitTimer()
+        GameWatcher.Start(cls._OnGameClosed)
         SetTimer(cls.SuspendOnGameInactive, 250)
         SetTimer(cls.CheckInputHook, 1000)
         BackupRunner.Start()

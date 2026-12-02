@@ -7,6 +7,7 @@ NOT_THE_MACRO = {
     "gui/GuiBridge.py:_Wait": "Qt thread",
     "screen/ScreenKeys.py:_Work": "key press worker",
     "screen/ScrollShift.py:_LocalMinimum": "pure computation",
+    "utils/GameWatcher.py:_WaitForGame": "game watcher thread",
     "worker/Capture.py:_Loop": "capture thread, own stop",
 }
 

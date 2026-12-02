@@ -8,8 +8,9 @@ read, click or typed credential brings the game back first instead, as the AHK v
 from __future__ import annotations
 
 from automaton_commons.screen.LibScreen import _GameWinTitle
+from automaton_commons.utils.GameWatcher import GameWatcher
 from automaton_commons.utils.Logger import Logger, LogLevel
-from yorha import IsMacroThread, TargetError, WinActivate, WinActive, WinWaitActive
+from yorha import IsMacroThread, MacroStopped, TargetError, WinActivate, WinActive, WinWaitActive
 
 ACTIVATE_WAIT_S = 2
 
@@ -18,6 +19,9 @@ def KeepGameInFront() -> None:
     # Only the macro thread: a timer or the GUI reading the screen must never pull the game forward.
     if not IsMacroThread():
         return
+    # the game exited: stop here instead of clicking and typing into whatever window took its place
+    if GameWatcher.GameClosed():
+        raise MacroStopped()
     title = _GameWinTitle()
     if (not title) or WinActive(title):
         return
@@ -26,5 +30,5 @@ def KeepGameInFront() -> None:
         WinActivate(title)
         WinWaitActive(title, ACTIVATE_WAIT_S)
     except TargetError:
-        # the game just closed: ExitOnGameClose ends the app
+        # the game is closing: GameWatcher stops the macro and ends the app
         return

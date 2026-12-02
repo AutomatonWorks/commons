@@ -103,21 +103,10 @@ class LauncherCore:
                 Logger.Log("Already in game", LogLevel.DEBUG)
                 return True
 
-        # The exit timer must not fire while the process is still starting up -
-        # it genuinely does not exist yet during this window, and the timer
-        # would kill the app mid-launch. Re-armed once the process is
-        # confirmed (or definitely failed to appear, so a broken launch
-        # doesn't hang forever instead of reporting it).
-        # A stop (Reload) during the wait raises MacroStopped: without the finally the timer stays off for good.
-        appBootstrap = _AppBootstrap()
-        appBootstrap.PauseExitTimer()
-        try:
-            if wasRunning:
-                cls.LaunchGame()
-            elif not GameLaunch.Start(lambda: cls.LaunchGame(), _LaunchFlow().MenuFn, cls.HelperPaths()):
-                return False
-        finally:
-            appBootstrap.ResumeExitTimer()
+        if wasRunning:
+            cls.LaunchGame()
+        elif not GameLaunch.Start(lambda: cls.LaunchGame(), _LaunchFlow().MenuFn, cls.HelperPaths()):
+            return False
         ActivateGame()
 
         # If Login succeeded
@@ -162,13 +151,9 @@ class LauncherCore:
     # Alert and abort instead of exiting, so the user gets another pick without restarting the app.
     @classmethod
     def _AbortPreset(cls, reason: str) -> None:
-        appBootstrap = _AppBootstrap()
-        appBootstrap.PauseExitTimer()
         _Alert(reason, Locale.Get("launch.preset.title"))
         if not ProcessExist(FileHelper.GetGamePID()):
             _LaunchFlow().ShowMenu()  # keeps the app waiting for another pick
-        else:
-            appBootstrap.ResumeExitTimer()
 
     # =======================================
     # Hooks

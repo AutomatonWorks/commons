@@ -110,7 +110,6 @@ class LaunchFlow:
         if not GuiBridge.IsConnected():
             Logger.Log("GUI host not connected; cannot show launch options.", LogLevel.WARN)
             return
-        AppBootstrap.PauseExitTimer()
         if "beforeMenu" in cls.cfg:
             beforeMenu = cls.cfg["beforeMenu"]
             beforeMenu()
@@ -119,7 +118,6 @@ class LaunchFlow:
         perf.Lap("LaunchPayload")
         perf.Done()
         reply = cls._Pick(payload)
-        AppBootstrap.ResumeExitTimer()
 
         if GuiBridge.JsonStr(reply, "type") != "launch_selected":
             AppBootstrap.ExitApp()

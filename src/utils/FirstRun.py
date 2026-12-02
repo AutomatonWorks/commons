@@ -36,7 +36,6 @@ class FirstRun:
         """Shows the wizard; never returns: the app restarts after Finish and exits when it is closed."""
         from automaton_commons.utils.AppBootstrap import AppBootstrap
 
-        AppBootstrap.PauseExitTimer()
         Logger.Log("First run: opening the setup wizard", LogLevel.INFO)
         reply = GuiBridge.RequestWhileShown("show_setup_wizard", {
             "config": configBlock,
