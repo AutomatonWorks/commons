@@ -59,7 +59,9 @@ target-version = "py314"
 [tool.ruff.lint]
 # catch-all excepts are deliberate
 # module files are PascalCase like the AHK source they port
-extend-ignore = ["BLE001", "N999"]
+# class-level lists and dicts are shared tables on purpose
+# empty excepts are deliberate fallbacks (the logger cannot log its own failure)
+extend-ignore = ["BLE001", "N999", "RUF012", "S110"]
 
 [tool.ruff.lint.isort]
 # src/ is mapped to the package name, so ruff cannot find our packages on its own
