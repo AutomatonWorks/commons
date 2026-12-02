@@ -31,7 +31,7 @@ def Calendar(version="3.3", revision=1, bounties=None, patchEnd=None):
         "banners": [],
         "store": [],
         "bounties": bounties or [],
-        "battlepasses": [],
+        "battlepass": [],
     }
 
 
@@ -97,7 +97,7 @@ def test_LoadRefusesAnotherSchema(host):
 
 def test_LoadRefusesAMissingGroup(host):
     root = Calendar()
-    del root["battlepasses"]
+    del root["battlepass"]
     WriteLocal(root)
     assert EventCalendar.Load() is None
 

@@ -16,7 +16,7 @@ from automaton_commons.utils.Logger import Logger, LogLevel
 
 SCHEMA = 2
 # The calendar's top-level lists, one per kind of timed item
-GROUPS = ("events", "banners", "store", "bounties", "battlepasses")
+GROUPS = ("events", "banners", "store", "bounties", "battlepass")
 DAY_SECONDS = 86400
 _SERVER_FORMAT = "%Y-%m-%dT%H:%M"
 
