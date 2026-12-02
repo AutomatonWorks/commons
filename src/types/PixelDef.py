@@ -43,17 +43,18 @@ class PixelDef:
         self._name = name
 
         for height, entry in heightMap.items():
-            if len(entry) == 3:
-                self._map[height] = PixelColor(color, entry[0], entry[1], position, ratio, entry[2], name)
-            elif len(entry) == 4:
-                self._map[height] = PixelColor(entry[3], entry[0], entry[1], position, ratio, entry[2], name)
-            elif len(entry) == 5:
-                self._map[height] = PixelColorArea(color, entry[0], entry[1], entry[2], entry[3], position, ratio, entry[4], name)
-            elif len(entry) == 6:
-                self._map[height] = PixelColorArea(entry[5], entry[0], entry[1], entry[2], entry[3], position, ratio, entry[4], name)
-            else:
-                raise RuntimeError(f"PixelDef '{name}': entry for height {height} must have 3 or 4 values [x, y, offset[, color]] for "
-                                   f"PixelColor or 5 or 6 values [x1, y1, x2, y2, offset[, color]] for PixelColorArea. Got {len(entry)}.")
+            match entry:
+                case [x, y, offset]:
+                    self._map[height] = PixelColor(color, x, y, position, ratio, offset, name)
+                case [x, y, offset, ownColor]:
+                    self._map[height] = PixelColor(ownColor, x, y, position, ratio, offset, name)
+                case [x1, y1, x2, y2, offset]:
+                    self._map[height] = PixelColorArea(color, x1, y1, x2, y2, position, ratio, offset, name)
+                case [x1, y1, x2, y2, offset, ownColor]:
+                    self._map[height] = PixelColorArea(ownColor, x1, y1, x2, y2, position, ratio, offset, name)
+                case _:
+                    raise RuntimeError(f"PixelDef '{name}': entry for height {height} must have 3 or 4 values [x, y, offset[, color]] for "
+                                       f"PixelColor or 5 or 6 values [x1, y1, x2, y2, offset[, color]] for PixelColorArea. Got {len(entry)}.")
 
     @property
     def name(self):
