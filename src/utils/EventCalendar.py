@@ -14,7 +14,9 @@ from automaton_commons.LibCommon import ServerTime
 from automaton_commons.utils.FileHelper import FileHelper
 from automaton_commons.utils.Logger import Logger, LogLevel
 
-SCHEMA = 1
+SCHEMA = 2
+# The calendar's top-level lists, one per kind of timed item
+GROUPS = ("events", "banners", "store", "bounties", "battlepasses")
 DAY_SECONDS = 86400
 _SERVER_FORMAT = "%Y-%m-%dT%H:%M"
 
@@ -46,11 +48,12 @@ class EventCalendar:
         patch = root.get("patch")
         return (isinstance(root.get("version"), str) and isinstance(root.get("revision"), int)
                 and isinstance(patch, dict) and isinstance(patch.get("end"), int)
-                and isinstance(root.get("events"), list))
+                and all(isinstance(root.get(group), list) for group in GROUPS))
 
+    # group: one of GROUPS, e.g. "bounties"
     @staticmethod
-    def Events(root: dict, kind: str) -> list[dict]:
-        return [event for event in root["events"] if isinstance(event, dict) and (event.get("kind") == kind)]
+    def Events(root: dict, group: str) -> list[dict]:
+        return [event for event in root[group] if isinstance(event, dict)]
 
     @staticmethod
     def ResolveEndpoint(endpoint: dict, account="") -> int:

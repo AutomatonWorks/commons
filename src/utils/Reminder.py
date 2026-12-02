@@ -42,7 +42,7 @@ class Reminder:
     @staticmethod
     def _ActiveTextIds(calendar: dict) -> list[str]:
         textIds = []
-        bounties = {event.get("id"): event for event in EventCalendar.Events(calendar, "bounty")}
+        bounties = {event.get("id"): event for event in EventCalendar.Events(calendar, "bounties")}
         for bountyID in BOUNTY_IDS:
             if (bountyID in bounties) and EventCalendar.IsActive(bounties[bountyID]):
                 textIds.append("reminder.bounty." + bountyID)

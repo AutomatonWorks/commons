@@ -18,16 +18,20 @@ from automaton_commons.utils.Reminder import Reminder
 HOUR = 3600
 
 
-def Calendar(version="3.3", revision=1, events=None, patchEnd=None):
+def Calendar(version="3.3", revision=1, bounties=None, patchEnd=None):
     now = int(time.time())
     return {
-        "schema": 1,
+        "schema": 2,
         "game": "zzz",
         "version": version,
         "revision": revision,
         "patch": {"start": now - (10 * 86400), "end": now + (30 * 86400) if (patchEnd is None) else patchEnd},
         "upcoming": None,
-        "events": events or [],
+        "events": [],
+        "banners": [],
+        "store": [],
+        "bounties": bounties or [],
+        "battlepasses": [],
     }
 
 
@@ -86,9 +90,23 @@ def test_NewPatchWindowOpensADayAfterThePatchEnds(host):
 
 def test_LoadRefusesAnotherSchema(host):
     root = Calendar()
-    root["schema"] = 2
+    root["schema"] = 1
     WriteLocal(root)
     assert EventCalendar.Load() is None
+
+
+def test_LoadRefusesAMissingGroup(host):
+    root = Calendar()
+    del root["battlepasses"]
+    WriteLocal(root)
+    assert EventCalendar.Load() is None
+
+
+def test_EventsReadsOneGroup(host):
+    now = int(time.time())
+    bounty = {"id": "TestBounty", "multiplier": 2, "start": {"utc": now}, "end": {"utc": now + HOUR}}
+    assert EventCalendar.Events(Calendar(bounties=[bounty]), "bounties") == [bounty]
+    assert EventCalendar.Events(Calendar(bounties=[bounty]), "events") == []
 
 
 def test_FirstUpdateSavesThePublishedCalendar(published):
@@ -110,7 +128,7 @@ def test_UpdateReplacesOnlyWithANewerVersionOrRevision(published, local, remote,
     assert (LocalCalendar()["version"], LocalCalendar()["revision"]) == expected
 
 
-@pytest.mark.parametrize("content", [b"{not json", json.dumps({"schema": 1, "version": "3.4"}).encode("utf-8")])
+@pytest.mark.parametrize("content", [b"{not json", json.dumps({"schema": 2, "version": "3.4"}).encode("utf-8")])
 def test_BadPublishedFileKeepsTheLocalCopy(published, content):
     WriteLocal(Calendar("3.3", 1))
     published(content)
@@ -141,11 +159,11 @@ def test_ReminderWarnsTheDayAfterThePatchEnds(reminders):
 
 def ExpiredBounty():
     now = int(time.time())
-    return {"id": "TestBounty", "kind": "bounty", "multiplier": 2, "start": {"utc": now - (2 * HOUR)}, "end": {"utc": now - HOUR}}
+    return {"id": "TestBounty", "multiplier": 2, "start": {"utc": now - (2 * HOUR)}, "end": {"utc": now - HOUR}}
 
 
 def test_NothingToRemindIsAnEmptyText(reminders):
-    WriteLocal(Calendar(events=[ExpiredBounty()]))
+    WriteLocal(Calendar(bounties=[ExpiredBounty()]))
     assert Reminder.CheckReminders() == ""
 
 
