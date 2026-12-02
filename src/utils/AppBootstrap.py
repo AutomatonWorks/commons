@@ -55,6 +55,7 @@ from automaton_commons.utils.MacroStack import MacroStack
 from automaton_commons.utils.Manifest import Manifest
 from automaton_commons.utils.ModsToggle import ModsToggle
 from automaton_commons.utils.PerfTimer import PerfTimer
+from automaton_commons.utils.ReloadKeyFocus import ReloadKeyFocus
 from automaton_commons.utils.SettingsCache import SettingsCache
 from yorha import (
     ClearHotkeys,
@@ -564,6 +565,7 @@ class AppBootstrap:
             cls.ApplyOnSave(BasicAutoCore.StartContextToggle)
         GameWatcher.Start(cls._OnGameClosed)
         SetTimer(cls.SuspendOnGameInactive, 250)
+        ReloadKeyFocus.Start()
         SetTimer(cls.CheckInputHook, 1000)
         BackupRunner.Start()
         afterTimers = cls._Opt("afterTimers", "")
