@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from automaton_commons.screen.LibScreen import Resolution, _16_10BaseHeight, GetGameClientSize
+from automaton_commons.screen.LibScreen import GetGameClientSize, Resolution, _16_10BaseHeight
 
 
 # AR translation offsets for one height + aspect ratio combination.

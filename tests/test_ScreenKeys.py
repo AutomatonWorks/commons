@@ -4,7 +4,9 @@ import time
 
 import pytest
 
-from automaton_commons.screen import ItemGrid as ItemGridModule, OcrMarker as OcrMarkerModule, ScreenKeys as ScreenKeysModule
+from automaton_commons.screen import ItemGrid as ItemGridModule
+from automaton_commons.screen import OcrMarker as OcrMarkerModule
+from automaton_commons.screen import ScreenKeys as ScreenKeysModule
 from automaton_commons.screen.AllMarkers import AllMarkers
 from automaton_commons.screen.ItemGrid import ItemGrid
 from automaton_commons.screen.OcrMarker import OcrMarker

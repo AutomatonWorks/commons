@@ -1,8 +1,7 @@
-from yorha import Hotkey, Suspend, Suspended
-from yorha.Hotkeys import _matcher
-
 from automaton_commons.utils.AppBootstrap import AppBootstrap
 from automaton_commons.utils.IniValidator import IniValidator
+from yorha import Hotkey, Suspend, Suspended
+from yorha.Hotkeys import _matcher
 
 
 def _Exempt(key: str) -> bool:

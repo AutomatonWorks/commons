@@ -26,7 +26,7 @@ Usage:
 
 from __future__ import annotations
 
-from automaton_commons.screen.LibScreen import _16_10BaseHeight, _YZone, GetGameClientSize
+from automaton_commons.screen.LibScreen import GetGameClientSize, _16_10BaseHeight, _YZone
 from automaton_commons.screen.PixelReadMemo import PixelReadMemo
 from automaton_commons.types.PixelColor import PixelColor
 from automaton_commons.types.PixelColorArea import PixelColorArea
