@@ -14,7 +14,10 @@ MODES = ["launch_menu", "open_game", "dailies"]
 MACROS = [
     {"id": "claim", "label": "Claim", "section": "Daily", "needs_gui": False, "stage_picker": None},
     {"id": "fishing", "label": "Fishing", "section": "Fun", "needs_gui": True, "stage_picker": None},
+    {"id": "farm", "label": "Farm", "section": "Farm", "needs_gui": True, "stage_picker": "combat"},
+    {"id": "energy", "label": "Energy", "section": "Daily", "needs_gui": False, "stage_picker": "interactive"},
 ]
+PICK = {"typeId": 3, "stageId": 12, "amount": 160, "espresso": 0}
 
 
 class FakeRuns:
@@ -24,6 +27,8 @@ class FakeRuns:
         self.release: threading.Event | None = None
         # true while the user runs a macro by hand (MacroStack outside the remote runs)
         self.userMacro = False
+        # what RemoteRuns.TakePick gave the runs that asked for it
+        self.picks: list[dict | None] = []
 
     def _Run(self, kind: str, target: str) -> None:
         self.started.append((kind, target))
@@ -63,5 +68,5 @@ def Launch(mode: str, runId: str = "run-1") -> dict:
     return RemoteApi.Handle({"v": 1, "op": "launch", "mode": mode, "runId": runId})
 
 
-def Macro(id_: str, runId: str = "run-1") -> dict:
-    return RemoteApi.Handle({"v": 1, "op": "macro", "id": id_, "runId": runId})
+def Macro(id_: str, runId: str = "run-1", **extra) -> dict:
+    return RemoteApi.Handle({"v": 1, "op": "macro", "id": id_, "runId": runId, **extra})

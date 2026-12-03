@@ -5,13 +5,21 @@
                                                               "lastEnd": {...} | null}
   {"v": 1, "op": "launch", "mode": <key>, "runId": <id>}  -> {"ok": true, "runId": <id>}
   {"v": 1, "op": "macro", "id": <id>, "runId": <id>}      -> {"ok": true, "runId": <id>}
-  refusals: unknown_mode, unknown_macro, needs_gui, busy (detail: what runs), bad_request
+  {"v": 1, "op": "macro", "id": <id>, "runId": <id>, "pick": {"typeId": 3, ...}}   (a macro with a stage picker)
+  refusals: unknown_mode, unknown_macro, needs_gui, no_pick (detail: the macro), busy (detail: what runs),
+            bad_request (detail: the field)
+
+pick     at most 8 keys, each [A-Za-z][A-Za-z0-9]{0,31}, each value a whole number within +-1_000_000 (never a bool).
+         The game says what the keys mean; here it is only a shape. It belongs to the run: TakePick hands it over once.
+         Only a macro whose manifest entry has a stage_picker takes one, and a macro that needs_gui with a stage_picker
+         starts remotely only with one.
 
 run      {"id", "kind": "launch" | "macro", "target", "startedAt", "endedAt": null until it is over}
 lastEnd  the last end screen: {"runId": the run it closed or null, "status": "completed" | "error", "action", "at"}
 
 The manager picks the run id, so a run started with the app closed (the --remote-launch / --remote-macro arguments
-on the command line) carries one too. A run is over when its dispatch returned and no macro runs any more; a run
+on the command line) carries one too, and a pick rides there as "--remote-pick typeId=3,stageId=12" after
+--remote-macro. A run is over when its dispatch returned and no macro runs any more; a run
 may write its end screen more than once, so the manager waits for both. Only one run at a time, and none while the
 user runs a macro by hand. The launch menu and macros that need someone at the PC never start remotely.
 """
@@ -23,17 +31,21 @@ import threading
 import time
 from collections.abc import Callable
 
-from automaton_commons.remote.RemoteProtocol import NAME, CheckName, CheckRequest, Refused
+from automaton_commons.remote.RemoteProtocol import NAME, CheckName, CheckPick, CheckRequest, ParsePick, Refused
 from automaton_commons.utils.Logger import Logger, LogLevel
 
 REQUEST_FIELDS = {
     "status": ({"v", "op"}, set()),
     "launch": ({"v", "op", "mode", "runId"}, set()),
-    "macro": ({"v", "op", "id", "runId"}, set()),
+    "macro": ({"v", "op", "id", "runId"}, {"pick"}),
 }
 LAUNCH_ARG = "--remote-launch"
 MACRO_ARG = "--remote-macro"
+PICK_ARG = "--remote-pick"
 LAUNCH_MENU = "launch_menu"
+# the argument counts after the program name: flag + target + run id, and the same + --remote-pick + its value
+RUN_ARGS_LENGTH = 3
+RUN_WITH_PICK_ARGS_LENGTH = 5
 
 
 def _Unset(*_args):
@@ -51,6 +63,8 @@ class RemoteRuns:
     _progress: Callable[[], tuple[str, str]] = staticmethod(_Unset)
     _lock = threading.RLock()
     _run: dict | None = None
+    # the open run's pick, kept apart from _run: Status hands _run to the manager
+    _pick: dict | None = None
     _dispatching = False
     _lastEnd: dict | None = None
     _commandLineTaken = False
@@ -68,6 +82,7 @@ class RemoteRuns:
     def Reset(cls) -> None:
         with cls._lock:
             cls._run = None
+            cls._pick = None
             cls._dispatching = False
             cls._lastEnd = None
             cls._commandLineTaken = False
@@ -81,10 +96,12 @@ class RemoteRuns:
             runId = CheckName(request, "runId")
             if op == "launch":
                 mode = cls._KnownMode(CheckName(request, "mode"))
-                cls._Start("launch", mode, runId, lambda: cls._launch(mode))
+                cls._Start("launch", mode, runId, None, lambda: cls._launch(mode))
             else:
-                macroId = cls._RemoteMacro(CheckName(request, "id"))
-                cls._Start("macro", macroId, runId, lambda: cls._macro(macroId))
+                macroId = CheckName(request, "id")
+                pick = CheckPick(request["pick"]) if ("pick" in request) else None
+                macroId = cls._RemoteMacro(macroId, pick is not None)
+                cls._Start("macro", macroId, runId, pick, lambda: cls._macro(macroId))
             return {"ok": True, "runId": runId}
         except Refused as refused:
             return {"ok": False, "error": refused.error, "detail": refused.detail}
@@ -115,24 +132,34 @@ class RemoteRuns:
             cls._CloseIfOver()
             return cls._RunIsOpen()
 
-    # The run asked for on the command line, (kind, target, runId) or None; only the first call gets it. The
-    # manager's agent starts a closed app with "<exe> --remote-launch <key> <runId>" or "<exe> --remote-macro <id>
-    # <runId>". Anything else after the flag is not a run: the app starts as if launched by hand.
+    # The pick the open run came with, once: the game's stage picker takes it, and a later local run never sees it.
     @classmethod
-    def CommandLineRun(cls) -> tuple[str, str, str] | None:
+    def TakePick(cls) -> dict | None:
+        with cls._lock:
+            cls._CloseIfOver()
+            pick = cls._pick if cls._RunIsOpen() else None
+            cls._pick = None
+            return pick
+
+    # The run asked for on the command line, (kind, target, runId, pick or None) or None; only the first call gets it.
+    # The manager's agent starts a closed app with "<exe> --remote-launch <key> <runId>" or "<exe> --remote-macro <id>
+    # <runId>", the macro one optionally followed by "--remote-pick typeId=3,stageId=12". Anything else after the flag
+    # is not a run: the app starts as if launched by hand.
+    @classmethod
+    def CommandLineRun(cls) -> tuple[str, str, str, dict | None] | None:
         with cls._lock:
             if cls._commandLineTaken:
                 return None
             cls._commandLineTaken = True
-        if (len(sys.argv) != 4) or (sys.argv[1].lower() not in (LAUNCH_ARG, MACRO_ARG)):
+        if (len(sys.argv) < 2) or (sys.argv[1].lower() not in (LAUNCH_ARG, MACRO_ARG)):
             return None
-        if not (NAME.fullmatch(sys.argv[2]) and NAME.fullmatch(sys.argv[3])):
+        try:
+            return cls._ParseRunArgs(sys.argv[1:])
+        except Refused:
             Logger.Log(f"Ignored a malformed remote run on the command line: {sys.argv[1:]}", LogLevel.WARN)
             return None
-        kind = "launch" if (sys.argv[1].lower() == LAUNCH_ARG) else "macro"
-        return kind, sys.argv[2], sys.argv[3]
 
-    # The command line without a remote run's flag and its two values.
+    # The command line without a remote run's flag and its values.
     @staticmethod
     def WithoutRunArgs(args: list[str]) -> list[str]:
         kept = []
@@ -142,16 +169,32 @@ class RemoteRuns:
                 skip -= 1
             elif arg.lower() in (LAUNCH_ARG, MACRO_ARG):
                 skip = 2
+            elif arg.lower() == PICK_ARG:
+                skip = 1
             else:
                 kept.append(arg)
         return kept
 
     # Runs fn now, on this thread, as the run the command line asked for.
     @classmethod
-    def RunFromCommandLine(cls, kind: str, target: str, runId: str, fn: Callable[[], None]) -> None:
+    def RunFromCommandLine(cls, kind: str, target: str, runId: str, pick: dict | None, fn: Callable[[], None]) -> None:
         with cls._lock:
-            cls._Begin(kind, target, runId)
+            cls._Begin(kind, target, runId, pick)
         cls._Dispatch(fn)
+
+    @staticmethod
+    def _ParseRunArgs(args: list[str]) -> tuple[str, str, str, dict | None]:
+        kind = "launch" if (args[0].lower() == LAUNCH_ARG) else "macro"
+        if len(args) not in (RUN_ARGS_LENGTH, RUN_WITH_PICK_ARGS_LENGTH):
+            raise Refused("bad_request", "arguments")
+        if not (NAME.fullmatch(args[1]) and NAME.fullmatch(args[2])):
+            raise Refused("bad_request", "arguments")
+        pick = None
+        if len(args) == RUN_WITH_PICK_ARGS_LENGTH:
+            if (kind != "macro") or (args[3].lower() != PICK_ARG):
+                raise Refused("bad_request", "arguments")
+            pick = ParsePick(args[4])
+        return kind, args[1], args[2], pick
 
     @classmethod
     def _KnownMode(cls, mode: str) -> str:
@@ -159,27 +202,32 @@ class RemoteRuns:
             raise Refused("unknown_mode", mode)
         return mode
 
+    # A macro that needs someone at the PC starts only when it has a stage picker and the request carries the pick.
     @classmethod
-    def _RemoteMacro(cls, macroId: str) -> str:
+    def _RemoteMacro(cls, macroId: str, hasPick: bool) -> str:
         for macro in cls._macros():
             if macro["id"].lower() == macroId.lower():
-                if macro.get("needs_gui"):
+                hasPicker = bool(macro.get("stage_picker"))
+                if hasPick and (not hasPicker):
+                    raise Refused("no_pick", macroId)
+                if macro.get("needs_gui") and (not (hasPicker and hasPick)):
                     raise Refused("needs_gui", macroId)
                 return macro["id"]
         raise Refused("unknown_macro", macroId)
 
     @classmethod
-    def _Start(cls, kind: str, target: str, runId: str, fn: Callable[[], None]) -> None:
+    def _Start(cls, kind: str, target: str, runId: str, pick: dict | None, fn: Callable[[], None]) -> None:
         with cls._lock:
             cls._CloseIfOver()
             if cls._IsActive():
                 raise Refused("busy", cls._run["target"] if cls._RunIsOpen() else "a macro")
-            cls._Begin(kind, target, runId)
+            cls._Begin(kind, target, runId, pick)
         threading.Thread(target=cls._Dispatch, args=(fn,), name=f"remote-{kind}", daemon=True).start()
 
     @classmethod
-    def _Begin(cls, kind: str, target: str, runId: str) -> None:
+    def _Begin(cls, kind: str, target: str, runId: str, pick: dict | None) -> None:
         cls._run = {"id": runId, "kind": kind, "target": target, "startedAt": time.time(), "endedAt": None}
+        cls._pick = pick
         cls._dispatching = True
         Logger.Log(f"Remote run {runId}: {kind} {target}", LogLevel.INFO)
 

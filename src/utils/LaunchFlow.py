@@ -64,9 +64,9 @@ class LaunchFlow:
             return
         commandLineRun = RemoteRuns.CommandLineRun()
         if (mode == "") and (commandLineRun is not None):
-            kind, target, runId = commandLineRun
+            kind, target, runId, pick = commandLineRun
             fn = (lambda: cls.RunRemote(target)) if (kind == "launch") else (lambda: cls.RunRemoteMacro(target))
-            RemoteRuns.RunFromCommandLine(kind, target, runId, fn)
+            RemoteRuns.RunFromCommandLine(kind, target, runId, pick, fn)
             return
         remoteMacro = IniRead(CONF_FILE, _General(), "remoteMacro", "")
         if remoteMacro != "":

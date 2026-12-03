@@ -11,6 +11,11 @@ import re
 PROTOCOL_VERSION = 1
 # what a run id, a mode key or a macro id may look like: never a path or a command line
 NAME = re.compile(r"[A-Za-z0-9_.-]{1,64}")
+# a stage pick: a few named whole numbers, whose meaning is the game's own
+PICK_KEY = re.compile(r"[A-Za-z][A-Za-z0-9]{0,31}")
+PICK_NUMBER = re.compile(r"-?[0-9]{1,7}")
+PICK_MAX_KEYS = 8
+PICK_LIMIT = 1_000_000
 
 
 class Refused(Exception):
@@ -45,3 +50,28 @@ def CheckName(request: dict, field: str) -> str:
     if (not isinstance(value, str)) or (not NAME.fullmatch(value)):
         raise Refused("bad_request", field)
     return value
+
+
+def _IsPickNumber(value) -> bool:
+    # bool is an int in Python, and true is not a stage
+    return isinstance(value, int) and (not isinstance(value, bool)) and (abs(value) <= PICK_LIMIT)
+
+
+def CheckPick(value) -> dict[str, int]:
+    if (not isinstance(value, dict)) or (not (1 <= len(value) <= PICK_MAX_KEYS)):
+        raise Refused("bad_request", "pick")
+    for key, number in value.items():
+        if (not isinstance(key, str)) or (not PICK_KEY.fullmatch(key)) or (not _IsPickNumber(number)):
+            raise Refused("bad_request", "pick")
+    return dict(value)
+
+
+# The command line form of a pick, "typeId=3,stageId=12", with the same checks as the pipe's.
+def ParsePick(text: str) -> dict[str, int]:
+    pick: dict[str, int] = {}
+    for pair in text.split(","):
+        key, separator, number = pair.partition("=")
+        if (separator == "") or (not PICK_NUMBER.fullmatch(number)) or (key in pick):
+            raise Refused("bad_request", "pick")
+        pick[key] = int(number)
+    return CheckPick(pick)
