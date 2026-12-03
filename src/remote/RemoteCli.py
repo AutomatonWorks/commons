@@ -2,8 +2,8 @@
 
     <exe> --remote-settings <request.json> <reply.json>
 
-The request is one RemoteSettings request. When the app is running, the request goes to its pipe;
-otherwise this run answers it from the files and exits. The reply is written aside and moved in, so the
+The request is one RemoteApi request. When the app is running, the request goes to its pipe;
+otherwise this run answers it from the files and exits (settings only: a closed app starts no run). The reply is written aside and moved in, so the
 agent never reads half of it. Paths, not stdin: a windowed exe has no console streams.
 """
 
@@ -13,8 +13,7 @@ import json
 import os
 import sys
 
-from automaton_commons.remote import RemotePipe
-from automaton_commons.remote.RemoteSettings import RemoteSettings
+from automaton_commons.remote import RemoteApi, RemotePipe
 from automaton_commons.utils import FileHelper as FileHelperModule
 
 ARG = "--remote-settings"
@@ -55,5 +54,5 @@ def _ReadRequest(path: str) -> tuple[dict | None, dict | None]:
 def _Answer(request: dict) -> dict:
     reply = RemotePipe.SendRequest(RemotePipe.PipeName(FileHelperModule.App.name), request)
     if reply is None:
-        reply = RemoteSettings.Handle(request)
+        reply = RemoteApi.HandleClosed(request)
     return reply

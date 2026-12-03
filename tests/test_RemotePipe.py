@@ -27,7 +27,7 @@ def _CurrentUserSid():
 
 @pytest.fixture
 def server():
-    name = rf"\\.\pipe\AutomatonWorks.Test-{uuid.uuid4().hex}.settings"
+    name = rf"\\.\pipe\AutomatonWorks.Test-{uuid.uuid4().hex}.remote"
     seen = []
 
     def Handle(request):
@@ -57,7 +57,7 @@ def test_SeveralRequestsInARowAreAnswered(server):
 
 
 def test_NoServerMeansNoReply():
-    assert RemotePipe.SendRequest(rf"\\.\pipe\AutomatonWorks.Nobody-{uuid.uuid4().hex}.settings", {"v": 1}) is None
+    assert RemotePipe.SendRequest(rf"\\.\pipe\AutomatonWorks.Nobody-{uuid.uuid4().hex}.remote", {"v": 1}) is None
 
 
 def test_OnlyThisUserAndSystemMayOpenThePipe(server):
@@ -132,5 +132,5 @@ def test_ASecondServerCannotTakeOverTheName(server):
 
 
 def test_ThePipeNameCarriesTheApp():
-    assert RemotePipe.PipeName("ZZZ-Automaton") == r"\\.\pipe\AutomatonWorks.ZZZ-Automaton.settings"
-    assert os.path.basename(RemotePipe.PipeName("a/b")) != "b.settings"
+    assert RemotePipe.PipeName("ZZZ-Automaton") == r"\\.\pipe\AutomatonWorks.ZZZ-Automaton.remote"
+    assert os.path.basename(RemotePipe.PipeName("a/b")) != "b.remote"

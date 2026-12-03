@@ -1,5 +1,6 @@
 """RemoteSettings: the account settings the manager reads and writes, through the pipe of the running app
-(RemotePipe) or a one-shot run of the exe (RemoteCli). Requests and replies are JSON objects.
+(RemotePipe) or a one-shot run of the exe (RemoteCli), both through RemoteApi. Requests and replies are JSON
+objects, checked by RemoteProtocol.
 
   {"v": 1, "op": "accounts"}                                  -> {"ok": true, "accounts": [{"id": "0", "name": "Main"}]}
   {"v": 1, "op": "schema"}                                    -> {"ok": true, "schema": RemoteSchema.ManifestJson()}
@@ -13,14 +14,14 @@ A write is all or nothing. While a macro runs it is held and written when the ma
 
 from __future__ import annotations
 
-import atexit
 import re
 import threading
 import time
 from collections.abc import Callable
 
-from automaton_commons.remote import RemotePipe, RemoteSchema
+from automaton_commons.remote import RemoteSchema
 from automaton_commons.remote.RemoteFields import InvalidValue
+from automaton_commons.remote.RemoteProtocol import CheckRequest, Refused
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.FileHelper import FileHelper
 from automaton_commons.utils.IniFile import IniApply, IniReadSection, IniReadSectionNames
@@ -28,7 +29,6 @@ from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_gui import Game
 from automaton_gui.I18n import T
 
-PROTOCOL_VERSION = 1
 REQUEST_FIELDS = {
     "accounts": ({"v", "op"}, set()),
     "schema": ({"v", "op"}, set()),
@@ -40,13 +40,6 @@ SOURCE_MAX = 64
 FLUSH_POLL_S = 0.5
 
 
-class _Refused(Exception):
-    def __init__(self, error: str, detail: str = "") -> None:
-        super().__init__(error)
-        self.error = error
-        self.detail = detail
-
-
 class RemoteSettings:
     # true while a macro runs: the running app sets it, a one-shot run never waits
     isBusy: Callable[[], bool] = staticmethod(lambda: False)
@@ -54,12 +47,11 @@ class RemoteSettings:
     _pending: dict[str, dict[str, str]] = {}
     _lock = threading.RLock()
     _flusher: threading.Thread | None = None
-    _server: RemotePipe.RemotePipeServer | None = None
 
     @classmethod
     def Handle(cls, request) -> dict:
         try:
-            op = cls._CheckRequest(request)
+            op = CheckRequest(request, REQUEST_FIELDS)
             if op == "accounts":
                 return {"ok": True, "accounts": cls._Accounts()}
             if op == "schema":
@@ -68,21 +60,8 @@ class RemoteSettings:
             if op == "read":
                 return cls._Read(section)
             return cls._Write(section, request["values"], request.get("source", ""))
-        except _Refused as refused:
+        except Refused as refused:
             return {"ok": False, "error": refused.error, "detail": refused.detail}
-
-    # The running app answers on its pipe; what is held for a running macro is written at exit too.
-    @classmethod
-    def Serve(cls, isBusy: Callable[[], bool]) -> None:
-        cls.isBusy = staticmethod(isBusy)
-        atexit.register(cls.FlushPending)
-        server = RemotePipe.RemotePipeServer(RemotePipe.PipeName(FileHelperModule.App.name), cls.Handle)
-        try:
-            server.Start()
-        except OSError as error:
-            Logger.Log(f"Remote settings: no pipe, the manager cannot change settings ({error})", LogLevel.ERROR)
-            return
-        cls._server = server
 
     @classmethod
     def FlushPending(cls) -> None:
@@ -99,21 +78,6 @@ class RemoteSettings:
     def Reset(cls) -> None:
         with cls._lock:
             cls._pending = {}
-
-    @staticmethod
-    def _CheckRequest(request) -> str:
-        if (not isinstance(request, dict)) or ("v" not in request):
-            raise _Refused("bad_request", "not a request")
-        if request["v"] != PROTOCOL_VERSION:
-            raise _Refused("unsupported_version", str(PROTOCOL_VERSION))
-        op = request.get("op")
-        if op not in REQUEST_FIELDS:
-            raise _Refused("bad_request", "unknown op")
-        required, optional = REQUEST_FIELDS[op]
-        fields = set(request)
-        if (not required <= fields) or (fields - required - optional):
-            raise _Refused("bad_request", "fields")
-        return op
 
     @classmethod
     def _Accounts(cls) -> list[dict]:
@@ -132,12 +96,12 @@ class RemoteSettings:
     @staticmethod
     def _Section(account) -> str:
         if (not isinstance(account, str)) or (not ACCOUNT_ID.fullmatch(account)):
-            raise _Refused("unknown_account", "")
+            raise Refused("unknown_account", "")
         wanted = (FileHelperModule.Ini.Accounts.Section.ACCOUNT + account).casefold()
         for section in IniReadSectionNames(FileHelper.GetAccountFileLocation()):
             if section.casefold() == wanted:
                 return section
-        raise _Refused("unknown_account", account)
+        raise Refused("unknown_account", account)
 
     @classmethod
     def _Values(cls, section: str) -> dict[str, str]:
@@ -158,19 +122,19 @@ class RemoteSettings:
     @classmethod
     def _Write(cls, section: str, changes, source) -> dict:
         if (not isinstance(changes, dict)) or (not changes):
-            raise _Refused("bad_request", "values")
+            raise Refused("bad_request", "values")
         if (not isinstance(source, str)) or (len(source) > SOURCE_MAX) or (not source.isprintable()):
-            raise _Refused("bad_request", "source")
+            raise Refused("bad_request", "source")
         schema = RemoteSchema.Build()
         fields = schema.Fields()
         updates: dict[str, str] = {}
         for key, value in changes.items():
             if key not in fields:
-                raise _Refused("unknown_key", key)
+                raise Refused("unknown_key", key)
             try:
                 updates.update(fields[key].Updates(value))
             except InvalidValue:
-                raise _Refused("invalid_value", key) from None
+                raise Refused("invalid_value", key) from None
         before = cls._Values(section)
         cls._CheckTeams(schema.teamRules, before, updates)
         applied = cls._Apply(section, updates)
@@ -192,7 +156,7 @@ class RemoteSettings:
         enabled = [teamID for teamID, key in rules.enabledKeys.items() if merged.get(key.casefold(), "0") == "1"]
         default = merged.get(rules.defaultKey.casefold(), "0")
         if enabled and (default not in [str(teamID) for teamID in enabled]):
-            raise _Refused("default_team_disabled", rules.defaultKey)
+            raise Refused("default_team_disabled", rules.defaultKey)
 
     @classmethod
     def _Apply(cls, section: str, updates: dict[str, str]) -> str:

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import ActivateGame
+from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.FileHelper import FileHelper
 from automaton_commons.utils.FirstRun import FirstRun
@@ -61,6 +62,12 @@ class LaunchFlow:
         if not FirstRun.IsDone():
             FirstRun.Run(configBlock(), cls.cfg.get("onSetupDone"))
             return
+        commandLineRun = RemoteRuns.CommandLineRun()
+        if (mode == "") and (commandLineRun is not None):
+            kind, target, runId = commandLineRun
+            fn = (lambda: cls.RunRemote(target)) if (kind == "launch") else (lambda: cls.RunRemoteMacro(target))
+            RemoteRuns.RunFromCommandLine(kind, target, runId, fn)
+            return
         remoteMacro = IniRead(CONF_FILE, _General(), "remoteMacro", "")
         if remoteMacro != "":
             # One-shot remote macro command (written by Ultra-Automaton): consume the
@@ -72,19 +79,18 @@ class LaunchFlow:
         # One-shot remote launch mode (written by Ultra-Automaton): runs even when
         # the game is already open, without touching the user's launchMode.
         remoteLaunch = IniRead(CONF_FILE, _General(), "remoteLaunch", "")
-        isRemote = False
         if remoteLaunch != "":
             SettingsCache.Write("", CONF_FILE, _General(), "remoteLaunch")
-            mode = remoteLaunch
-            isRemote = True
-        elif (mode == "") and ProcessExist(FileHelper.GetGamePID()):
+            cls.RunRemote(remoteLaunch)
+            return
+        if (mode == "") and ProcessExist(FileHelper.GetGamePID()):
             # manual start with the game already open: just focus it and keep the
             # hotkeys armed
             Logger.Log("Game is already open!", LogLevel.DEBUG)
             ActivateGame()
             return
 
-        stageChosen = isRemote or cls._TakeLocalStageChosen()
+        stageChosen = cls._TakeLocalStageChosen()
 
         Logger.Log("----------------------------Deciding Launch Mode----------------------------", LogLevel.DEBUG)
         # Pick the mode selected via the GUI or pick the mode selected via the conf
@@ -95,6 +101,19 @@ class LaunchFlow:
         Logger.Log(f"Selected Launch Mode is: {launchMode}", LogLevel.DEBUG)
         run = cls.cfg["run"]
         run(launchMode, stageChosen)
+
+    # A launch the manager asked for: the stage was picked on the manager's side (the account's preset stage),
+    # so the picker never asks again.
+    @classmethod
+    def RunRemote(cls, mode: str) -> None:
+        launchMode = cls._KnownOrMenu(mode)
+        Logger.Log(f"Remote launch mode: {launchMode}", LogLevel.INFO)
+        run = cls.cfg["run"]
+        run(launchMode, True)
+
+    @staticmethod
+    def RunRemoteMacro(macroId: str) -> None:
+        LauncherSuites.RunRemoteMacro(macroId)
 
     # A mode this game does not have opens the launch menu; running another mode instead could start the wrong run.
     @staticmethod

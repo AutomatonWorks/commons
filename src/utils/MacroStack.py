@@ -4,7 +4,7 @@ StatusOverlay forwards its RunMacro / step / SetLock here and draws what this ho
   RunMacro(label, fn)     runs fn as the active macro; a nested call shows up as the step.
   step(text)               current step under the macro name.
   SetLock(text)           lock text, cleared when the outermost macro ends.
-  running()                true while a macro runs.
+  running()                true while a macro runs; Active() also while its thread starts or winds down.
   label() / StartTick()   the outermost macro's label and start tick.
   StepText() / lock_text() what step and SetLock last set.
 
@@ -50,7 +50,7 @@ class MacroStack:
         if IsMacroThread():
             return cls._RunOnMacroThread(label, fn)
         with cls._startLock:
-            if cls.Running() or ((cls._thread is not None) and cls._thread.is_alive()):
+            if cls.Active():
                 Logger.Log(f"{label} not started: {cls.Label()} is still running", LogLevel.INFO)
                 return None
             cls._thread = threading.Thread(target=cls._MacroThread, args=(label, fn, PerfTimer.Counter()), name="macro", daemon=True)
@@ -127,6 +127,11 @@ class MacroStack:
     @classmethod
     def Running(cls) -> bool:
         return len(cls._macros) > 0
+
+    # Running, or its thread is still starting up or winding down: no other macro may start yet.
+    @classmethod
+    def Active(cls) -> bool:
+        return cls.Running() or ((cls._thread is not None) and cls._thread.is_alive())
 
     @classmethod
     def Label(cls) -> str:

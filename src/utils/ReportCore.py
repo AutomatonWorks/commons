@@ -150,7 +150,11 @@ class ReportCore:
     def EndReport(self) -> None:
         from automaton_commons.gui.GuiBridge import GuiBridge
         Logger.Log("Checking the EndReport", LogLevel.VERBOSE)
+        from automaton_commons.remote.RemoteRuns import RemoteRuns
+
         showReport = IniValidator.ValidateBool(SettingsCache.Read(CONF_FILE, FileHelperModule.Ini.Config.Section.GENERAL, "show_report", True))
+        # nobody sits at the PC during a run the manager started: the report only goes to the log
+        showReport = showReport and (not RemoteRuns.IsRemoteRun())
 
         endMessage = self.Dump()
         Logger.Log("-------EndReport:\n" + endMessage, LogLevel.INFO)

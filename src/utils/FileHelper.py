@@ -172,9 +172,12 @@ class FileHelper:
             return True
         return False
 
-    # Drop a status file Ultra-Automaton polls to know this run finished.
+    # Drop a status file Ultra-Automaton polls to know this run finished; the Manager asks the remote pipe instead.
     @classmethod
     def WriteEndStatus(cls, status: str = "completed", action: str = "") -> None:
+        from automaton_commons.remote.RemoteRuns import RemoteRuns
+
+        RemoteRuns.RecordEnd(status, str(action))
         cls.GenerateFolderStructure()
 
         content = ("[EndScreen]\n"

@@ -41,13 +41,16 @@ def test_ManifestListsModesMacrosLocksAndRemoteSettings(monkeypatch):
     built = Manifest.Manifest.Build(LaunchOptions, MacroMenu, Lock)
 
     assert list(built) == ["manifest_version", "app", "app_version", "commons_version", "launch_modes", "macros", "locks",
-                           "remote_settings"]
-    assert built["manifest_version"] == 4
+                           "remote_settings", "remote_api"]
+    assert built["manifest_version"] == 5
     assert (built["app"], built["app_version"], built["commons_version"]) == (App.name, "3.3.62", "1.91")
     assert [mode["key"] for mode in built["launch_modes"]] == ["open_game", "dailies", "tiempo"]
     assert [macro["id"] for macro in built["macros"]] == ["run", "stop"]
     assert [lock["id"] for lock in built["locks"]] == ["Daily", "Weekly"]
     assert [f["key"] for f in built["remote_settings"]["groups"][0]["fields"]] == ["fast"]
+    assert built["remote_api"]["protocol"] == 1
+    assert built["remote_api"]["pipe"].endswith(f"AutomatonWorks.{App.name}.remote")
+    assert set(built["remote_api"]["ops"]) == {"accounts", "schema", "read", "write", "status", "launch", "macro"}
 
 
 def test_ExportWritesTheBuiltManifestAtomically(monkeypatch, tmp_path):

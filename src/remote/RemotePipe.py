@@ -34,7 +34,7 @@ SYSTEM_SID = "SY"
 
 
 def PipeName(appName: str) -> str:
-    return rf"\\.\pipe\AutomatonWorks.{re.sub(r'[^A-Za-z0-9._-]', '_', appName)}.settings"
+    return rf"\\.\pipe\AutomatonWorks.{re.sub(r'[^A-Za-z0-9._-]', '_', appName)}.remote"
 
 
 def _CurrentUserSid() -> str:
@@ -79,7 +79,7 @@ class RemotePipeServer:
             win32pipe.PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
             win32pipe.PIPE_TYPE_MESSAGE | win32pipe.PIPE_READMODE_MESSAGE | win32pipe.PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
             1, MAX_MESSAGE_BYTES, MAX_MESSAGE_BYTES, 0, attributes)
-        self._thread = threading.Thread(target=self._Serve, name="remote-settings-pipe", daemon=True)
+        self._thread = threading.Thread(target=self._Serve, name="remote-pipe", daemon=True)
         self._thread.start()
 
     def Stop(self) -> None:

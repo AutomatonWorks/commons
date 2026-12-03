@@ -5,6 +5,7 @@ import pytest
 if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
+from automaton_commons.remote.RemoteRuns import RemoteRuns  # noqa: E402
 from automaton_commons.types.LaunchOptionCore import LaunchOptionCore  # noqa: E402
 from automaton_commons.utils import LaunchFlow as LaunchFlowModule  # noqa: E402
 from automaton_commons.utils.FileHelper import FileHelper  # noqa: E402
@@ -86,7 +87,21 @@ def test_ARemoteNumberOpensTheMenuInsteadOfAnyMode(flow):
     assert len(flow["warnings"]) == 1
 
 
-def test_TheMenuOffersEachModeByKeyInMenuOrder():
+def test_ACommandLineRunGoesFirstAndIsTrackedAsARemoteRun(flow, runs, monkeypatch):
+    IniWrite("open_game", flow["conf"], "General", "launchMode")
+    monkeypatch.setattr(sys, "argv", ["app.exe", "--remote-launch", "dailies", "run-9"])
+    LaunchFlow.Decide()
+    assert flow["runs"] == [("dailies", True)]
+    assert RemoteRuns.Status()["run"]["id"] == "run-9"
+
+    LaunchFlow.Decide()
+    assert flow["runs"] == [("dailies", True), ("open_game", False)]
+
+
+def test_ARemoteLaunchNeverAsksForTheStageAgain(flow):
+    LaunchFlow.RunRemote("dailies")
+    assert flow["runs"] == [("dailies", True)]
+
     assert Modes.Choices() == [["open_game", "Open the game"], ["dailies", "Do dailies"]]
 
 

@@ -9,7 +9,7 @@ import json
 import os
 import sys
 
-from automaton_commons.remote import RemoteSchema
+from automaton_commons.remote import RemoteApi, RemoteSchema
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.AppVersion import AppVersion
 from automaton_commons.utils.FileHelper import FileHelper
@@ -18,7 +18,7 @@ from automaton_commons.utils.Logger import Logger, LogLevel
 
 class Manifest:
     # Bump when the file's shape changes, Ultra compares it with the version it expects.
-    VERSION = 4
+    VERSION = 5
     EXPORT_ARG = "--export-manifest"
 
     @classmethod
@@ -32,6 +32,7 @@ class Manifest:
             "macros": macroMenu.ManifestJson(),
             "locks": lockClass.CatalogJson(),
             "remote_settings": RemoteSchema.ManifestJson(),
+            "remote_api": RemoteApi.ManifestJson(),
         }
 
     @classmethod

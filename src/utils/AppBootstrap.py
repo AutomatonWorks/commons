@@ -34,7 +34,8 @@ from automaton_commons.gui.StatusOverlay import StatusOverlay
 from automaton_commons.gui.TrayMenu import TrayIcon
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.libs.Ocr import OCR
-from automaton_commons.remote.RemoteSettings import RemoteSettings
+from automaton_commons.remote import RemoteApi
+from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.screen.LibScreen import AssertSupportedResolution, CloseConsole, PrintScreenReport, SetupConsole
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils import Logger as LoggerModule
@@ -187,7 +188,8 @@ class AppBootstrap:
         cls._PrepareConsoleAndImages()
         cls._StartLog()
         cls._UpdateSettings()
-        RemoteSettings.Serve(MacroStack.Running)
+        cls._ConfigureRemoteRuns()
+        RemoteApi.Serve(MacroStack.Running)
         cls._StartTimers()
 
     @classmethod
@@ -331,7 +333,8 @@ class AppBootstrap:
         cls.reloadRequestedAt = time.time() * 1000
         os.environ[RELOAD_ENV] = str(cls.reloadRequestedAt)
         RequestStop()
-        RelaunchOverlapped([sys.executable, *sys.orig_argv[1:]])
+        # without a remote run the command line asked for: a reload must not start that run again
+        RelaunchOverlapped([sys.executable, *RemoteRuns.WithoutRunArgs(sys.orig_argv[1:])])
         cls._ArmExitWatchdog(kill=True)
         cls.ExitApp()
 
@@ -445,6 +448,17 @@ class AppBootstrap:
         cls.perf.Lap("folders and manifest")
         if Manifest.IsExportRun():
             cls.ExitApp()
+
+    # What the manager's agent may start through the remote pipe, and how a run is watched.
+    @staticmethod
+    def _ConfigureRemoteRuns() -> None:
+        from automaton_commons.utils.LaunchFlow import LaunchFlow
+
+        RemoteRuns.Configure(
+            launch=LaunchFlow.RunRemote, macro=LaunchFlow.RunRemoteMacro, modes=lambda: list(LaunchOption.BUTTONS),
+            macros=MacroMenu.ManifestJson, userMacro=MacroStack.Active,
+            progress=lambda: (MacroStack.Label(), MacroStack.StepText()),
+        )
 
     # Rerun the app with administrator rights if required.
     @classmethod
