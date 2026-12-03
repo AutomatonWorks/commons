@@ -29,7 +29,6 @@ from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.FileHelper import FileHelper
 from automaton_commons.utils.FirstRun import FirstRun
 from automaton_commons.utils.IniFile import IniRead
-from automaton_commons.utils.IniValidator import IniValidator
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.PerfTimer import PerfTimer
 from automaton_commons.utils.SettingsCache import SettingsCache
@@ -76,7 +75,7 @@ class LaunchFlow:
         isRemote = False
         if remoteLaunch != "":
             SettingsCache.Write("", CONF_FILE, _General(), "remoteLaunch")
-            mode = LaunchOption.Resolve(remoteLaunch)
+            mode = remoteLaunch
             isRemote = True
         elif (mode == "") and ProcessExist(FileHelper.GetGamePID()):
             # manual start with the game already open: just focus it and keep the
@@ -90,13 +89,21 @@ class LaunchFlow:
         Logger.Log("----------------------------Deciding Launch Mode----------------------------", LogLevel.DEBUG)
         # Pick the mode selected via the GUI or pick the mode selected via the conf
         if mode != "":
-            launchMode = mode
+            launchMode = cls._KnownOrMenu(mode)
         else:
-            launchMode = IniValidator.ValidateNumberOption(IniRead(CONF_FILE, _General(), "launchMode"),
-                                                              LaunchOption.Max(), 1)
+            launchMode = cls._KnownOrMenu(IniRead(CONF_FILE, _General(), "launchMode", LaunchOption.LAUNCH_GUI))
         Logger.Log(f"Selected Launch Mode is: {launchMode}", LogLevel.DEBUG)
         run = cls.cfg["run"]
         run(launchMode, stageChosen)
+
+    # A mode this game does not have opens the launch menu; running another mode instead could start the wrong run.
+    @staticmethod
+    def _KnownOrMenu(mode) -> str:
+        launchMode = LaunchOption.Resolve(mode)
+        if launchMode == "":
+            Logger.Log(f"Unknown launch mode '{mode}', opening the launch menu", LogLevel.WARN)
+            return LaunchOption.LAUNCH_GUI
+        return launchMode
 
     # Open the launch menu (blocking) and act on the pick. A selection runs
     # decide(mode). Dismissing the menu means quit; a lost menu offers Retry / Exit.
@@ -124,7 +131,7 @@ class LaunchFlow:
         if "onMenuReply" in cls.cfg:
             onMenuReply = cls.cfg["onMenuReply"]
             onMenuReply(reply)
-        cls.Decide(GuiBridge.JsonNum(reply, "mode"))
+        cls.Decide(GuiBridge.JsonStr(reply, "mode"))
 
     # Shows the launch menu and waits for the pick. A menu that never shows up, or closes
     # without its answer reaching us, offers Retry / Exit instead of leaving the app in the tray.
@@ -149,21 +156,21 @@ class LaunchFlow:
             if GuiBridge.JsonStr(choice, "choice") != "retry":
                 AppBootstrap.ExitApp()
 
-    # The show_launch payload: launch options (id/label/tip from LaunchOption), teams and the config block.
+    # The show_launch payload: launch options (key as id, label, tip from LaunchOption), teams and the config block.
     @classmethod
     def Payload(cls) -> dict:
         hasStageModes = cls._HasStageModes()
         config = configBlock()
         badge = config.get("preset_badge", "")
         options = []
-        for id_, btn in LaunchOption.BUTTONS.items():
+        for key, btn in LaunchOption.BUTTONS.items():
             tip = btn["tip"]() if callable(btn["tip"]) else btn["tip"]
-            option = {"id": id_, "label": btn["label"], "tip": tip}
+            option = {"id": key, "label": btn["label"], "tip": tip}
             if hasStageModes:
                 # "preset" flags the modes that need a stage picked before they can
                 # run - the launch window uses it to pick the stage in the still-open
                 # window, before ever replying.
-                isPreset = 1 if LaunchOption.NeedsStage(id_) else 0
+                isPreset = 1 if LaunchOption.NeedsStage(key) else 0
                 option["preset"] = isPreset
                 option["badge"] = badge if isPreset else ""
             options.append(option)
@@ -193,7 +200,7 @@ class LaunchFlow:
 
     @staticmethod
     def _HasStageModes() -> bool:
-        for id_ in LaunchOption.BUTTONS:
-            if LaunchOption.NeedsStage(id_):
+        for key in LaunchOption.BUTTONS:
+            if LaunchOption.NeedsStage(key):
                 return True
         return False

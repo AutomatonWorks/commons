@@ -18,7 +18,7 @@ from automaton_commons.utils.Logger import Logger, LogLevel
 
 class Manifest:
     # Bump when the file's shape changes, Ultra compares it with the version it expects.
-    VERSION = 3
+    VERSION = 4
     EXPORT_ARG = "--export-manifest"
 
     @classmethod

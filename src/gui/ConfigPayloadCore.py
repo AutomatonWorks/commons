@@ -82,7 +82,7 @@ def _ConfigLanguagesJson() -> list[str]:
 
 
 # launchMode dropdown: the launch-GUI labels plus LAUNCH_GUI, the "ask every
-# time" value the generated conf starts with.
+# time" key the generated conf starts with.
 def _ConfigLaunchModesJson() -> list[list]:
     choices = LaunchOption.Choices()
     choices.append([LaunchOption.LAUNCH_GUI, "Ask every time (open this menu)"])

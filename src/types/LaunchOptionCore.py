@@ -1,6 +1,7 @@
 """LaunchOptionCore: what every game's LaunchOption does with its BUTTONS dict.
-Per game: id -> {key, label, tip, needsStage?, endsInGame?}, in launch menu order (@host BUTTONS).
-  key         stable name Ultra stores and sends, survives renumbering
+Per game: key -> {label, tip, needsStage?, endsInGame?}, in launch menu order (@host BUTTONS).
+  key         the mode's identity: what the conf's launchMode, remoteLaunch and the manifest carry.
+              Renaming one needs a conf migration, like renaming a setting
   needsStage  the mode farms a stage that has to be picked first
   endsInGame  the mode leaves the player in the game, closing it afterwards defeats it
 """
@@ -13,7 +14,9 @@ def _TipText(tip) -> str:
 
 
 class LaunchOptionCore:
-    BUTTONS: dict[int, dict] = {}
+    # Opens the launch menu instead of running a mode; the generated conf starts with it.
+    LAUNCH_GUI = "launch_menu"
+    BUTTONS: dict[str, dict] = {}
 
     @classmethod
     def GetLabels(cls) -> list[str]:
@@ -29,42 +32,33 @@ class LaunchOptionCore:
             tips.append(_TipText(btn["tip"]))
         return tips
 
-    # index is 1-based, as in the AHK version
-    @classmethod
-    def Get(cls, index: int) -> int:
-        return list(cls.BUTTONS)[index - 1]
-
-    @classmethod
-    def Max(cls) -> int:
-        return max(cls.BUTTONS, default=0)
-
-    # [[id, label], ...] for an IniEditor ChoiceSetting (config launchMode).
+    # [[key, label], ...] for an IniEditor ChoiceSetting (config launchMode).
     @classmethod
     def Choices(cls) -> list[list]:
         out = []
-        for id_, btn in cls.BUTTONS.items():
-            out.append([id_, btn["label"]])
+        for key, btn in cls.BUTTONS.items():
+            out.append([key, btn["label"]])
         return out
 
-    # A launch mode given by key or number, as its number. Unknown values pass through.
+    # The launch mode a conf or remote value names, or "" when it names none.
     @classmethod
-    def Resolve(cls, mode):
-        for id_, btn in cls.BUTTONS.items():
-            if (str(btn["key"]).lower() == str(mode).lower()) or (str(id_) == str(mode).strip()):
-                return id_
-        return mode
+    def Resolve(cls, mode) -> str:
+        text = str(mode).strip()
+        if (text == cls.LAUNCH_GUI) or (text in cls.BUTTONS):
+            return text
+        return ""
 
     @classmethod
-    def NeedsStage(cls, id_) -> bool:
-        return (id_ in cls.BUTTONS) and bool(cls.BUTTONS[id_].get("needsStage", False))
+    def NeedsStage(cls, key) -> bool:
+        return (key in cls.BUTTONS) and bool(cls.BUTTONS[key].get("needsStage", False))
 
     # The "launch_modes" list of the manifest Ultra-Automaton reads.
     @classmethod
     def ManifestJson(cls) -> list[dict]:
         modes = []
-        for id_, btn in cls.BUTTONS.items():
+        for key, btn in cls.BUTTONS.items():
             modes.append({
-                "key": btn["key"], "id": id_, "label": btn["label"],
-                "needs_stage": cls.NeedsStage(id_), "ends_in_game": bool(btn.get("endsInGame", False)),
+                "key": key, "label": btn["label"],
+                "needs_stage": cls.NeedsStage(key), "ends_in_game": bool(btn.get("endsInGame", False)),
             })
         return modes

@@ -1,0 +1,97 @@
+import sys
+
+import pytest
+
+if sys.platform != "win32":
+    pytest.skip("commons runtime is Windows-only", allow_module_level=True)
+
+from automaton_commons.types.LaunchOptionCore import LaunchOptionCore  # noqa: E402
+from automaton_commons.utils import LaunchFlow as LaunchFlowModule  # noqa: E402
+from automaton_commons.utils.FileHelper import FileHelper  # noqa: E402
+from automaton_commons.utils.IniFile import IniRead, IniWrite  # noqa: E402
+from automaton_commons.utils.LaunchFlow import LaunchFlow  # noqa: E402
+from automaton_commons.utils.Logger import LogLevel  # noqa: E402
+
+
+class Modes(LaunchOptionCore):
+    BUTTONS = {
+        "open_game": {"label": "Open the game", "tip": "", "endsInGame": True},
+        "dailies": {"label": "Do dailies", "tip": ""},
+    }
+
+
+class _SetupDone:
+    @staticmethod
+    def IsDone() -> bool:
+        return True
+
+
+@pytest.fixture
+def flow(host, monkeypatch):
+    state = {"runs": [], "warnings": []}
+
+    class RecordingLogger:
+        @staticmethod
+        def Log(message, level) -> None:
+            if level == LogLevel.WARN:
+                state["warnings"].append(message)
+
+    conf = FileHelper.GetConfFileLocation()
+    monkeypatch.setattr(LaunchFlowModule, "CONF_FILE", conf)
+    monkeypatch.setattr(LaunchFlowModule, "LaunchOption", Modes)
+    monkeypatch.setattr(LaunchFlowModule, "FirstRun", _SetupDone)
+    monkeypatch.setattr(LaunchFlowModule, "ProcessExist", lambda pid: 0)
+    monkeypatch.setattr(LaunchFlowModule, "Logger", RecordingLogger)
+    monkeypatch.setattr(LaunchFlow, "cfg", {"run": lambda mode, stageChosen: state["runs"].append((mode, stageChosen))})
+    state["conf"] = conf
+    return state
+
+
+def test_TheConfModeRuns(flow):
+    IniWrite("dailies", flow["conf"], "General", "launchMode")
+    LaunchFlow.Decide()
+    assert flow["runs"] == [("dailies", False)]
+    assert flow["warnings"] == []
+
+
+def test_AnUnknownConfModeOpensTheMenuAndWarns(flow):
+    IniWrite("7", flow["conf"], "General", "launchMode")
+    LaunchFlow.Decide()
+    assert flow["runs"] == [(Modes.LAUNCH_GUI, False)]
+    assert len(flow["warnings"]) == 1
+    assert "'7'" in flow["warnings"][0]
+
+
+def test_AConfWithoutALaunchModeOpensTheMenuQuietly(flow):
+    LaunchFlow.Decide()
+    assert flow["runs"] == [(Modes.LAUNCH_GUI, False)]
+    assert flow["warnings"] == []
+
+
+def test_ARemoteKeyRunsOnceAndLeavesTheConfModeAlone(flow):
+    IniWrite("open_game", flow["conf"], "General", "launchMode")
+    IniWrite("dailies", flow["conf"], "General", "remoteLaunch")
+    LaunchFlow.Decide()
+    assert flow["runs"] == [("dailies", True)]
+    assert IniRead(flow["conf"], "General", "remoteLaunch", "") == ""
+    assert IniRead(flow["conf"], "General", "launchMode", "") == "open_game"
+
+
+def test_ARemoteNumberOpensTheMenuInsteadOfAnyMode(flow):
+    IniWrite("dailies", flow["conf"], "General", "launchMode")
+    IniWrite("3", flow["conf"], "General", "remoteLaunch")
+    LaunchFlow.Decide()
+    assert flow["runs"] == [(Modes.LAUNCH_GUI, True)]
+    assert IniRead(flow["conf"], "General", "remoteLaunch", "") == ""
+    assert len(flow["warnings"]) == 1
+
+
+def test_TheMenuOffersEachModeByKeyInMenuOrder():
+    assert Modes.Choices() == [["open_game", "Open the game"], ["dailies", "Do dailies"]]
+
+
+def test_TheManifestCarriesKeysAndNoNumbers():
+    modes = Modes.ManifestJson()
+    assert [mode["key"] for mode in modes] == ["open_game", "dailies"]
+    assert all("id" not in mode for mode in modes)
+    assert modes[0] == {"key": "open_game", "label": "Open the game", "needs_stage": False, "ends_in_game": True}

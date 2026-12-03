@@ -11,7 +11,7 @@ from automaton_gui.screens.SettingsSchema import BoolSetting, Group
 class LaunchOptions:
     @staticmethod
     def ManifestJson():
-        return [{"key": "open_game", "id": 1}, {"key": "dailies", "id": 2}, {"key": "tiempo", "id": 3, "label": "Niño"}]
+        return [{"key": "open_game"}, {"key": "dailies"}, {"key": "tiempo", "label": "Niño"}]
 
 
 class MacroMenu:
@@ -42,7 +42,7 @@ def test_ManifestListsModesMacrosLocksAndRemoteSettings(monkeypatch):
 
     assert list(built) == ["manifest_version", "app", "app_version", "commons_version", "launch_modes", "macros", "locks",
                            "remote_settings"]
-    assert built["manifest_version"] == 3
+    assert built["manifest_version"] == 4
     assert (built["app"], built["app_version"], built["commons_version"]) == (App.name, "3.3.62", "1.91")
     assert [mode["key"] for mode in built["launch_modes"]] == ["open_game", "dailies", "tiempo"]
     assert [macro["id"] for macro in built["macros"]] == ["run", "stop"]
