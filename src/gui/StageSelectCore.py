@@ -190,8 +190,9 @@ def RunStageSelect() -> bool:
 
 # Open the picker for the preset launch modes. Stage only: the run spends
 # whatever energy the account has, so there is nothing to ask for.
-# Writes the pick to the active account (Accounts.ini) - what PlayGamePreset
-# and PresetAutomaton read via PresetStageIDs() - and to the sav's [State].
+# Writes the pick to the active account (Accounts.ini) - what PlayGameDailiesEnergyPreset
+# and DoDailiesEnergyPreset read via PresetStageIDs() - and to the sav's [State].
+# The picker only offers the types the game's StageTypeDatabase.PresetAllowed lets the preset farm.
 # Returns false when the user backs out, which aborts the launch.
 def RunPresetStageSelect() -> bool:
     if not GuiBridge.IsConnected():
@@ -234,7 +235,7 @@ def PresetSkipReady() -> bool:
 
 
 # The account's configured preset stage - [typeId, stageId], or [0, 0] when
-# not set up yet. The one place PlayGamePreset, PresetAutomaton,
+# not set up yet. The one place PlayGameDailiesEnergyPreset, DoDailiesEnergyPreset,
 # LaunchOption.selected_preset_stage and PreselectPresetStage all resolve it
 # from, so the "0 = not configured" sentinel and the validation range are
 # defined once.

@@ -62,6 +62,7 @@ def StageTablesJson() -> dict:
     for typeEntry in stageTypeDB.GetAll():
         typeID = typeEntry.id
         types.append({"id": typeID, "name": typeEntry.name,
+                      "presetAllowed": 1 if stageTypeDB.PresetAllowed(typeID) else 0,
                       **stageDB.EnergyTypeJson(typeID), **stageTypeDB.ExtraJson(typeEntry)})
         typeUnits = stageDB.UnitsPerRun(typeID)
 

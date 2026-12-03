@@ -31,7 +31,7 @@ class ReportCore:
     DAILIES = listPrefix + "Dailies"
     BATTLEPASS = listPrefix + "BattlePass"
 
-    BASIC_AUTO = "\n" + comboMacroPrefix + "Basic Auto"
+    DAILIES_ONLY = "\n" + comboMacroPrefix + "Do dailies"
     ENTER_GAME = " (+ EnterGame)"
 
     STATUS_TAGS = {"done": "[OK]", "locked": "[LOCKED]", "nothing": "[SKIP]", "failed": "[FAILED]", "info": "[INFO]"}

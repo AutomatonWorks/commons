@@ -68,6 +68,10 @@ class StageTypeDatabaseCore:
         """Extra members for this type in the picker payload."""
         return {}
 
+    def PresetAllowed(self, typeID) -> bool:
+        """True when the preset run can farm this type; the preset pickers hide the others."""
+        return True
+
     # =========================
     # Internal helpers
     # =========================
