@@ -11,6 +11,7 @@ from automaton_commons.remote import RemoteSchema  # noqa: E402
 from automaton_commons.remote.RemoteSettings import RemoteSettings  # noqa: E402
 from automaton_commons.utils.FileHelper import FileHelper  # noqa: E402
 from automaton_commons.utils.IniFile import IniRead  # noqa: E402
+from automaton_gui.screens.SettingsSchema import ChoiceSetting  # noqa: E402
 
 
 def _Ini(key: str, account: str = "0") -> str:
@@ -41,6 +42,17 @@ def test_FieldsDescribeTheirTypeRangeAndChoices(remote):
     assert fields["use_backup"]["type"] == "bool"
     assert fields["DefaultTeam"]["choices"] == [{"value": 0, "label": "None"}, {"value": 1, "label": "Team A"},
                                                 {"value": 2, "label": "Team B"}]
+
+
+def test_PresetFieldsGoOutBesideThePresetStage(remote, monkeypatch):
+    coffee = ChoiceSetting("PresetCoffee", "Preset coffee", [80, 60], default=80)
+    monkeypatch.setattr(RemoteSchema, "PresetFields", lambda strings: [coffee])
+
+    assert _Groups()["Preset stage"] == ["preset_stage", "PresetCoffee", "PresetSkip"]
+    assert Read("0")["values"]["PresetCoffee"] == 80
+    assert Write("0", {"PresetCoffee": 60})["ok"]
+    assert _Ini("PresetCoffee") == "60"
+    assert not Write("0", {"PresetCoffee": 70})["ok"]
 
 
 def test_AGameWithoutStagesOrTeamsOffersOnlyItsAccountForm(remote, monkeypatch):

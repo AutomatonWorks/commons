@@ -2,7 +2,8 @@
 
 Only the game's account form is offered, never the general, hotkey or dev settings. From that form only
 bools, numbers and choices go out, and never the account's identity or login (name, mail, password, server).
-The teams, the team of each stage and the preset stage are added when the game has them.
+The teams, the team of each stage and the preset stage are added when the game has them, the preset stage with the
+game's PresetFields beside it.
 """
 
 from __future__ import annotations
@@ -35,6 +36,9 @@ REMOTE_TYPES = {SettingType.BOOL, SettingType.NUMBER, SettingType.CHOICE}
 AccountGroups: Callable | None = None
 # @host: the game's team block (StageTeams.PayloadJson), None for a game without teams.
 StageTeams: Callable[[], dict] | None = None
+# @host: account settings with no row in the game's own form that the manager's stage modal still edits beside the
+# preset stage (ZZZ's preset coffee), (strings) -> list[Setting]; None for a game without them.
+PresetFields: Callable[[dict | None], list] | None = None
 
 
 def _StageCatalogFromDatabase() -> dict | None:
@@ -126,11 +130,12 @@ def _AddPresetStage(groups: list[RemoteGroup], catalog, strings: dict | None) ->
         return False
     label = T(strings, "remote_settings.preset_stage", "Preset stage")
     stageField = PresetStageField(conf.PRESET_TYPE_KEY, conf.PRESET_STAGE_KEY, catalog, label)
+    extras = [] if (PresetFields is None) else [SettingField(setting) for setting in PresetFields(strings)]
     for group in groups:
         if any(f.key == conf.PRESET_SKIP_KEY for f in group.fields):
-            group.fields.insert(0, stageField)
+            group.fields[0:0] = [stageField, *extras]
             return True
-    groups.append(RemoteGroup(label, [stageField]))
+    groups.append(RemoteGroup(label, [stageField, *extras]))
     return True
 
 
