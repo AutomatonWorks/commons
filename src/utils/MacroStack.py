@@ -19,6 +19,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.gui.OverlayNotice import OverlayNotice
 from automaton_commons.screen.ScreenNav import ScreenNavError
 from automaton_commons.utils.Logger import Logger, LogLevel
@@ -50,11 +51,15 @@ class MacroStack:
         if IsMacroThread():
             return cls._RunOnMacroThread(label, fn)
         with cls._startLock:
-            if cls.Active():
-                Logger.Log(f"{label} not started: {cls.Label()} is still running", LogLevel.INFO)
-                return None
-            cls._thread = threading.Thread(target=cls._MacroThread, args=(label, fn, PerfTimer.Counter()), name="macro", daemon=True)
-            cls._thread.start()
+            refused = cls.Active()
+            if not refused:
+                cls._thread = threading.Thread(target=cls._MacroThread, args=(label, fn, PerfTimer.Counter()), name="macro", daemon=True)
+                cls._thread.start()
+        if refused:
+            Logger.Log(f"{label} not started: {cls.Label()} is still running", LogLevel.INFO)
+            # The running macro may be stuck on a picker the user clicked away from, behind the game.
+            if GuiBridge.WaitingOnWindow():
+                GuiBridge.ActivateHostWindow()
         return None
 
     @classmethod

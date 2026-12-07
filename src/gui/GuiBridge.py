@@ -52,6 +52,8 @@ class GuiBridge:
 
     _host = None
     _invoker: _Invoker | None = None
+    # Requests whose window is up and waiting on the user (RequestWhileShown).
+    _awaitingWindows: set[_Pending] = set()
     _notifyPool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="gui-notify")
 
     @classmethod
@@ -131,8 +133,15 @@ class GuiBridge:
                 pending.done.set()
 
         cls._Log(f"-> {type_}")
-        cls._Post(OpenOnGui)
-        if not cls._Wait(pending.done, timeoutMs):
+        waitsOnUser = timeoutMs is None
+        if waitsOnUser:
+            cls._awaitingWindows.add(pending)
+        try:
+            cls._Post(OpenOnGui)
+            answered = cls._Wait(pending.done, timeoutMs)
+        finally:
+            cls._awaitingWindows.discard(pending)
+        if not answered:
             cls._Log(f"FAIL request timeout: {type_}")
             return ""
         if isinstance(pending.reply, dict):
@@ -219,6 +228,11 @@ class GuiBridge:
     def Strings() -> dict[str, str]:
         """Every "gui.*" Locale string (id -> text). Shared by ConfigPayload's "strings" field and confirm/alert."""
         return dict(Locale.GuiStrings())
+
+    @classmethod
+    def WaitingOnWindow(cls) -> bool:
+        """True while a menu or dialog is open and something is blocked on its answer."""
+        return len(cls._awaitingWindows) > 0
 
     @classmethod
     def ActivateHostWindow(cls) -> None:

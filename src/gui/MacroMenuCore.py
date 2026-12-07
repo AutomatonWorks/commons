@@ -64,10 +64,12 @@ class MacroMenuCore:
         # Guard against re-opening the menu while it is already on screen (Home
         # can fire again during the blocking request). Released before dispatch
         # so the macro itself does not lock out a fresh Home press. A press while
-        # it is open brings it back in front of the game instead.
+        # it, or a picker the running macro waits on, is open brings that window
+        # back in front of the game instead.
         with cls._showingLock:
-            alreadyShowing = cls._showing
-            cls._showing = True
+            alreadyShowing = cls._showing or GuiBridge.WaitingOnWindow()
+            if not alreadyShowing:
+                cls._showing = True
         if alreadyShowing:
             GuiBridge.ActivateHostWindow()
             return

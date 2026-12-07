@@ -60,7 +60,6 @@ dev = [
 
 [[package]]
 name = "automaton-gui"
-version = "0.1.7"
 source = { editable = "../GUI" }
 dependencies = [
     { name = "pyside6" },
@@ -904,7 +903,6 @@ wheels = [
 
 [[package]]
 name = "yorha"
-version = "0.2.0"
 source = { editable = "../Yorha" }
 dependencies = [
     { name = "pyside6" },
