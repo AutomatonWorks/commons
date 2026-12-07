@@ -28,7 +28,6 @@ def test_ALaunchRunsTheModeAndIsWatchedUntilItEnds(runs):
     assert running["state"] == "running"
     assert (running["run"]["id"], running["run"]["kind"], running["run"]["target"]) == ("run-7", "launch", "dailies")
     assert running["run"]["endedAt"] is None
-    assert RemoteRuns.IsRemoteRun()
 
     RemoteRuns.RecordEnd("completed", "")
     runs.release.set()
@@ -37,7 +36,6 @@ def test_ALaunchRunsTheModeAndIsWatchedUntilItEnds(runs):
     over = RemoteRuns.Status()
     assert over["run"]["endedAt"] is not None
     assert (over["lastEnd"]["runId"], over["lastEnd"]["status"]) == ("run-7", "completed")
-    assert not RemoteRuns.IsRemoteRun()
     assert runs.started == [("launch", "dailies")]
 
 

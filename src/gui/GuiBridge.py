@@ -43,6 +43,7 @@ class _Pending:
 
 class GuiBridge:
     DefaultTimeout = 30000
+    REPORT_OPEN_TIMEOUT_MS = 2000
 
     # Logging sink: (text, verbose) => ...; the app points it at Logger.log.
     LogFn: Callable[[str, bool], None] | None = None
@@ -197,10 +198,24 @@ class GuiBridge:
 
     @classmethod
     def Report(cls, payload: dict, plainText: str) -> None:
-        """The structured end-of-macro report (payload built by ReportCore.payload), without waiting, so
-        an end action after it (sleep, shutdown) still runs. plainText is the log copy."""
+        """The structured end-of-macro report (payload built by ReportCore.payload). Waits until the window is
+        open, never until it is closed, so an end action after it (sleep, shutdown) still runs and finds it on
+        screen. plainText is the log copy."""
         cls._Log(plainText, True)
-        cls.Send("show_report", payload)
+        if not cls.IsConnected():
+            cls._Log("Send dropped (no host): show_report")
+            return
+        message = cls._Message("show_report", payload)
+        opened = threading.Event()
+
+        def OpenOnGui() -> None:
+            try:
+                cls._host.Handle(message, lambda kind, replyData: None)
+            finally:
+                opened.set()
+
+        cls._Post(OpenOnGui)
+        cls._Wait(opened, cls.REPORT_OPEN_TIMEOUT_MS)
 
     @classmethod
     def Quit(cls) -> None:

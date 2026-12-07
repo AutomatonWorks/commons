@@ -167,13 +167,6 @@ class RemoteRuns:
             cls._lastEnd = cls._pendingEnd
             cls._pendingEnd = None
 
-    # True while a run the manager started is going: the game's report stays closed, nobody is at the PC.
-    @classmethod
-    def IsRemoteRun(cls) -> bool:
-        with cls._lock:
-            cls._CloseIfOver()
-            return cls._RunIsOpen()
-
     # The pick the open run came with, once: the game's stage picker takes it, and a later local run never sees it.
     @classmethod
     def TakePick(cls) -> dict | None:
