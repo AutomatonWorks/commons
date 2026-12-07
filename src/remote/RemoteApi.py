@@ -1,8 +1,9 @@
 """RemoteApi: everything the manager's agent may ask the app, behind one pipe (RemotePipe) and one CLI (RemoteCli).
 
-Settings ops (accounts, schema, read, write) go to RemoteSettings, run ops (status, launch, macro) to RemoteRuns.
-The pipe of the running app answers all of them. The one-shot CLI, with the app closed, answers only the settings:
-it never starts a run (the agent starts a closed app with --remote-launch / --remote-macro instead).
+Settings ops (accounts, schema, read, write) go to RemoteSettings, the locks op to RemoteLocks, run ops (status,
+launch, macro) to RemoteRuns. The pipe of the running app answers all of them. The one-shot CLI, with the app closed,
+answers the settings and the locks: it never starts a run (the agent starts a closed app with --remote-launch /
+--remote-macro instead).
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from __future__ import annotations
 import atexit
 from collections.abc import Callable
 
-from automaton_commons.remote import RemotePipe
+from automaton_commons.remote import RemoteLocks, RemotePipe
 from automaton_commons.remote.RemoteProtocol import PROTOCOL_VERSION, Refusal
 from automaton_commons.remote.RemoteRuns import REQUEST_FIELDS as RUN_FIELDS
 from automaton_commons.remote.RemoteRuns import RemoteRuns
@@ -23,7 +24,7 @@ _server: RemotePipe.RemotePipeServer | None = None
 
 
 def Ops() -> list[str]:
-    return [*SETTINGS_FIELDS, *RUN_FIELDS]
+    return [*SETTINGS_FIELDS, *RemoteLocks.REQUEST_FIELDS, *RUN_FIELDS]
 
 
 def _Op(request) -> object:
@@ -31,8 +32,11 @@ def _Op(request) -> object:
 
 
 def Handle(request) -> dict:
-    if _Op(request) in RUN_FIELDS:
+    op = _Op(request)
+    if op in RUN_FIELDS:
         return RemoteRuns.Handle(request)
+    if op in RemoteLocks.REQUEST_FIELDS:
+        return RemoteLocks.Handle(request)
     return RemoteSettings.Handle(request)
 
 
@@ -40,7 +44,7 @@ def HandleClosed(request) -> dict:
     op = _Op(request)
     if op in RUN_FIELDS:
         return Refusal("not_running", op)
-    return RemoteSettings.Handle(request)
+    return Handle(request)
 
 
 # What the manifest tells the manager about this API.

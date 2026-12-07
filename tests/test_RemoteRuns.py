@@ -12,7 +12,7 @@ from RemoteRunFixtures import PICK, Launch, Macro  # noqa: E402
 PICK_ARG = "typeId=3,stageId=12,amount=160,espresso=0"
 
 from automaton_commons.remote import RemoteApi, RemotePipe  # noqa: E402
-from automaton_commons.remote.RemoteRuns import RemoteRuns  # noqa: E402
+from automaton_commons.remote.RemoteRuns import RemoteRuns, RunStart  # noqa: E402
 
 
 def test_IdleBeforeAnything(runs):
@@ -49,7 +49,7 @@ def test_AMacroIdIsMatchedLikeTheMenuDoes(runs):
 
 def test_TheRunStaysActiveWhileItsMacroRuns(runs):
     runs.userMacro = True
-    RemoteRuns.RunFromCommandLine("launch", "dailies", "run-3", None, lambda: None)
+    RemoteRuns.RunFromCommandLine(RunStart("launch", "dailies", "run-3"), lambda: None)
     assert RemoteRuns.Status()["state"] == "running"
     runs.userMacro = False
     assert RemoteRuns.Status()["state"] == "idle"
@@ -62,11 +62,16 @@ def test_AnEndScreenOutsideARemoteRunHasNoRunId(runs):
 
 
 @pytest.mark.parametrize(("argv", "expected"), [
-    (["app.exe", "--remote-launch", "dailies", "run-1"], ("launch", "dailies", "run-1", None)),
-    (["app.exe", "--Remote-Macro", "claim", "run-1"], ("macro", "claim", "run-1", None)),
-    (["app.exe", "--remote-macro", "farm", "run-1", "--remote-pick", PICK_ARG], ("macro", "farm", "run-1", PICK)),
+    (["app.exe", "--remote-launch", "dailies", "run-1"], RunStart("launch", "dailies", "run-1")),
+    (["app.exe", "--Remote-Macro", "claim", "run-1"], RunStart("macro", "claim", "run-1")),
+    (["app.exe", "--remote-macro", "farm", "run-1", "--remote-pick", PICK_ARG], RunStart("macro", "farm", "run-1", PICK)),
     (["app.exe", "--remote-macro", "farm", "run-1", "--Remote-Pick", "typeId=-1"],
-     ("macro", "farm", "run-1", {"typeId": -1})),
+     RunStart("macro", "farm", "run-1", {"typeId": -1})),
+    (["app.exe", "--remote-launch", "dailies", "run-1", "--remote-ignore-locks"],
+     RunStart("launch", "dailies", "run-1", None, True)),
+    (["app.exe", "--remote-macro", "farm", "run-1", "--remote-pick", PICK_ARG, "--Remote-Ignore-Locks"],
+     RunStart("macro", "farm", "run-1", PICK, True)),
+    (["app.exe", "--remote-macro", "farm", "run-1", "--remote-ignore-locks", "--remote-pick", PICK_ARG], None),
     (["app.exe", "--remote-launch", "dailies"], None),
     (["app.exe", "--remote-launch", "a b", "run-1"], None),
     (["app.exe"], None),
@@ -81,10 +86,39 @@ def test_TheCommandLineRunIsReadOnce(runs, monkeypatch, argv, expected):
     (["main.py", "--remote-launch", "dailies", "run-1", "--other"], ["main.py", "--other"]),
     (["main.py", "--remote-macro", "farm", "run-1", "--remote-pick", PICK_ARG, "--other"], ["main.py", "--other"]),
     (["main.py", "--other", "--remote-pick", PICK_ARG], ["main.py", "--other"]),
+    (["main.py", "--remote-launch", "dailies", "run-1", "--remote-ignore-locks", "--other"], ["main.py", "--other"]),
     (["main.py", "--other"], ["main.py", "--other"]),
 ])
 def test_ARestartDropsTheRemoteRunFromTheCommandLine(args, expected):
     assert RemoteRuns.WithoutRunArgs(args) == expected
+
+
+def test_ARunAnywayIgnoresTheLocksUntilItEnds(runs):
+    runs.release = threading.Event()
+    assert Launch("dailies", "run-8", ignoreLocks=True)["ok"] is True
+    assert RemoteRuns.IgnoresLocks()
+    assert RemoteRuns.Status()["run"]["ignoreLocks"] is True
+    runs.release.set()
+    runs.WaitIdle()
+    assert not RemoteRuns.IgnoresLocks()
+
+
+def test_ARunKeepsTheLocksByDefault(runs):
+    runs.release = threading.Event()
+    assert Macro("claim", "run-9")["ok"] is True
+    assert not RemoteRuns.IgnoresLocks()
+
+
+def test_ACommandLineRunAnywayIgnoresTheLocks(runs):
+    seen = []
+    RemoteRuns.RunFromCommandLine(RunStart("macro", "claim", "run-10", None, True),
+                                  lambda: seen.append(RemoteRuns.IgnoresLocks()))
+    assert seen == [True]
+
+
+@pytest.mark.parametrize("flag", [1, "true", None])
+def test_IgnoreLocksIsOnlyEverABoolean(runs, flag):
+    assert Launch("dailies", "run-11", ignoreLocks=flag) == {"ok": False, "error": "bad_request", "detail": "ignoreLocks"}
 
 
 def test_APickIsTakenOnceByTheMacroItCameWith(runs):
@@ -127,7 +161,7 @@ def test_AStagePickerMacroThatNeedsNoGuiStartsWithoutAPick(runs):
 
 
 def test_ThePickTravelsWithACommandLineRun(runs):
-    RemoteRuns.RunFromCommandLine("macro", "farm", "run-6", PICK, lambda: runs.picks.append(RemoteRuns.TakePick()))
+    RemoteRuns.RunFromCommandLine(RunStart("macro", "farm", "run-6", PICK), lambda: runs.picks.append(RemoteRuns.TakePick()))
     assert runs.picks == [PICK]
     assert RemoteRuns.TakePick() is None
 

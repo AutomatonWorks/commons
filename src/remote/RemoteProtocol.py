@@ -52,6 +52,14 @@ def CheckName(request: dict, field: str) -> str:
     return value
 
 
+# An optional true/false field, false when absent; 1 and "true" are not a flag.
+def CheckFlag(request: dict, field: str) -> bool:
+    value = request.get(field, False)
+    if not isinstance(value, bool):
+        raise Refused("bad_request", field)
+    return value
+
+
 def _IsPickNumber(value) -> bool:
     # bool is an int in Python, and true is not a stage
     return isinstance(value, int) and (not isinstance(value, bool)) and (abs(value) <= PICK_LIMIT)

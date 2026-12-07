@@ -2,7 +2,8 @@
 (RemotePipe) or a one-shot run of the exe (RemoteCli), both through RemoteApi. Requests and replies are JSON
 objects, checked by RemoteProtocol.
 
-  {"v": 1, "op": "accounts"}                                  -> {"ok": true, "accounts": [{"id": "0", "name": "Main"}]}
+  {"v": 1, "op": "accounts"}                                  -> {"ok": true, "accounts": [{"id": "0", "name": "Main"}],
+                                                                 "active": "0"}   (the account macros run on)
   {"v": 1, "op": "schema"}                                    -> {"ok": true, "schema": RemoteSchema.ManifestJson()}
   {"v": 1, "op": "read", "account": "0"}                      -> {"ok": true, "values": {...}, "pending": false}
   {"v": 1, "op": "write", "account": "0", "values": {...}, "source": "..."}  -> {"ok": true, "applied": "now"}
@@ -23,6 +24,7 @@ from automaton_commons.remote import RemoteSchema
 from automaton_commons.remote.RemoteFields import InvalidValue
 from automaton_commons.remote.RemoteProtocol import CheckRequest, Refused
 from automaton_commons.utils import FileHelper as FileHelperModule
+from automaton_commons.utils.AccountSettings import AccountSettings
 from automaton_commons.utils.FileHelper import FileHelper
 from automaton_commons.utils.IniFile import IniApply, IniReadSection, IniReadSectionNames
 from automaton_commons.utils.Logger import Logger, LogLevel
@@ -53,10 +55,10 @@ class RemoteSettings:
         try:
             op = CheckRequest(request, REQUEST_FIELDS)
             if op == "accounts":
-                return {"ok": True, "accounts": cls._Accounts()}
+                return {"ok": True, "accounts": cls._Accounts(), "active": str(AccountSettings.GetActive())}
             if op == "schema":
                 return {"ok": True, "schema": RemoteSchema.ManifestJson()}
-            section = cls._Section(request["account"])
+            section = cls.AccountSection(request["account"])
             if op == "read":
                 return cls._Read(section)
             return cls._Write(section, request["values"], request.get("source", ""))
@@ -93,8 +95,9 @@ class RemoteSettings:
             accounts.append({"id": number, "name": name or fallback})
         return accounts
 
+    # The accounts file's section of an account id the manager sent; unknown_account when there is none.
     @staticmethod
-    def _Section(account) -> str:
+    def AccountSection(account) -> str:
         if (not isinstance(account, str)) or (not ACCOUNT_ID.fullmatch(account)):
             raise Refused("unknown_account", "")
         wanted = (FileHelperModule.Ini.Accounts.Section.ACCOUNT + account).casefold()

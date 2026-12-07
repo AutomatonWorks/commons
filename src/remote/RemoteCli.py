@@ -3,7 +3,7 @@
     <exe> --remote-settings <request.json> <reply.json>
 
 The request is one RemoteApi request. When the app is running, the request goes to its pipe;
-otherwise this run answers it from the files and exits (settings only: a closed app starts no run). The reply is written aside and moved in, so the
+otherwise this run answers it from the files and exits (settings and locks only: a closed app starts no run). The reply is written aside and moved in, so the
 agent never reads half of it. Paths, not stdin: a windowed exe has no console streams.
 """
 

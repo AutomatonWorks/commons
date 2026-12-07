@@ -6,6 +6,8 @@
   {"v": 1, "op": "launch", "mode": <key>, "runId": <id>}  -> {"ok": true, "runId": <id>}
   {"v": 1, "op": "macro", "id": <id>, "runId": <id>}      -> {"ok": true, "runId": <id>}
   {"v": 1, "op": "macro", "id": <id>, "runId": <id>, "pick": {"typeId": 3, ...}}   (a macro with a stage picker)
+  launch and macro take "ignoreLocks": true too: every lock reads as open for that run only (the manager's
+  "Run anyway"); nothing in Locks.json changes, and a run that caps something still takes its lock.
   refusals: unknown_mode, unknown_macro, needs_gui, no_pick (detail: the macro), busy (detail: what runs),
             bad_request (detail: the field)
 
@@ -14,12 +16,12 @@ pick     at most 8 keys, each [A-Za-z][A-Za-z0-9]{0,31}, each value a whole numb
          Only a macro whose manifest entry has a stage_picker takes one, and a macro that needs_gui with a stage_picker
          starts remotely only with one.
 
-run      {"id", "kind": "launch" | "macro", "target", "startedAt", "endedAt": null until it is over}
+run      {"id", "kind": "launch" | "macro", "target", "ignoreLocks", "startedAt", "endedAt": null until it is over}
 lastEnd  the last end screen: {"runId": the run it closed or null, "status": "completed" | "error", "action", "at"}
 
 The manager picks the run id, so a run started with the app closed (the --remote-launch / --remote-macro arguments
 on the command line) carries one too, and a pick rides there as "--remote-pick typeId=3,stageId=12" after
---remote-macro. A run is over when its dispatch returned and no macro runs any more; a run
+--remote-macro, and "--remote-ignore-locks" last of all. A run is over when its dispatch returned and no macro runs any more; a run
 may write its end screen more than once, so the manager waits for both. Only one run at a time, and none while the
 user runs a macro by hand. The launch menu and macros that need someone at the PC never start remotely.
 """
@@ -30,18 +32,28 @@ import sys
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 
-from automaton_commons.remote.RemoteProtocol import NAME, CheckName, CheckPick, CheckRequest, ParsePick, Refused
+from automaton_commons.remote.RemoteProtocol import (
+    NAME,
+    CheckFlag,
+    CheckName,
+    CheckPick,
+    CheckRequest,
+    ParsePick,
+    Refused,
+)
 from automaton_commons.utils.Logger import Logger, LogLevel
 
 REQUEST_FIELDS = {
     "status": ({"v", "op"}, set()),
-    "launch": ({"v", "op", "mode", "runId"}, set()),
-    "macro": ({"v", "op", "id", "runId"}, {"pick"}),
+    "launch": ({"v", "op", "mode", "runId"}, {"ignoreLocks"}),
+    "macro": ({"v", "op", "id", "runId"}, {"pick", "ignoreLocks"}),
 }
 LAUNCH_ARG = "--remote-launch"
 MACRO_ARG = "--remote-macro"
 PICK_ARG = "--remote-pick"
+IGNORE_LOCKS_ARG = "--remote-ignore-locks"
 LAUNCH_MENU = "launch_menu"
 # the argument counts after the program name: flag + target + run id, and the same + --remote-pick + its value
 RUN_ARGS_LENGTH = 3
@@ -50,6 +62,15 @@ RUN_WITH_PICK_ARGS_LENGTH = 5
 
 def _Unset(*_args):
     raise RuntimeError("RemoteRuns.Configure was not called")
+
+
+@dataclass(frozen=True)
+class RunStart:
+    kind: str
+    target: str
+    runId: str
+    pick: dict | None = None
+    ignoreLocks: bool = False
 
 
 class RemoteRuns:
@@ -94,14 +115,15 @@ class RemoteRuns:
             if op == "status":
                 return cls.Status()
             runId = CheckName(request, "runId")
+            ignoreLocks = CheckFlag(request, "ignoreLocks")
             if op == "launch":
                 mode = cls._KnownMode(CheckName(request, "mode"))
-                cls._Start("launch", mode, runId, None, lambda: cls._launch(mode))
+                cls._Start(RunStart("launch", mode, runId, None, ignoreLocks), lambda: cls._launch(mode))
             else:
                 macroId = CheckName(request, "id")
                 pick = CheckPick(request["pick"]) if ("pick" in request) else None
                 macroId = cls._RemoteMacro(macroId, pick is not None)
-                cls._Start("macro", macroId, runId, pick, lambda: cls._macro(macroId))
+                cls._Start(RunStart("macro", macroId, runId, pick, ignoreLocks), lambda: cls._macro(macroId))
             return {"ok": True, "runId": runId}
         except Refused as refused:
             return {"ok": False, "error": refused.error, "detail": refused.detail}
@@ -141,12 +163,12 @@ class RemoteRuns:
             cls._pick = None
             return pick
 
-    # The run asked for on the command line, (kind, target, runId, pick or None) or None; only the first call gets it.
+    # The run asked for on the command line, or None; only the first call gets it.
     # The manager's agent starts a closed app with "<exe> --remote-launch <key> <runId>" or "<exe> --remote-macro <id>
-    # <runId>", the macro one optionally followed by "--remote-pick typeId=3,stageId=12". Anything else after the flag
-    # is not a run: the app starts as if launched by hand.
+    # <runId>", the macro one optionally followed by "--remote-pick typeId=3,stageId=12", either one optionally ending
+    # in "--remote-ignore-locks". Anything else after the flag is not a run: the app starts as if launched by hand.
     @classmethod
-    def CommandLineRun(cls) -> tuple[str, str, str, dict | None] | None:
+    def CommandLineRun(cls) -> RunStart | None:
         with cls._lock:
             if cls._commandLineTaken:
                 return None
@@ -171,20 +193,30 @@ class RemoteRuns:
                 skip = 2
             elif arg.lower() == PICK_ARG:
                 skip = 1
-            else:
+            elif arg.lower() != IGNORE_LOCKS_ARG:
                 kept.append(arg)
         return kept
 
     # Runs fn now, on this thread, as the run the command line asked for.
     @classmethod
-    def RunFromCommandLine(cls, kind: str, target: str, runId: str, pick: dict | None, fn: Callable[[], None]) -> None:
+    def RunFromCommandLine(cls, start: RunStart, fn: Callable[[], None]) -> None:
         with cls._lock:
-            cls._Begin(kind, target, runId, pick)
+            cls._Begin(start)
         cls._Dispatch(fn)
 
+    # True while the open run is one the manager started with "Run anyway": LockCore reads every lock as open.
+    @classmethod
+    def IgnoresLocks(cls) -> bool:
+        with cls._lock:
+            cls._CloseIfOver()
+            return cls._RunIsOpen() and cls._run["ignoreLocks"]
+
     @staticmethod
-    def _ParseRunArgs(args: list[str]) -> tuple[str, str, str, dict | None]:
+    def _ParseRunArgs(args: list[str]) -> RunStart:
         kind = "launch" if (args[0].lower() == LAUNCH_ARG) else "macro"
+        ignoreLocks = args[-1].lower() == IGNORE_LOCKS_ARG
+        if ignoreLocks:
+            args = args[:-1]
         if len(args) not in (RUN_ARGS_LENGTH, RUN_WITH_PICK_ARGS_LENGTH):
             raise Refused("bad_request", "arguments")
         if not (NAME.fullmatch(args[1]) and NAME.fullmatch(args[2])):
@@ -194,7 +226,7 @@ class RemoteRuns:
             if (kind != "macro") or (args[3].lower() != PICK_ARG):
                 raise Refused("bad_request", "arguments")
             pick = ParsePick(args[4])
-        return kind, args[1], args[2], pick
+        return RunStart(kind, args[1], args[2], pick, ignoreLocks)
 
     @classmethod
     def _KnownMode(cls, mode: str) -> str:
@@ -216,20 +248,22 @@ class RemoteRuns:
         raise Refused("unknown_macro", macroId)
 
     @classmethod
-    def _Start(cls, kind: str, target: str, runId: str, pick: dict | None, fn: Callable[[], None]) -> None:
+    def _Start(cls, start: RunStart, fn: Callable[[], None]) -> None:
         with cls._lock:
             cls._CloseIfOver()
             if cls._IsActive():
                 raise Refused("busy", cls._run["target"] if cls._RunIsOpen() else "a macro")
-            cls._Begin(kind, target, runId, pick)
-        threading.Thread(target=cls._Dispatch, args=(fn,), name=f"remote-{kind}", daemon=True).start()
+            cls._Begin(start)
+        threading.Thread(target=cls._Dispatch, args=(fn,), name=f"remote-{start.kind}", daemon=True).start()
 
     @classmethod
-    def _Begin(cls, kind: str, target: str, runId: str, pick: dict | None) -> None:
-        cls._run = {"id": runId, "kind": kind, "target": target, "startedAt": time.time(), "endedAt": None}
-        cls._pick = pick
+    def _Begin(cls, start: RunStart) -> None:
+        cls._run = {"id": start.runId, "kind": start.kind, "target": start.target, "ignoreLocks": start.ignoreLocks,
+                    "startedAt": time.time(), "endedAt": None}
+        cls._pick = start.pick
         cls._dispatching = True
-        Logger.Log(f"Remote run {runId}: {kind} {target}", LogLevel.INFO)
+        Logger.Log(f"Remote run {start.runId}: {start.kind} {start.target}"
+                   + (", locks ignored" if start.ignoreLocks else ""), LogLevel.INFO)
 
     @classmethod
     def _Dispatch(cls, fn: Callable[[], None]) -> None:

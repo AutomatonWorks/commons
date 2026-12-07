@@ -12,12 +12,13 @@ import os
 import re
 import threading
 
+from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.AccountSettings import AccountSettings
 from automaton_commons.utils.FileHelper import FileHelper
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.SettingsCache import SettingsCache
-from yorha import ANow, DateAdd, FormatTime
+from yorha import ANow, DateAdd, FormatTime, ParseTimestamp
 
 # Locks.json is read and written from the macro thread and from the GUI's lock_action notifications.
 _fileLock = threading.RLock()
@@ -285,17 +286,49 @@ class LockCore:
         cls.Def_(id_)
         with _fileLock:
             node = cls._Node(cls._Load(), id_, "")
-        if (not node) or (node["count_resets_at"] == "") or (ANow() >= node["count_resets_at"]):
+        return cls._CurrentCount(node, ANow())
+
+    @staticmethod
+    def _CurrentCount(node: dict | None, now: str) -> int:
+        if (not node) or (node["count_resets_at"] == "") or (now >= node["count_resets_at"]):
             return 0
         return node["count"]
+
+    # Every lock of one account (an account id) for the manager's "locks" op. `blocks` is what IsUnlocked answers
+    # outside a run that ignores the locks.
+    @classmethod
+    def StateJson(cls, account: str) -> list[dict]:
+        now = ANow()
+        locksIgnored = cls._DevIgnoresLocks()
+        with _fileLock:
+            root = cls._Load()
+        states = []
+        for lockDef in cls.DEFINITIONS:
+            node = cls._Node(root, lockDef.id, account)
+            held = (node is not None) and cls._IsHeld(node, now)
+            ignored = (node is not None) and bool(node["ignore_enabled"])
+            states.append({
+                "id": lockDef.id, "held": held, "ignored": ignored,
+                "blocks": held and (not ignored) and (not locksIgnored),
+                "unlocksAt": ParseTimestamp(node["unlocks_at"]).timestamp() if held else None,
+                "count": cls._CurrentCount(node, now), "countMax": lockDef.quotaMax,
+            })
+        return states
+
+    @staticmethod
+    def _DevIgnoresLocks() -> bool:
+        ignoreLocks = SettingsCache.Read(FileHelper.GetConfFileLocation(), FileHelperModule.Ini.Config.Section.DEV, "ignore_locks", 0)
+        return str(ignoreLocks) == "1"
 
     @classmethod
     def IsUnlocked(cls, id_: str) -> bool:
         Logger.Log("|+|+| IsUnlocked: " + id_, LogLevel.VERBOSE)
 
-        ignoreLocks = SettingsCache.Read(FileHelper.GetConfFileLocation(), FileHelperModule.Ini.Config.Section.DEV, "ignore_locks", 0)
-        if str(ignoreLocks) == "1":
+        if cls._DevIgnoresLocks():
             Logger.Log(f"|+|+| ignore_locks=1, treating {id_} as unlocked", LogLevel.DEBUG)
+            return True
+        if RemoteRuns.IgnoresLocks():
+            Logger.Log(f"|+|+| the manager's run ignores the locks, treating {id_} as unlocked", LogLevel.DEBUG)
             return True
 
         cls.Def_(id_)

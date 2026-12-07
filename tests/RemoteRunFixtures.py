@@ -64,8 +64,8 @@ def runs(host):  # host: the app identity the run log lines need
     RemoteRuns.Reset()
 
 
-def Launch(mode: str, runId: str = "run-1") -> dict:
-    return RemoteApi.Handle({"v": 1, "op": "launch", "mode": mode, "runId": runId})
+def Launch(mode: str, runId: str = "run-1", **extra) -> dict:
+    return RemoteApi.Handle({"v": 1, "op": "launch", "mode": mode, "runId": runId, **extra})
 
 
 def Macro(id_: str, runId: str = "run-1", **extra) -> dict:
