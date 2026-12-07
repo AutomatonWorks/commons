@@ -61,6 +61,22 @@ def test_AnEndScreenOutsideARemoteRunHasNoRunId(runs):
     assert RemoteRuns.Status()["lastEnd"]["action"] == "close"
 
 
+def test_AnEndScreenShowsOnlyOnceItsReportIsDone(runs):
+    runs.userMacro = True
+    RemoteRuns.RecordEnd("completed", "")
+    assert RemoteRuns.Status()["lastEnd"] is None
+    RemoteRuns.ReportDone()
+    assert RemoteRuns.Status()["lastEnd"]["status"] == "completed"
+
+
+def test_AnEndScreenWithoutAReportShowsOnceNothingRuns(runs):
+    runs.userMacro = True
+    RemoteRuns.RecordEnd("error", "")
+    assert RemoteRuns.Status()["lastEnd"] is None
+    runs.userMacro = False
+    assert RemoteRuns.Status()["lastEnd"]["status"] == "error"
+
+
 @pytest.mark.parametrize(("argv", "expected"), [
     (["app.exe", "--remote-launch", "dailies", "run-1"], RunStart("launch", "dailies", "run-1")),
     (["app.exe", "--Remote-Macro", "claim", "run-1"], RunStart("macro", "claim", "run-1")),

@@ -162,3 +162,4 @@ class ReportCore:
             payload = self.Payload()
             GuiBridge.Report(payload, endMessage)
         self.Clear()
+        RemoteRuns.ReportDone()

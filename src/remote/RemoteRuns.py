@@ -17,7 +17,9 @@ pick     at most 8 keys, each [A-Za-z][A-Za-z0-9]{0,31}, each value a whole numb
          starts remotely only with one.
 
 run      {"id", "kind": "launch" | "macro", "target", "ignoreLocks", "startedAt", "endedAt": null until it is over}
-lastEnd  the last end screen: {"runId": the run it closed or null, "status": "completed" | "error", "action", "at"}
+lastEnd  the last end screen: {"runId": the run it closed or null, "status": "completed" | "error", "action", "at"}.
+         It shows only once its end report is done (ReportDone) or nothing runs any more: the game writes the end
+         screen before its report, and a manager acting on it at once (sleep, close) cut the report off.
 
 The manager picks the run id, so a run started with the app closed (the --remote-launch / --remote-macro arguments
 on the command line) carries one too, and a pick rides there as "--remote-pick typeId=3,stageId=12" after
@@ -88,6 +90,8 @@ class RemoteRuns:
     _pick: dict | None = None
     _dispatching = False
     _lastEnd: dict | None = None
+    # the end screen written but not shown yet: its report is still to come
+    _pendingEnd: dict | None = None
     _commandLineTaken = False
 
     @classmethod
@@ -106,6 +110,7 @@ class RemoteRuns:
             cls._pick = None
             cls._dispatching = False
             cls._lastEnd = None
+            cls._pendingEnd = None
             cls._commandLineTaken = False
 
     @classmethod
@@ -134,6 +139,9 @@ class RemoteRuns:
         with cls._lock:
             cls._CloseIfOver()
             running = cls._IsActive()
+            if not running:
+                # a run that ended without its report (an error path) still shows its end screen
+                cls._PublishEnd()
             run = None if (cls._run is None) else dict(cls._run)
             lastEnd = None if (cls._lastEnd is None) else dict(cls._lastEnd)
         return {"ok": True, "state": "running" if running else "idle", "macro": label, "step": step,
@@ -145,7 +153,19 @@ class RemoteRuns:
         with cls._lock:
             cls._CloseIfOver()
             runId = cls._run["id"] if cls._RunIsOpen() else None
-            cls._lastEnd = {"runId": runId, "status": status, "action": action, "at": time.time()}
+            cls._pendingEnd = {"runId": runId, "status": status, "action": action, "at": time.time()}
+
+    # Called once the game's end report is done (ReportCore.EndReport): the end screen before it shows now.
+    @classmethod
+    def ReportDone(cls) -> None:
+        with cls._lock:
+            cls._PublishEnd()
+
+    @classmethod
+    def _PublishEnd(cls) -> None:
+        if cls._pendingEnd is not None:
+            cls._lastEnd = cls._pendingEnd
+            cls._pendingEnd = None
 
     # True while a run the manager started is going: the game's report stays closed, nobody is at the PC.
     @classmethod
