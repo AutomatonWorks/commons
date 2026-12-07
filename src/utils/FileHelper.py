@@ -49,6 +49,8 @@ class FileHelper:
     scriptImageDir = os.path.join(dataDir, ".img")
     logDir = os.path.join(dataDir, ".logs")
     imageDir = os.path.join(dataDir, "images")
+    # how many end screens this process wrote: a remote run skips its own when its macro already wrote one
+    endStatusWrites = 0
 
     @classmethod
     def GenerateFolderStructure(cls) -> None:
@@ -177,6 +179,7 @@ class FileHelper:
     def WriteEndStatus(cls, status: str = "completed", action: str = "") -> None:
         from automaton_commons.remote.RemoteRuns import RemoteRuns
 
+        cls.endStatusWrites += 1
         RemoteRuns.RecordEnd(status, str(action))
         cls.GenerateFolderStructure()
 

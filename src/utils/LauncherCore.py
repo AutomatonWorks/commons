@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import traceback
 
+from automaton_commons.gui.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import ActivateGame
 from automaton_commons.screen.ScreenNav import BackToScreen, IsInScreen, ScreenNavError
@@ -53,6 +54,8 @@ class LauncherCore:
     # false: a running XXMI Launcher without the game still goes through ModsToggle.launch.
     # true: it counts as the game running, so LaunchGame only focuses.
     XXMI_COUNTS_AS_RUNNING = False
+
+    _endStatusWritesAtStart = 0
 
     @classmethod
     def LaunchGame(cls) -> None:
@@ -122,8 +125,14 @@ class LauncherCore:
     # Run a single MacroMenu macro by id (remote command from Ultra-Automaton).
     # Enters the game first if needed, then signals completion through the game's end screen so
     # the orchestrator's status contract works like the launch suites.
+    # The whole run is one macro: started from the remote thread, RunById would only spawn the macro
+    # thread and the end screen (and the manager's power action) would fire before the macro ran.
     @classmethod
     def RunRemoteMacro(cls, id_: str) -> None:
+        StatusOverlay.RunMacro(MacroMenu.LabelOf(id_), lambda: cls._RunRemoteMacro(id_))
+
+    @classmethod
+    def _RunRemoteMacro(cls, id_: str) -> None:
         Logger.Log(f"-------------------Remote macro: {id_} (via EnterGame)----------------", LogLevel.INFO)
 
         try:
@@ -187,11 +196,14 @@ class LauncherCore:
     @classmethod
     def BeginRemoteRun(cls) -> None:
         GlobalReport.Clear()
+        cls._endStatusWritesAtStart = FileHelper.endStatusWrites
 
     # The macro of a remote run finished without error: close the run and report it.
+    # A macro that wrote its own end screen keeps it; a second one would press the end screen key again.
     @classmethod
     def FinishRemoteRun(cls, id_: str) -> None:
-        Game.EndScreen()
+        if FileHelper.endStatusWrites == cls._endStatusWritesAtStart:
+            Game.EndScreen()
         GlobalReport.Add(Locale.Get("launch.remote.done").replace("{id}", id_))
         GlobalReport.EndReport()
 

@@ -57,6 +57,11 @@ class MacroMenuCore:
     def RunById(cls, id_: str) -> None:
         cls._Start(id_)
 
+    @classmethod
+    def LabelOf(cls, id_: str) -> str:
+        item = cls._Find(id_)
+        return cls._Label(item) if (item is not None) else id_
+
     # Open the macro menu (blocking) and run whatever the user picks.
     # Any macro_chosen reply runs the macro right away; any other reply = dismissed.
     @classmethod
@@ -121,12 +126,18 @@ class MacroMenuCore:
         return sections
 
     @classmethod
-    def _Start(cls, id_: str, fromMenu: bool = False) -> None:
-        ActivateGame()
+    def _Find(cls, id_: str) -> dict | None:
         for section in cls.Sections():
             for item in section["items"]:
                 if item["id"].lower() == id_.lower():
-                    action = item["menuRun"] if (fromMenu and ("menuRun" in item)) else item["run"]
-                    StatusOverlay.RunMacro(cls._Label(item), action)
-                    return
-        raise RuntimeError("This macro isn't implemented yet: " + id_)
+                    return item
+        return None
+
+    @classmethod
+    def _Start(cls, id_: str, fromMenu: bool = False) -> None:
+        ActivateGame()
+        item = cls._Find(id_)
+        if item is None:
+            raise RuntimeError("This macro isn't implemented yet: " + id_)
+        action = item["menuRun"] if (fromMenu and ("menuRun" in item)) else item["run"]
+        StatusOverlay.RunMacro(cls._Label(item), action)
