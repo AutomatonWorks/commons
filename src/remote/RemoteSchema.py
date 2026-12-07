@@ -2,8 +2,10 @@
 
 Only the game's account form is offered, never the general, hotkey or dev settings. From that form only
 bools, numbers and choices go out, and never the account's identity or login (name, mail, password, server).
-The teams, the team of each stage and the preset stage are added when the game has them, the preset stage with the
-game's PresetFields beside it.
+The teams and the preset stage are added when the game has them, the preset stage with the game's PresetFields beside
+it. A group goes on the manager tab its SettingGroup names (its shown name, "" = General). The teams' groups go on a
+Teams tab: the default team first in a group with no title, then one group per team whose "I have it" switch is the
+group's toggle.
 """
 
 from __future__ import annotations
@@ -21,7 +23,6 @@ from automaton_commons.remote.RemoteFields import (
     Catalog,
     PresetStageField,
     SettingField,
-    StageTeamsField,
 )
 from automaton_gui import Game
 from automaton_gui.I18n import T
@@ -57,7 +58,7 @@ def _StageCatalogFromDatabase() -> dict | None:
     return {"types": types}
 
 
-# the stage list the preset stage and the stages' teams pick from, None for a game without stages
+# the stage list the preset stage picks from, None for a game without stages
 StageCatalog: Callable[[], dict | None] = _StageCatalogFromDatabase
 # the labels' texts in the app's language
 Strings: Callable[[], dict | None] = GuiBridge.Strings
@@ -67,6 +68,18 @@ Strings: Callable[[], dict | None] = GuiBridge.Strings
 class RemoteGroup:
     title: str
     fields: list = field(default_factory=list)
+    # the manager's tab for the group by its shown name, "" for General
+    tab: str = ""
+    # the key of a bool field the manager shows in the group's header, greying the rest of the group while it is off
+    toggle: str = ""
+
+    def Describe(self) -> dict:
+        out = {"title": self.title, "fields": [f.Describe() for f in self.fields]}
+        if self.tab:
+            out["tab"] = self.tab
+        if self.toggle:
+            out["toggle"] = self.toggle
+        return out
 
 
 @dataclass
@@ -92,11 +105,9 @@ def Build() -> Schema:
     catalog = None if (raw is None) else Catalog(raw)
     groups = _AccountGroups(strings)
     hasPreset = (catalog is not None) and _AddPresetStage(groups, catalog, strings)
-    teamRules = None
-    if (StageTeams is not None) and (catalog is not None):
-        teamRules = _AddTeams(groups, StageTeams(), catalog, strings)
+    teamRules = None if (StageTeams is None) else _AddTeams(groups, StageTeams(), strings)
     # the stage list only goes out when a field picks from it
-    stages = raw if (hasPreset or (teamRules is not None)) else None
+    stages = raw if hasPreset else None
     return Schema([group for group in groups if group.fields], stages, teamRules)
 
 
@@ -104,7 +115,7 @@ def ManifestJson() -> dict:
     schema = Build()
     out = {
         "version": SCHEMA_VERSION,
-        "groups": [{"title": group.title, "fields": [f.Describe() for f in group.fields]} for group in schema.groups],
+        "groups": [group.Describe() for group in schema.groups],
     }
     if schema.stages is not None:
         out["stages"] = schema.stages
@@ -114,7 +125,7 @@ def ManifestJson() -> dict:
 def _AccountGroups(strings: dict | None) -> list[RemoteGroup]:
     groups = []
     for settingGroup in AccountGroups(strings):
-        remote = RemoteGroup(settingGroup.title)
+        remote = RemoteGroup(settingGroup.title, tab=settingGroup.tab)
         for row in settingGroup.rows:
             for setting in row:
                 if (setting.type in REMOTE_TYPES) and (setting.key.casefold() not in IDENTITY_KEYS) and (not setting.transient):
@@ -139,8 +150,13 @@ def _AddPresetStage(groups: list[RemoteGroup], catalog, strings: dict | None) ->
     return True
 
 
-def _AddTeams(groups: list[RemoteGroup], payload: dict, catalog, strings: dict | None) -> TeamRules:
+def _AddTeams(groups: list[RemoteGroup], payload: dict, strings: dict | None) -> TeamRules:
     teams = payload["teams"]
+    choices = [(0, T(strings, "remote_settings.no_team", "None"))] + [(team["id"], team["label"]) for team in teams]
+    defaultTeam = ChoiceSetting(payload["default_key"], T(strings, "team_settings.default_team", "Default team used"),
+                                choices, default=0)
+    teamsTab = T(strings, "remote_settings.teams_tab", "Teams")
+    groups.append(RemoteGroup("", [SettingField(defaultTeam)], tab=teamsTab))
     for team in teams:
         mindscapeLabel = T(strings, "team_settings.mindscape", "{name} mindscape", name=team["mindscape_label"])
         groups.append(RemoteGroup(team["label"], [
@@ -149,11 +165,5 @@ def _AddTeams(groups: list[RemoteGroup], payload: dict, catalog, strings: dict |
                                        default=SLOT_MIN, min=SLOT_MIN, max=SLOT_MAX)),
             SettingField(NumberSetting(team["mindscape_key"], mindscapeLabel, default=MINDSCAPE_MIN,
                                        min=MINDSCAPE_MIN, max=MINDSCAPE_MAX)),
-        ]))
-    choices = [(0, T(strings, "remote_settings.no_team", "None"))] + [(team["id"], team["label"]) for team in teams]
-    defaultTeam = ChoiceSetting(payload["default_key"], T(strings, "team_settings.default_team", "Default team used"),
-                                choices, default=0)
-    stageTeams = StageTeamsField(payload["key"], [team["id"] for team in teams], catalog,
-                                 T(strings, "remote_settings.stage_teams", "Team per stage"))
-    groups.append(RemoteGroup(T(strings, "team_settings.title", "Team settings"), [SettingField(defaultTeam), stageTeams]))
+        ], tab=teamsTab, toggle=team["enabled_key"]))
     return TeamRules(payload["default_key"], {team["id"]: team["enabled_key"] for team in teams})

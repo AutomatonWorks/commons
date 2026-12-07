@@ -29,7 +29,7 @@ def test_TheSchemaOffersTheAccountFormTeamsAndStages(remote):
     assert groups["Preset stage"] == ["preset_stage", "PresetSkip"]
     assert groups["Team A"] == ["TeamAEnabled", "TeamASlot", "Hero"]
     assert groups["Team B"] == ["TeamBEnabled", "TeamBSlot", "Hero"]
-    assert groups["Team settings"] == ["DefaultTeam", "stage_teams"]
+    assert groups[""] == ["DefaultTeam"]
     assert "Account" not in groups
     assert RemoteSchema.ManifestJson()["stages"]["types"][1]["stages"] == [{"id": 5, "name": "Dragon"}]
 
@@ -72,7 +72,6 @@ def test_ReadGivesTypedValues(remote):
     assert (values["boost"], values["use_backup"], values["column"], values["end_screen"]) == (80, False, 1, 1)
     assert (values["TeamAEnabled"], values["TeamASlot"], values["Hero"], values["DefaultTeam"]) == (True, 3, 2, 1)
     assert values["preset_stage"] is None
-    assert values["stage_teams"] == []
 
 
 def test_MissingKeysReadAsTheirDefaults(remote):
@@ -93,17 +92,29 @@ def test_AWriteChangesOnlyItsKeysAndAccount(remote):
     assert _Ini("boost", "1") == other
 
 
-def test_PresetStageAndStageTeamsRoundTrip(remote):
-    entries = [{"type": 2, "stage": 5, "team": 2}, {"type": 1, "stage": 2, "team": 1}]
+def test_PresetStageRoundTrips(remote):
+    assert Write("0", {"preset_stage": {"type": 1, "stage": 2}})["ok"]
 
-    assert Write("0", {"preset_stage": {"type": 1, "stage": 2}, "stage_teams": entries})["ok"]
+    assert (_Ini("PresetType"), _Ini("PresetStage")) == ("1", "2")
+    assert Read("0")["values"]["preset_stage"] == {"type": 1, "stage": 2}
+    assert Write("0", {"preset_stage": None})["ok"]
+    assert (_Ini("PresetType"), _Ini("PresetStage")) == ("0", "0")
 
-    assert (_Ini("PresetType"), _Ini("PresetStage"), _Ini("StageTeams")) == ("1", "2", "1-2:1,2-5:2")
-    values = Read("0")["values"]
-    assert values["preset_stage"] == {"type": 1, "stage": 2}
-    assert values["stage_teams"] == [{"type": 1, "stage": 2, "team": 1}, {"type": 2, "stage": 5, "team": 2}]
-    assert Write("0", {"preset_stage": None, "stage_teams": []})["ok"]
-    assert (_Ini("PresetType"), _Ini("PresetStage"), _Ini("StageTeams")) == ("0", "0", "")
+
+def test_TheTeamsGoOnTheTeamsTabWithTheirSwitchAsTheToggle(remote):
+    groups = RemoteSchema.ManifestJson()["groups"]
+    teamGroups = [group for group in groups if group.get("tab") == "Teams"]
+
+    assert [(group["title"], group.get("toggle")) for group in teamGroups] == [
+        ("", None), ("Team A", "TeamAEnabled"), ("Team B", "TeamBEnabled")]
+    assert all("tab" not in group for group in groups if group not in teamGroups)
+
+
+def test_StagesHaveNoTeamOfTheirOwnInTheSchema(remote):
+    keys = [f["key"] for group in RemoteSchema.ManifestJson()["groups"] for f in group["fields"]]
+
+    assert "stage_teams" not in keys
+    assert Write("0", {"stage_teams": []})["ok"] is False
 
 
 def test_TheDefaultTeamMustBeAnEnabledTeam(remote):

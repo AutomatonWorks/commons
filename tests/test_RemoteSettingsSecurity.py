@@ -58,7 +58,7 @@ def test_TheSchemaOffersNoIdentityTextPasswordFileOrHotkeyField(remote, monkeypa
     fieldTypes = {field["type"] for group in RemoteSchema.ManifestJson()["groups"] for field in group["fields"]}
 
     assert not (set(IDENTITY_KEYS) & set(_SchemaKeys()))
-    assert fieldTypes <= {"bool", "number", "choice", "stage", "stage_teams"}
+    assert fieldTypes <= {"bool", "number", "choice", "stage"}
 
 
 def test_AnAccountWithoutANameIsListedByNumberNotByMail(remote):
@@ -148,21 +148,6 @@ def test_AnotherProtocolVersionIsRefused(remote):
     reply = RemoteSettings.Handle({"v": 2, "op": "read", "account": "0"})
 
     assert reply == {"ok": False, "error": "unsupported_version", "detail": "1"}
-
-
-def test_StageTeamsOnlyTakeKnownStagesAndTeams(remote):
-    before = AccountsFile()
-
-    for entries in [
-        [{"type": 9, "stage": 1, "team": 1}],
-        [{"type": 1, "stage": 9, "team": 1}],
-        [{"type": 1, "stage": 1, "team": 7}],
-        [{"type": "1-1:1,", "stage": 1, "team": 1}],
-        [{"type": 1, "stage": 1, "team": 1, "key": "passwd"}],
-        "1-1:1",
-    ]:
-        assert Write("0", {"stage_teams": entries})["error"] == "invalid_value"
-    assert AccountsFile() == before
 
 
 def test_PresetStageOnlyTakesAKnownStage(remote):

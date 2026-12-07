@@ -75,8 +75,8 @@ class LangCommons_en:
         'gui.team_settings.switch_confirm': 'Save your changes to this account before switching?',
 
         'gui.remote_settings.preset_stage': 'Preset stage',
-        'gui.remote_settings.stage_teams': 'Team per stage',
         'gui.remote_settings.no_team': 'None',
+        'gui.remote_settings.teams_tab': 'Teams',
         'gui.remote_settings.account_number': 'Account {number}',
 
         'login.step.going_to_login_screen': 'Going to the login screen',
