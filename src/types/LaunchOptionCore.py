@@ -1,9 +1,11 @@
 """LaunchOptionCore: what every game's LaunchOption does with its BUTTONS dict.
-Per game: key -> {label, tip, needsStage?, endsInGame?}, in launch menu order (@host BUTTONS).
+Per game: key -> {label, tip, needsStage?, endsInGame?, lock?, lockSetting?}, in launch menu order (@host BUTTONS).
   key         the mode's identity: what the conf's launchMode, remoteLaunch and the manifest carry.
               Renaming one needs a conf migration, like renaming a setting
   needsStage  the mode farms a stage that has to be picked first
   endsInGame  the mode leaves the player in the game, closing it afterwards defeats it
+  lock        the lock id the mode checks before it starts (the manager warns before running it, see RemoteLocks)
+  lockSetting the account setting that turns that check on, when the mode only checks its lock while it is on
 """
 
 from __future__ import annotations

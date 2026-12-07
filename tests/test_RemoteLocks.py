@@ -30,10 +30,19 @@ class MacroMenu:
         ]}]
 
 
+class LaunchOption:
+    BUTTONS = {
+        "open_game": {"label": "Open the game", "tip": ""},
+        "dailies": {"label": "Do dailies", "tip": "", "lock": "Daily"},
+        "gated_mode": {"label": "Gated", "tip": "", "lock": "Weekly", "lockSetting": "GateOn"},
+    }
+
+
 @pytest.fixture
 def game(remote, monkeypatch):
     monkeypatch.setattr(AppBootstrap, "Lock", Lock)
     monkeypatch.setattr(AppBootstrap, "MacroMenu", MacroMenu)
+    monkeypatch.setattr(AppBootstrap, "LaunchOption", LaunchOption)
     return Lock
 
 
@@ -49,6 +58,10 @@ def MacroBlocks(reply) -> dict:
     return {macro["id"]: macro["blocks"] for macro in reply["macros"]}
 
 
+def ModeBlocks(reply) -> dict:
+    return {mode["key"]: mode["blocks"] for mode in reply["modes"]}
+
+
 def test_NothingTakenNothingBlocks(game):
     reply = Locks()
     assert reply["ok"] is True
@@ -56,6 +69,8 @@ def test_NothingTakenNothingBlocks(game):
     assert State(reply, "Daily") == {"id": "Daily", "held": False, "ignored": False, "blocks": False,
                                      "unlocksAt": None, "count": 0, "countMax": 0}
     assert MacroBlocks(reply) == {"weekly": False, "gated": False}
+    assert reply["modes"] == [{"key": "dailies", "lock": "Daily", "blocks": False},
+                              {"key": "gated_mode", "lock": "Weekly", "blocks": False}]
 
 
 def test_ATakenLockBlocksItsMacroUntilItFrees(game):
@@ -67,17 +82,22 @@ def test_ATakenLockBlocksItsMacroUntilItFrees(game):
     assert MacroBlocks(reply)["weekly"] is True
 
 
+def test_ATakenLockBlocksItsLaunchMode(game):
+    game.UpdateLock("Daily", account="0")
+    assert ModeBlocks(Locks()) == {"dailies": True, "gated_mode": False}
+
+
 def test_LocksAreThatAccountsOwn(game):
     game.UpdateLock("Daily", account="1")
     assert State(Locks("1"), "Daily")["blocks"] is True
     assert State(Locks("0"), "Daily")["blocks"] is False
 
 
-def test_AMacroWithALockSettingOnlyBlocksWhileItIsOn(game):
+def test_AnEntryWithALockSettingOnlyBlocksWhileItIsOn(game):
     game.UpdateLock("Weekly", account="0")
-    assert MacroBlocks(Locks())["gated"] is False
+    assert (MacroBlocks(Locks())["gated"], ModeBlocks(Locks())["gated_mode"]) == (False, False)
     IniWrite(1, FileHelper.GetAccountFileLocation(), "Account0", "GateOn")
-    assert MacroBlocks(Locks())["gated"] is True
+    assert (MacroBlocks(Locks())["gated"], ModeBlocks(Locks())["gated_mode"]) == (True, True)
 
 
 def test_AnIgnoredLockIsHeldButNeverBlocks(game):

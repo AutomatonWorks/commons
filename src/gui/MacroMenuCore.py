@@ -6,7 +6,8 @@
   visible     function returning false to leave the button out of the menu (its row shrinks), still in the manifest
   gui         true when the macro opens an interactive GUI, so it can't run unattended
   stagePicker "combat" | "interactive" when Ultra has its own stage picker for it
-  lock        the lock id the macro checks before it starts (the manager warns before running it, see RemoteLocks)
+  lock        the lock id the macro checks before it starts (the manager warns before running it, see RemoteLocks);
+              only combination macros carry one
   lockSetting the account setting that turns that check on, when the macro only checks its lock while it is on
 """
 
