@@ -254,6 +254,7 @@ class LangCommons_en:
         'gui.hotkey.clear': 'Clear',
         'gui.hotkey.reset': 'Restore default ({value})',
         'gui.hotkey.conflict': 'Already used by {name}. Pick another one.',
+        'gui.hotkey.swapped': 'Swapped with {name}.',
         'gui.hotkey.invalid': 'That combination is not supported. Try another one.',
         'gui.hotkey.invalid_game_key': 'That key cannot be used here. Try another one.',
         'gui.hotkey.lone_modifier': 'Ctrl, Alt, Shift and Win only work together with another key.',
