@@ -8,6 +8,7 @@ import threading
 
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import WaitForGameProcess
+from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.utils.LaunchDisplay import LaunchDisplay
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.ModsToggle import ModsToggle
@@ -19,7 +20,8 @@ class GameLaunch:
 
     # launchFn starts the game (or the loader / unlocker that starts it). helper_paths are the exes that
     # start it besides XXMI; a stuck one is closed before a retry, or the next launch would skip or double it.
-    # Returns true once the game process runs, false when the user went back to the menu (backToMenuFn runs next).
+    # Returns true once the game process runs, false when the user went back to the menu (backToMenuFn runs next)
+    # or, in a manager run, when every attempt failed.
     @classmethod
     def Start(cls, launchFn, backToMenuFn, helperPaths=None) -> bool:
         from automaton_commons.utils.AppBootstrap import AppBootstrap
@@ -36,6 +38,9 @@ class GameLaunch:
                 if WaitForGameProcess():
                     LaunchDisplay.PlaceWindow()
                     return True
+            if RemoteRuns.IsRemoteRun():
+                Logger.Log(f"The game did not start after {cls.ATTEMPTS} attempts", LogLevel.ERROR)
+                return False
             choice = cls._AskAfterFailure()
             if choice == "retry":
                 cls._CloseHelpers(helperPaths)

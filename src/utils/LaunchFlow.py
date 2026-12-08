@@ -27,6 +27,7 @@ from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import ActivateGame
 from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.utils import FileHelper as FileHelperModule
+from automaton_commons.utils import LauncherCore as LauncherCoreModule
 from automaton_commons.utils.FileHelper import FileHelper
 from automaton_commons.utils.FirstRun import FirstRun
 from automaton_commons.utils.IniFile import IniRead
@@ -59,11 +60,16 @@ class LaunchFlow:
 
     @classmethod
     def Decide(cls, mode="") -> None:
+        commandLineRun = RemoteRuns.CommandLineRun()
         if not FirstRun.IsDone():
+            if commandLineRun is not None:
+                RemoteRuns.RefuseCommandLine(commandLineRun, "the first run setup is not done")
             FirstRun.Run(configBlock(), cls.cfg.get("onSetupDone"))
             return
-        commandLineRun = RemoteRuns.CommandLineRun()
         if (mode == "") and (commandLineRun is not None):
+            if commandLineRun.refusal:
+                RemoteRuns.RefuseCommandLine(commandLineRun, commandLineRun.refusal)
+                return
             target = commandLineRun.target
             fn = (lambda: cls.RunRemote(target)) if (commandLineRun.kind == "launch") else (lambda: cls.RunRemoteMacro(target))
             RemoteRuns.RunFromCommandLine(commandLineRun, fn)
@@ -108,6 +114,8 @@ class LaunchFlow:
     def RunRemote(cls, mode: str) -> None:
         launchMode = cls._KnownOrMenu(mode)
         Logger.Log(f"Remote launch mode: {launchMode}", LogLevel.INFO)
+        # what a hand-run macro left in the report belongs to no one in this run
+        LauncherCoreModule.GlobalReport.Clear()
         run = cls.cfg["run"]
         run(launchMode, True)
 

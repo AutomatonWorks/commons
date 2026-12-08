@@ -41,6 +41,8 @@ class ReportCore:
         self.beforeStart = ""
         # The report window's header object ({image, heading, subheading, rows}), None for none.
         self.headerJson: dict | None = None
+        # Set by EndReport so a caller that wraps a macro knows the macro already showed its report
+        self.ended = False
 
     def Add(self, input_) -> None:
         if isinstance(input_, str):
@@ -58,6 +60,18 @@ class ReportCore:
     def AddError(self, err: BaseException) -> None:
         stack = "".join(traceback.format_exception(type(err), err, err.__traceback__)).rstrip()
         self.AddItem("error", str(err), stack)
+
+    # Someone at the PC gets an alert; a manager run has nobody to click it, so the problem goes into the report
+    # as an error and the run ends as one.
+    def AlertOrError(self, message: str) -> None:
+        from automaton_commons.gui.GuiBridge import GuiBridge
+        from automaton_commons.remote.RemoteRuns import RemoteRuns
+
+        if RemoteRuns.IsRemoteRun():
+            Logger.Log(message, LogLevel.ERROR)
+            self.AddItem("error", message)
+            return
+        GuiBridge.Alert(message)
 
     def ChangeStart(self, msg) -> None:
         Logger.Log("Changing the start of the Report to include something new.", LogLevel.VERBOSE)
@@ -87,6 +101,19 @@ class ReportCore:
                 return True
         return False
 
+    # An error was reported: a run that caught it and went on still ends as an error.
+    def HasError(self) -> bool:
+        for entry in self.message:
+            if isinstance(entry, dict) and (entry["status"] == "error"):
+                return True
+        return False
+
+    # The status an end screen writes: a completed run whose report holds an error ends as an error.
+    def EndStatus(self, status: str) -> str:
+        if (status == "completed") and self.HasError():
+            return "error"
+        return status
+
     @staticmethod
     def EntryText(entry) -> str:
         if isinstance(entry, str):
@@ -101,6 +128,7 @@ class ReportCore:
     def Payload(self) -> dict:
         from automaton_commons.gui.GuiBridge import GuiBridge
         from automaton_commons.i18n.Locale import Locale
+        from automaton_commons.remote.RemoteRuns import RemoteRuns
         items = []
         errorSummary = ""
         errorText = ""
@@ -135,6 +163,7 @@ class ReportCore:
             "error": errorJson,
             "log_file": FileHelper.GetLogFileLocation(),
             "strings": GuiBridge.Strings(),
+            "on_top": not RemoteRuns.IsRemoteRun(),
         }
 
     @staticmethod
@@ -146,6 +175,7 @@ class ReportCore:
         self.message = []
         self.beforeStart = ""
         self.headerJson = None
+        self.ended = False
 
     def EndReport(self) -> None:
         from automaton_commons.gui.GuiBridge import GuiBridge
@@ -160,4 +190,5 @@ class ReportCore:
             payload = self.Payload()
             GuiBridge.Report(payload, endMessage)
         self.Clear()
+        self.ended = True
         RemoteRuns.ReportDone()

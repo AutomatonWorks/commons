@@ -7,6 +7,7 @@ if sys.platform != "win32":
 
 from automaton_commons.remote.RemoteRuns import RemoteRuns  # noqa: E402
 from automaton_commons.types.LaunchOptionCore import LaunchOptionCore  # noqa: E402
+from automaton_commons.utils import LauncherCore as LauncherCoreModule  # noqa: E402
 from automaton_commons.utils import LaunchFlow as LaunchFlowModule  # noqa: E402
 from automaton_commons.utils.FileHelper import FileHelper  # noqa: E402
 from automaton_commons.utils.IniFile import IniRead, IniWrite  # noqa: E402
@@ -29,7 +30,7 @@ class _SetupDone:
 
 @pytest.fixture
 def flow(host, monkeypatch):
-    state = {"runs": [], "warnings": []}
+    state = {"runs": [], "warnings": [], "reportClears": 0}
 
     class RecordingLogger:
         @staticmethod
@@ -37,12 +38,18 @@ def flow(host, monkeypatch):
             if level == LogLevel.WARN:
                 state["warnings"].append(message)
 
+    class Report:
+        @staticmethod
+        def Clear() -> None:
+            state["reportClears"] += 1
+
     conf = FileHelper.GetConfFileLocation()
     monkeypatch.setattr(LaunchFlowModule, "CONF_FILE", conf)
     monkeypatch.setattr(LaunchFlowModule, "LaunchOption", Modes)
     monkeypatch.setattr(LaunchFlowModule, "FirstRun", _SetupDone)
     monkeypatch.setattr(LaunchFlowModule, "ProcessExist", lambda pid: 0)
     monkeypatch.setattr(LaunchFlowModule, "Logger", RecordingLogger)
+    monkeypatch.setattr(LauncherCoreModule, "GlobalReport", Report)
     monkeypatch.setattr(LaunchFlow, "cfg", {"run": lambda mode, stageChosen: state["runs"].append((mode, stageChosen))})
     state["conf"] = conf
     return state
@@ -96,6 +103,48 @@ def test_ACommandLineRunGoesFirstAndIsTrackedAsARemoteRun(flow, runs, monkeypatc
 
     LaunchFlow.Decide()
     assert flow["runs"] == [("dailies", True), ("open_game", False)]
+
+
+@pytest.mark.parametrize("argv", [
+    ["app.exe", "--remote-launch", "launch_menu", "run-5"],
+    ["app.exe", "--remote-launch", "no_such_mode", "run-5"],
+    ["app.exe", "--remote-macro", "fishing", "run-5"],
+    ["app.exe", "--remote-macro", "farm", "run-5"],
+])
+def test_ACommandLineRunThePipeWouldRefuseClosesAsAnError(flow, runs, monkeypatch, argv):
+    monkeypatch.setattr(sys, "argv", argv)
+    LaunchFlow.Decide()
+    assert flow["runs"] == []
+    assert runs.started == []
+    lastEnd = RemoteRuns.Status()["lastEnd"]
+    assert (lastEnd["runId"], lastEnd["status"]) == ("run-5", "error")
+
+
+def test_ACommandLineRunBeforeTheFirstRunSetupClosesAsAnError(flow, runs, monkeypatch):
+    shown = []
+
+    class SetupPending:
+        @staticmethod
+        def IsDone() -> bool:
+            return False
+
+        @staticmethod
+        def Run(config, onDone) -> None:
+            shown.append("setup")
+
+    monkeypatch.setattr(LaunchFlowModule, "FirstRun", SetupPending)
+    monkeypatch.setattr(LaunchFlowModule, "configBlock", dict)
+    monkeypatch.setattr(sys, "argv", ["app.exe", "--remote-launch", "dailies", "run-6"])
+    LaunchFlow.Decide()
+    assert shown == ["setup"]
+    assert flow["runs"] == []
+    lastEnd = RemoteRuns.Status()["lastEnd"]
+    assert (lastEnd["runId"], lastEnd["status"]) == ("run-6", "error")
+
+
+def test_ARemoteLaunchStartsOnAnEmptyReport(flow):
+    LaunchFlow.RunRemote("dailies")
+    assert flow["reportClears"] == 1
 
 
 def test_ARemoteLaunchNeverAsksForTheStageAgain(flow):

@@ -39,6 +39,23 @@ def test_ALaunchRunsTheModeAndIsWatchedUntilItEnds(runs):
     assert runs.started == [("launch", "dailies")]
 
 
+def test_ARunThatEndsWithoutAnEndScreenIsClosedAsAnError(runs):
+    Launch("open_game", "run-8")
+    runs.WaitIdle()
+    lastEnd = RemoteRuns.Status()["lastEnd"]
+    assert (lastEnd["runId"], lastEnd["status"]) == ("run-8", "error")
+
+
+def test_AnEndScreenAlreadyWrittenIsNeverReplaced(runs):
+    runs.release = threading.Event()
+    Launch("dailies", "run-9")
+    RemoteRuns.RecordEnd("completed", "")
+    runs.release.set()
+    runs.WaitIdle()
+    lastEnd = RemoteRuns.Status()["lastEnd"]
+    assert (lastEnd["runId"], lastEnd["status"]) == ("run-9", "completed")
+
+
 def test_AMacroIdIsMatchedLikeTheMenuDoes(runs):
     assert Macro("CLAIM", "run-2")["ok"] is True
     runs.WaitIdle()

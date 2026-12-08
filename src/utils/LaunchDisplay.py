@@ -4,6 +4,8 @@ launch_display holds the monitor's device interface path (automaton_gui/displays
 survives Windows renumbering the screens.
 
   args()          args for the game exe, "" when nothing is set; arms PlaceWindow() when a display is set
+  resolution()    (width, height) or None
+  TargetMonitor() the display's -monitor index or 0; arms PlaceWindow() like args()
   borderless()    launch_borderless is on
   PlaceWindow()  once the game runs, moves its window onto the launch display if it opened on another one
 """
@@ -37,16 +39,32 @@ class LaunchDisplay:
     @classmethod
     def Args(cls) -> str:
         args = ""
-        size = re.match(r"^(\d+)x(\d+)$", str(cls._Conf("launch_resolution", "")))
-        if size:
-            args += f" -screen-width {size[1]} -screen-height {size[2]}"
+        size = cls.Resolution()
+        if size is not None:
+            args += f" -screen-width {size[0]} -screen-height {size[1]}"
         if cls.Borderless():
             args += " -screen-fullscreen 0 -popupwindow"
-        monitor = cls._MonitorIndex()
+        monitor = cls.TargetMonitor()
         if monitor:
             args += f" -monitor {monitor}"
-            cls._armed = True
         return args.strip()
+
+    # (width, height) of launch_resolution, None when it is not set.
+    @classmethod
+    def Resolution(cls) -> tuple[int, int] | None:
+        size = re.match(r"^(\d+)x(\d+)$", str(cls._Conf("launch_resolution", "")))
+        if not size:
+            return None
+        return int(size[1]), int(size[2])
+
+    # The launch display's 1-based MonitorGet index (Unity's -monitor), 0 when none is set or connected.
+    # A display that is set arms PlaceWindow(), so the game launch checks where the window opened.
+    @classmethod
+    def TargetMonitor(cls) -> int:
+        monitor = cls._MonitorIndex()
+        if monitor:
+            cls._armed = True
+        return monitor
 
     @classmethod
     def Borderless(cls) -> bool:

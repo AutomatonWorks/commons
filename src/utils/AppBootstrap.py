@@ -333,6 +333,10 @@ class AppBootstrap:
         cls.reloadRequestedAt = time.time() * 1000
         os.environ[RELOAD_ENV] = str(cls.reloadRequestedAt)
         RequestStop()
+        # the new process knows nothing of the run: the manager sees the app restarted, this log says why
+        if RemoteRuns.IsRemoteRun():
+            Logger.Log("Restarting during a remote run: the run ends here as an error", LogLevel.WARN)
+            FileHelper.WriteEndStatus("error")
         # without a remote run the command line asked for: a reload must not start that run again
         RelaunchOverlapped([sys.executable, *RemoteRuns.WithoutRunArgs(sys.orig_argv[1:])])
         cls._ArmExitWatchdog(kill=True)

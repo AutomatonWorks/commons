@@ -25,11 +25,13 @@ The manager picks the run id, so a run started with the app closed (the --remote
 on the command line) carries one too, and a pick rides there as "--remote-pick typeId=3,stageId=12" after
 --remote-macro, and "--remote-ignore-locks" last of all. A run is over when its dispatch returned and no macro runs any more; a run
 may write its end screen more than once, so the manager waits for both. Only one run at a time, and none while the
-user runs a macro by hand. The launch menu and macros that need someone at the PC never start remotely.
+user runs a macro by hand. The launch menu and macros that need someone at the PC never start remotely: the pipe
+refuses them, and a command-line run asking for one closes at once as an error.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import sys
 import threading
 import time
@@ -73,6 +75,8 @@ class RunStart:
     runId: str
     pick: dict | None = None
     ignoreLocks: bool = False
+    # why a command-line run may not start (the pipe's checks); it still closes, as an error
+    refusal: str = ""
 
 
 class RemoteRuns:
@@ -180,6 +184,7 @@ class RemoteRuns:
     # The manager's agent starts a closed app with "<exe> --remote-launch <key> <runId>" or "<exe> --remote-macro <id>
     # <runId>", the macro one optionally followed by "--remote-pick typeId=3,stageId=12", either one optionally ending
     # in "--remote-ignore-locks". Anything else after the flag is not a run: the app starts as if launched by hand.
+    # A run the pipe would refuse comes back with its refusal set: the caller closes it with RefuseCommandLine.
     @classmethod
     def CommandLineRun(cls) -> RunStart | None:
         with cls._lock:
@@ -189,10 +194,24 @@ class RemoteRuns:
         if (len(sys.argv) < 2) or (sys.argv[1].lower() not in (LAUNCH_ARG, MACRO_ARG)):
             return None
         try:
-            return cls._ParseRunArgs(sys.argv[1:])
+            start = cls._ParseRunArgs(sys.argv[1:])
         except Refused:
             Logger.Log(f"Ignored a malformed remote run on the command line: {sys.argv[1:]}", LogLevel.WARN)
             return None
+        try:
+            if start.kind == "launch":
+                cls._KnownMode(start.target)
+            else:
+                start = dataclasses.replace(start, target=cls._RemoteMacro(start.target, start.pick is not None))
+        except Refused as refused:
+            return dataclasses.replace(start, refusal=f"{refused.error}: {refused.detail}")
+        return start
+
+    # Closes a command-line run that may not start as an error, so the manager sees it end instead of never begin.
+    @classmethod
+    def RefuseCommandLine(cls, start: RunStart, reason: str) -> None:
+        Logger.Log(f"Remote run {start.runId} ({start.kind} {start.target}) refused: {reason}", LogLevel.WARN)
+        cls.RunFromCommandLine(start, lambda: None)
 
     # The command line without a remote run's flag and its values.
     @staticmethod
@@ -216,6 +235,13 @@ class RemoteRuns:
         with cls._lock:
             cls._Begin(start)
         cls._Dispatch(fn)
+
+    # True while a run the manager started is open: its report must not sit above the next game of the queue.
+    @classmethod
+    def IsRemoteRun(cls) -> bool:
+        with cls._lock:
+            cls._CloseIfOver()
+            return cls._RunIsOpen()
 
     # True while the open run is one the manager started with "Run anyway": LockCore reads every lock as open.
     @classmethod
@@ -301,3 +327,16 @@ class RemoteRuns:
         if cls._RunIsOpen() and (not cls._IsActive()):
             cls._run["endedAt"] = time.time()
             Logger.Log(f"Remote run {cls._run['id']} is over", LogLevel.INFO)
+            cls._EndIfSilent()
+
+    # Every run ends with an end screen. One that finished without its own is closed as an error, so the manager
+    # sees a failed run instead of an app that died; the warning names the path that forgot it.
+    @classmethod
+    def _EndIfSilent(cls) -> None:
+        runId = cls._run["id"]
+        for end in (cls._pendingEnd, cls._lastEnd):
+            if (end is not None) and (end["runId"] == runId):
+                return
+        Logger.Log(f"Remote run {runId} ({cls._run['kind']} {cls._run['target']}) ended without an end screen,"
+                   " closing it as an error", LogLevel.WARN)
+        cls._pendingEnd = {"runId": runId, "status": "error", "action": "", "at": time.time()}
