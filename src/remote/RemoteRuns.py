@@ -2,7 +2,8 @@
 
   {"v": 1, "op": "status"}                                -> {"ok": true, "state": "idle" | "running",
                                                               "macro": "...", "step": "...", "run": {...} | null,
-                                                              "lastEnd": {...} | null}
+                                                              "lastEnd": {...} | null, "busy": "..." | null}
+  {"v": 1, "op": "hold"}                                  -> {"ok": true, "busy": "..." | null}
   {"v": 1, "op": "launch", "mode": <key>, "runId": <id>}  -> {"ok": true, "runId": <id>}
   {"v": 1, "op": "macro", "id": <id>, "runId": <id>}      -> {"ok": true, "runId": <id>}
   {"v": 1, "op": "macro", "id": <id>, "runId": <id>, "pick": {"typeId": 3, ...}}   (a macro with a stage picker)
@@ -17,6 +18,9 @@ pick     at most 8 keys, each [A-Za-z][A-Za-z0-9]{0,31}, each value a whole numb
          starts remotely only with one.
 
 run      {"id", "kind": "launch" | "macro", "target", "ignoreLocks", "startedAt", "endedAt": null until it is over}
+busy     the uninterruptible stretch still open (Uninterruptible), null between stretches.
+hold     past the run time limit: no new stretch starts, the open one ends first; the manager closes the app once busy
+         is null. A new run releases it.
 lastEnd  the last end screen: {"runId": the run it closed or null, "status": "completed" | "error", "action", "at"}.
          It shows only once its end report is done (ReportDone) or nothing runs any more: the game writes the end
          screen before its report, and a manager acting on it at once (sleep, close) cut the report off.
@@ -38,6 +42,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from automaton_commons.remote import Uninterruptible
 from automaton_commons.remote.RemoteProtocol import (
     NAME,
     CheckFlag,
@@ -51,6 +56,7 @@ from automaton_commons.utils.Logger import Logger, LogLevel
 
 REQUEST_FIELDS = {
     "status": ({"v", "op"}, set()),
+    "hold": ({"v", "op"}, set()),
     "launch": ({"v", "op", "mode", "runId"}, {"ignoreLocks"}),
     "macro": ({"v", "op", "id", "runId"}, {"pick", "ignoreLocks"}),
 }
@@ -116,6 +122,7 @@ class RemoteRuns:
             cls._lastEnd = None
             cls._pendingEnd = None
             cls._commandLineTaken = False
+        Uninterruptible.Release()
 
     @classmethod
     def Handle(cls, request) -> dict:
@@ -123,6 +130,8 @@ class RemoteRuns:
             op = CheckRequest(request, REQUEST_FIELDS)
             if op == "status":
                 return cls.Status()
+            if op == "hold":
+                return {"ok": True, "busy": Uninterruptible.Hold()}
             runId = CheckName(request, "runId")
             ignoreLocks = CheckFlag(request, "ignoreLocks")
             if op == "launch":
@@ -149,7 +158,7 @@ class RemoteRuns:
             run = None if (cls._run is None) else dict(cls._run)
             lastEnd = None if (cls._lastEnd is None) else dict(cls._lastEnd)
         return {"ok": True, "state": "running" if running else "idle", "macro": label, "step": step,
-                "run": run, "lastEnd": lastEnd}
+                "run": run, "lastEnd": lastEnd, "busy": Uninterruptible.Busy()}
 
     # Called whenever the game writes its end screen (FileHelper.WriteEndStatus).
     @classmethod
@@ -301,6 +310,7 @@ class RemoteRuns:
                     "startedAt": time.time(), "endedAt": None}
         cls._pick = start.pick
         cls._dispatching = True
+        Uninterruptible.Release()
         Logger.Log(f"Remote run {start.runId}: {start.kind} {start.target}"
                    + (", locks ignored" if start.ignoreLocks else ""), LogLevel.INFO)
 

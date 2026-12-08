@@ -38,6 +38,7 @@ class LoginCore:
     EULA_LOGIN_MS = 3000
     TERMS_SWITCH_MS = 1000
     TERMS_LOGIN_MS = 1000
+    WORLD_POPUP_MS = 1500
 
     @classmethod
     def GoToLoginScreen(cls) -> None:
@@ -119,6 +120,10 @@ class LoginCore:
         triedCredentials = False
         while True:
             seen = cls.WaitLoginProgress(cls.LOGIN_PROGRESS_MS)
+            # the HUD flashes before such a popup slides in: in game, give it the time to show
+            waitMs = cls.WORLD_POPUP_MS if (seen is cls.InGameScreen()) else 0
+            if cls.AnswerWorldPopup(waitMs):
+                continue
             if seen is cls.InGameScreen():
                 return True
             if (seen != "") and (seen is cls.MaintenancePopup()):
@@ -348,6 +353,13 @@ class LoginCore:
     @classmethod
     def DismissEventPopup(cls) -> None:
         pass
+
+    # A popup the world opens with that must be answered before anything else in the login reacts to it (ZZZ asks to
+    # resume the fight a closed game left behind, and its banner reads as the login box). Waits up to `waitMs` for it;
+    # True when one was answered.
+    @classmethod
+    def AnswerWorldPopup(cls, waitMs: int) -> bool:
+        return False
 
     # Runs after SwitchAccount typed the credentials, before the EULA and terms.
     @classmethod
