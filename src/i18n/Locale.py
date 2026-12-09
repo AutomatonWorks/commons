@@ -26,6 +26,11 @@ class Locale:
         "en": LangCommons_en,
     }
 
+    # each language as it calls itself, for the conf dropdown; a code missing here shows as the code
+    NAMES = {
+        "en": "English",
+    }
+
     # Locale.conf / Locale.section / Locale.LANGS / Locale.LANG were static fields in AHK, evaluated once the
     # game's constants existed; they are read when called here because the game assigns them after import.
     @staticmethod

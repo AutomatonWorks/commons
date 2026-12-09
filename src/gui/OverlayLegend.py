@@ -1,4 +1,4 @@
-"""OverlayLegend: the "[Insert] Reset app    [Delete] Kill app" key legends of the status strip, read from
+"""OverlayLegend: the "[Insert] Reset app    [Delete] Exit app" key legends of the status strip, read from
 the conf's [HotkeySettings]. A hotkey whose value is "unassigned" or empty drops out of the legend.
 
   load()        reads the keys, once at startup

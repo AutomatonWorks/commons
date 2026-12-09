@@ -77,13 +77,14 @@ def StageTablesJson() -> dict:
     return {"types": types, "stages": stages}
 
 
-def _ConfigLanguagesJson() -> list[str]:
-    return list(Locale.Languages())
+def _ConfigLanguagesJson() -> list[list[str]]:
+    """[code, name] pairs: the conf stores the code, the dropdown shows the name."""
+    return [[code, Locale.NAMES.get(code, code)] for code in Locale.Languages()]
 
 
 # launchMode dropdown: the launch-GUI labels plus LAUNCH_GUI, the "ask every
 # time" key the generated conf starts with.
 def _ConfigLaunchModesJson() -> list[list]:
     choices = LaunchOption.Choices()
-    choices.append([LaunchOption.LAUNCH_GUI, "Ask every time (open this menu)"])
+    choices.append([LaunchOption.LAUNCH_GUI, "Ask every time"])
     return choices

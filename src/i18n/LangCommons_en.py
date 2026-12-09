@@ -229,7 +229,7 @@ class LangCommons_en:
         'overlay.pill.show': 'Show',
         'overlay.darken.disable': 'Disable darken screen',
         'overlay.legend.reset': 'Reset app',
-        'overlay.legend.kill': 'Kill app',
+        'overlay.legend.kill': 'Exit app',
         'overlay.legend.fold': 'Fold overlay',
         'overlay.legend.hide': 'Hide overlay',
         'overlay.legend.darken': 'Darken screen',
