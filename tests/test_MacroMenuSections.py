@@ -1,0 +1,44 @@
+import sys
+
+import pytest
+
+if sys.platform != "win32":
+    pytest.skip("commons runtime is Windows-only", allow_module_level=True)
+
+from automaton_commons.gui.MacroMenuCore import MacroMenuCore
+
+
+def _Menu(shown: int, total: int):
+    class Menu(MacroMenuCore):
+        @classmethod
+        def Sections(cls) -> list[dict]:
+            items = [
+                {"id": f"team{n}", "run": lambda: None, "visible": (lambda n=n: n < shown)}
+                for n in range(total)
+            ]
+            return [{"title": "Combat team", "cols": 4, "balance": True, "items": items}]
+
+    return Menu
+
+
+@pytest.mark.parametrize(("shown", "rows"), [
+    (0, []), (1, [1]), (3, [3]), (4, [4]), (5, [3, 2]), (6, [3, 3]), (7, [4, 3]), (9, [3, 3, 3]),
+])
+def test_BalancedSectionEvensOutItsShownButtons(shown, rows):
+    section = _Menu(shown, 9)._SectionsJson()[0]
+    assert section["rows"] == rows
+    assert len(section["items"]) == shown
+
+
+def test_PortraitsAndTooltipReachThePayload():
+    class Menu(MacroMenuCore):
+        @classmethod
+        def Sections(cls) -> list[dict]:
+            return [{"title": "Combat team", "cols": 4, "items": [
+                {"id": "a_b", "label": "A-B", "run": lambda: None, "portraits": lambda: ["a.png", "b.png"],
+                 "tooltip": "A - B"},
+            ]}]
+
+    item = Menu._SectionsJson()[0]["items"][0]
+    assert item["portraits"] == ["a.png", "b.png"]
+    assert item["tooltip"] == "A - B"

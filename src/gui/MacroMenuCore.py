@@ -3,7 +3,11 @@
   id          what Ultra and remoteMacro match on, never shown when a label is set
   menuRun     replaces run when the user picked the macro in this menu (remote runs keep run)
   rows        buttons per row, otherwise cols per row
+  balance     true to split the shown buttons into as few rows of at most cols as possible, evened out
+              (5 buttons at cols 4 -> 3 + 2); replaces rows
   visible     function returning false to leave the button out of the menu (its row shrinks), still in the manifest
+  portraits   function returning image paths the menu button shows in a row instead of its label
+  tooltip     hover text for the menu button
   gui         true when the macro opens an interactive GUI, so it can't run unattended
   stagePicker "combat" | "interactive" when Ultra has its own stage picker for it
   lock        the lock id the macro checks before it starts (the manager warns before running it, see RemoteLocks);
@@ -13,6 +17,7 @@
 
 from __future__ import annotations
 
+import math
 import threading
 
 from automaton_commons.gui.GuiBridge import GuiBridge
@@ -22,6 +27,14 @@ from automaton_commons.utils.Logger import Logger, LogLevel
 
 # @host: the game's config_block(), assigned by the game's main.
 configBlock = None
+
+
+def _BalancedRows(count: int, maxPerRow: int) -> list[int]:
+    if count == 0:
+        return []
+    rowCount = math.ceil(count / maxPerRow)
+    base, extra = divmod(count, rowCount)
+    return ([base + 1] * extra) + ([base] * (rowCount - extra))
 
 
 class MacroMenuCore:
@@ -120,7 +133,14 @@ class MacroMenuCore:
                     if len(rows) > rowIndex:
                         rows[rowIndex] -= 1
                     continue
-                items.append({"id": item["id"], "label": cls._Label(item)})
+                entry = {"id": item["id"], "label": cls._Label(item)}
+                if "portraits" in item:
+                    entry["portraits"] = item["portraits"]()
+                if "tooltip" in item:
+                    entry["tooltip"] = item["tooltip"]
+                items.append(entry)
+            if section.get("balance", False):
+                rows = _BalancedRows(len(items), section["cols"])
             sections.append({"title": section["title"], "columns": section["cols"],
                              "rows": [count for count in rows if count > 0], "items": items})
         return sections
