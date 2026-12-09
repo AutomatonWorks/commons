@@ -258,7 +258,6 @@ def FindExclamation(startPixel, delay: int = 200, apothem: int = 24):
     Logger.Log(" ---> FindExclamation", LogLevel.DEBUG)
 
     pixel = startPixel.Require() if isinstance(startPixel, PixelDef) else startPixel
-    position = pixel.GetPosition()
     ratio = pixel.GetRatio()
     name = pixel.GetName()
 
@@ -272,7 +271,8 @@ def FindExclamation(startPixel, delay: int = 200, apothem: int = 24):
         x1, y1 = (coords[0] - apothem), (coords[1] - apothem)
         x2, y2 = (coords[0] + apothem), (coords[1] + apothem)
 
-    scanPixel = PixelColorArea(FileHelperModule.App.exclamationColor, x1, y1, x2, y2, position, ratio, "", name)
+    # x1..y2 are already converted to the current screen, so Position.F keeps them from being converted twice
+    scanPixel = PixelColorArea(FileHelperModule.App.exclamationColor, x1, y1, x2, y2, LibScreen.Position.F, ratio, 0, name)
     found = scanPixel.Wait(delay, 0, LoggerModule.LOG_WAIT)
     if found:
         Logger.Log(f"Found exclamation mark at [{found[0]},{found[1]}]", LogLevel.VERBOSE)

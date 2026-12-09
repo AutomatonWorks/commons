@@ -9,6 +9,7 @@ from automaton_commons.screen import OcrMarker as OcrMarkerModule
 from automaton_commons.screen import ScreenKeys as ScreenKeysModule
 from automaton_commons.screen.AllMarkers import AllMarkers
 from automaton_commons.screen.ItemGrid import ItemGrid
+from automaton_commons.screen.LibScreen import AspectRatio
 from automaton_commons.screen.OcrMarker import OcrMarker
 from automaton_commons.screen.ScreenKeys import ScreenKeys
 from automaton_commons.screen.ScrollShift import ScrollShift
@@ -132,6 +133,18 @@ def test_StepPastTheLastColumnWrapsToTheNextRow(mouse):
     mouse["pos"] = (400, 100)
     tiles.Step(1, 0)
     assert mouse["clicks"] == [(100, 200)]
+
+
+@pytest.mark.parametrize(("ultrawide", "clicked"), [(True, (200, 96)), (False, (250, 96))])
+def test_GridUsesTheColumnCountOfTheScreenRatio(mouse, monkeypatch, ultrawide, clicked):
+    monkeypatch.setattr(ItemGridModule, "IsUltrawide", lambda: ultrawide)
+    tiles = ItemGrid("Test grid", Marker(), Tile(100, 100), Tile(400, 300), {AspectRatio.U: 4, AspectRatio.W: 3}, 3,
+                     {}, ItemGrid.LEARN_WHEEL_NOTCHES)
+    tiles.Step(1, 0)
+    mouse["clicks"].clear()
+    mouse["pos"] = (100, 96)
+    tiles.Step(1, 0)
+    assert mouse["clicks"] == [clicked]
 
 
 def test_FirstStepSelectsTheFirstTileEvenWithTheCursorOverTheGrid(mouse):

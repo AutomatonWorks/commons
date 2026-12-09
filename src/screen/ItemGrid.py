@@ -1,3 +1,4 @@
+from automaton_commons.screen.LibScreen import AspectRatio, IsUltrawide
 from automaton_commons.screen.ScrollShift import ScrollShift
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.QoLKey import QoLKey
@@ -17,8 +18,9 @@ class ItemGrid:
     WHEEL_EVENT_GAP_MS = 10
     MOUSEEVENTF_WHEEL = 0x0800
 
+    # columns: a count, or {AspectRatio.U: n, AspectRatio.W: m} for a grid that shows fewer columns on 16:9.
     # wheelNotches: notches that scroll about one row, or LEARN_WHEEL_NOTCHES to measure it on the first scroll.
-    def __init__(self, name: str, marker, firstTile, lastTile, columns: int, rows: int, hint: dict,
+    def __init__(self, name: str, marker, firstTile, lastTile, columns: int | dict, rows: int, hint: dict,
                  wheelNotches: int) -> None:
         self.name = name
         self.marker = marker
@@ -52,8 +54,13 @@ class ItemGrid:
 
     # The tiles currently on screen; a grid whose size changes at runtime overrides this.
     def Layout(self) -> dict:
-        return {"first": self.firstTile.GetCoords(), "last": self.lastTile.GetCoords(), "columns": self.columns,
+        return {"first": self.firstTile.GetCoords(), "last": self.lastTile.GetCoords(), "columns": self._Columns(),
                 "rows": self.rows}
+
+    def _Columns(self) -> int:
+        if isinstance(self.columns, dict):
+            return self.columns[AspectRatio.U if IsUltrawide() else AspectRatio.W]
+        return self.columns
 
     def Step(self, dx: int, dy: int) -> None:
         layout = self.Layout()
