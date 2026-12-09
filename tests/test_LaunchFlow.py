@@ -159,3 +159,58 @@ def test_TheManifestCarriesKeysAndNoNumbers():
     assert [mode["key"] for mode in modes] == ["open_game", "dailies"]
     assert all("id" not in mode for mode in modes)
     assert modes[0] == {"key": "open_game", "label": "Open the game", "needs_stage": False, "ends_in_game": True}
+
+
+@pytest.fixture
+def updateChecks(flow, monkeypatch):
+    checks = []
+
+    class RecordingUpdater:
+        @staticmethod
+        def CheckOnLaunch() -> None:
+            checks.append("check")
+
+    class Suites:
+        @staticmethod
+        def RunRemoteMacro(macroId) -> None:
+            flow["runs"].append(("macro", macroId))
+
+    monkeypatch.setattr(LaunchFlowModule, "AppUpdater", RecordingUpdater)
+    monkeypatch.setattr(LaunchFlowModule, "LauncherSuites", Suites)
+    return checks
+
+
+def test_AHandStartedLaunchLooksForAnUpdate(flow, updateChecks):
+    LaunchFlow.Decide()
+    assert updateChecks == ["check"]
+
+
+def test_AHandStartedLaunchWithTheGameOpenLooksForAnUpdate(flow, updateChecks, monkeypatch):
+    monkeypatch.setattr(LaunchFlowModule, "ProcessExist", lambda pid: 1)
+    monkeypatch.setattr(LaunchFlowModule, "ActivateGame", lambda: None)
+    LaunchFlow.Decide()
+    assert updateChecks == ["check"]
+
+
+@pytest.mark.parametrize("argv", [
+    ["app.exe", "--remote-launch", "dailies", "run-7"],
+    ["app.exe", "--remote-launch", "no_such_mode", "run-7"],
+])
+def test_AManagerRunNeverLooksForAnUpdate(flow, runs, updateChecks, monkeypatch, argv):
+    monkeypatch.setattr(sys, "argv", argv)
+    LaunchFlow.Decide()
+    assert updateChecks == []
+
+
+@pytest.mark.parametrize("key", ["remoteLaunch", "remoteMacro"])
+def test_AnUltraOneShotRunNeverLooksForAnUpdate(flow, updateChecks, key):
+    IniWrite("dailies", flow["conf"], "General", key)
+    LaunchFlow.Decide()
+    assert updateChecks == []
+    assert len(flow["runs"]) == 1
+
+
+def test_ARemoteRunThroughThePipeNeverLooksForAnUpdate(flow, updateChecks):
+    LaunchFlow.RunRemote("dailies")
+    LaunchFlow.RunRemoteMacro("farm")
+    assert updateChecks == []

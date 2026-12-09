@@ -18,6 +18,7 @@ from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.PerfTimer import PerfTimer
 from yorha import IsPaused, SetPaused, Suspend, Suspended
 
+TOAST_MS = 10_000
 
 # AppBootstrap imports this module to install the tray
 def _AppBootstrap():
@@ -31,6 +32,8 @@ class TrayIcon(QObject):
     fresh on every opening by automaton_gui's TrayMenuHost, then the standard app items."""
 
     iconRequested = Signal(str)
+    # title, text: a toast from the tray icon, from any thread
+    messageRequested = Signal(str, str)
 
     def __init__(self, openMacros: Callable[[], None], configFn: Callable[[], dict]) -> None:
         super().__init__()
@@ -45,6 +48,7 @@ class TrayIcon(QObject):
         self._icon.setContextMenu(self._menu)
         self._icon.activated.connect(self._OnActivated)
         self.iconRequested.connect(lambda path: self._icon.setIcon(QIcon(path)))
+        self.messageRequested.connect(lambda title, text: self._icon.showMessage(title, text, self._icon.icon(), TOAST_MS))
         self._Rebuild([])
         self._icon.show()
 

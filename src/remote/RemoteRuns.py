@@ -200,7 +200,7 @@ class RemoteRuns:
             if cls._commandLineTaken:
                 return None
             cls._commandLineTaken = True
-        if (len(sys.argv) < 2) or (sys.argv[1].lower() not in (LAUNCH_ARG, MACRO_ARG)):
+        if not cls.StartedForARun():
             return None
         try:
             start = cls._ParseRunArgs(sys.argv[1:])
@@ -215,6 +215,11 @@ class RemoteRuns:
         except Refused as refused:
             return dataclasses.replace(start, refusal=f"{refused.error}: {refused.detail}")
         return start
+
+    # The app was started for a manager run (well formed or not); unlike CommandLineRun it takes nothing.
+    @staticmethod
+    def StartedForARun() -> bool:
+        return (len(sys.argv) >= 2) and (sys.argv[1].lower() in (LAUNCH_ARG, MACRO_ARG))
 
     # Closes a command-line run that may not start as an error, so the manager sees it end instead of never begin.
     @classmethod

@@ -26,6 +26,7 @@ from __future__ import annotations
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import ActivateGame
 from automaton_commons.remote.RemoteRuns import RemoteRuns
+from automaton_commons.updates.AppUpdater import AppUpdater
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils import LauncherCore as LauncherCoreModule
 from automaton_commons.utils.FileHelper import FileHelper
@@ -89,6 +90,8 @@ class LaunchFlow:
             SettingsCache.Write("", CONF_FILE, _General(), "remoteLaunch")
             cls.RunRemote(remoteLaunch)
             return
+        # only a hand-started launch gets here: no remote run ever sees an update notice
+        AppUpdater.CheckOnLaunch()
         if (mode == "") and ProcessExist(FileHelper.GetGamePID()):
             # manual start with the game already open: just focus it and keep the
             # hotkeys armed
