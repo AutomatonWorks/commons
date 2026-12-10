@@ -1,6 +1,4 @@
-from pathlib import Path
-
-from automaton_commons.tools.Compiler import Excludes, _DataFiles, _Stage
+from automaton_commons.tools.Compiler import Excludes, _DataFiles
 
 
 def _Game(tmp_path, dependencies: str):
@@ -21,11 +19,8 @@ def test_AGameThatDependsOnOpencvShipsCv2(tmp_path):
     assert "pytest" in excludes
 
 
-def test_DevModulesShipNeitherCodeNorDataFiles(tmp_path):
-    _Stage(["automaton_gui"], tmp_path)
-    shipped = [Path(source).relative_to(tmp_path).as_posix() for source, _target in _DataFiles(tmp_path, ["automaton_gui"])]
-    assert not any("FakeGame" in path for path in shipped)
-    assert not (tmp_path / "automaton_gui" / "FakeGame").exists()
-    assert not (tmp_path / "automaton_gui" / "Testing.py").exists()
-    assert not (tmp_path / "automaton_gui" / "Fakes.py").exists()
-    assert (tmp_path / "automaton_gui" / "Game.py").exists()
+def test_DevModulesShipNoDataFiles():
+    shipped = [target for _source, target in _DataFiles(["automaton_gui"])]
+    assert shipped
+    assert not any(target.startswith("automaton_gui/FakeGame") for target in shipped)
+    assert all(target.startswith("automaton_gui") for target in shipped)

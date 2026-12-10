@@ -21,7 +21,6 @@ import argparse
 import importlib
 import importlib.util
 import re
-import shutil
 import sys
 import tomllib
 import traceback
@@ -137,61 +136,48 @@ def _PackageDir(package: str) -> Path:
     return Path(next(iter(spec.submodule_search_locations)))
 
 
-def _Stage(packages: list[str], staging: Path) -> None:
-    """Copies each package under its import name: PyInstaller cannot follow the editable installs' import hook."""
-    if staging.exists():
-        shutil.rmtree(staging)
-    staging.mkdir(parents=True)
-    for package in packages:
-        shutil.copytree(_PackageDir(package), staging / package,
-                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    _DropDevModules(staging)
+def _IsDevModule(relative: Path) -> bool:
+    module = ".".join(relative.with_suffix("").parts)
+    return any((module == dev) or module.startswith(f"{dev}.") for dev in DEV_MODULES)
 
 
-# Excluding a module only stops its import: a staged dev package would still ship its files as data
-def _DropDevModules(staging: Path) -> None:
-    for module in DEV_MODULES:
-        path = staging.joinpath(*module.split("."))
-        if path.is_dir():
-            shutil.rmtree(path)
-        elif path.with_suffix(".py").is_file():
-            path.with_suffix(".py").unlink()
-
-
-def _DataFiles(staging: Path, packages: list[str]) -> list[tuple[str, str]]:
+# Excluding a module only stops its import: a dev package's files would still ship as data
+def _DataFiles(packages: list[str]) -> list[tuple[str, str]]:
     datas = []
     for package in packages:
-        for path in (staging / package).rglob("*"):
-            if path.is_file() and ((path.suffix != ".py") or (path.name in FILE_LOADED_MODULES)):
-                datas.append((str(path), path.parent.relative_to(staging).as_posix()))
+        packageDir = _PackageDir(package)
+        for path in packageDir.rglob("*"):
+            relative = path.relative_to(packageDir.parent)
+            shipped = (path.suffix != ".py") or (path.name in FILE_LOADED_MODULES)
+            if path.is_file() and shipped and ("__pycache__" not in relative.parts) and (not _IsDevModule(relative)):
+                datas.append((str(path), relative.parent.as_posix()))
     return datas
 
 
-def _VersionFile(root: Path, build: Path, name: str) -> Path:
-    version = (root / "src" / "VERSION").read_text(encoding="utf-8").strip()
+def _VersionFile(root: Path, build: Path, game: dict) -> Path:
+    version = (root / game["package"] / "VERSION").read_text(encoding="utf-8").strip()
     numbers = [int(part) for part in version.split(".")[:4] if part.isdigit()]
     numbers += [0] * (4 - len(numbers))
     path = build / "version_info.txt"
-    path.write_text(VERSION_INFO.format(numbers=", ".join(str(n) for n in numbers), company=COMPANY, name=name,
-                                        version=version, year=date.today().year), encoding="utf-8")
+    path.write_text(VERSION_INFO.format(numbers=", ".join(str(n) for n in numbers), company=COMPANY,
+                                        name=game["name"], version=version, year=date.today().year), encoding="utf-8")
     return path
 
 
 def _WriteSpec(options: argparse.Namespace, root: Path, game: dict) -> Path:
     build = root / "build" / "compiler"
-    staging = build / "staging"
+    build.mkdir(parents=True, exist_ok=True)
     packages = [game["package"], *SHARED_PACKAGES]
-    _Stage(packages, staging)
     launcher = build / f"{game['name']}.py"
     launcher.write_text(f"from {game['module']} import {game['function']}\n\nraise SystemExit({game['function']}())\n",
                         encoding="utf-8")
     spec = build / f"{game['name']}.spec"
     spec.write_text(SPEC.format(
-        scripts=[str(launcher)], pathex=[str(staging)], datas=_DataFiles(staging, packages),
+        scripts=[str(launcher)], pathex=[], datas=_DataFiles(packages),
         excludes=Excludes(root),
         name=game["name"], console=options.console, uacAdmin=(not options.noAdmin),
-        icon=str(staging / game["package"] / ".img" / "game.ico"),
-        version=str(_VersionFile(root, build, game["name"])),
+        icon=str(_PackageDir(game["package"]) / ".img" / "game.ico"),
+        version=str(_VersionFile(root, build, game)),
     ), encoding="utf-8")
     return spec
 

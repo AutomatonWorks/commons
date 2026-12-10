@@ -27,7 +27,7 @@ requires = ["setuptools>=80"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.dynamic]
-version = { file = "src/VERSION" }
+version = { file = "automaton_commons/VERSION" }
 
 [tool.setuptools.package-data]
 automaton_commons = ["VERSION"]
@@ -64,7 +64,7 @@ target-version = "py314"
 extend-ignore = ["BLE001", "N999", "RUF012", "S110"]
 
 [tool.ruff.lint.isort]
-# src/ is mapped to the package name, so ruff cannot find our packages on its own
+# the sibling repos' packages are installed from outside this repo, so ruff cannot tell they are ours
 known-first-party = ["automaton_commons", "automaton_gui", "yorha", "zzz_automaton"]
 
 # Names follow the AHK source: PascalCase classes, functions and methods, camelCase variables,

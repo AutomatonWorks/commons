@@ -2,7 +2,7 @@ from pathlib import Path
 
 from automaton_commons.tools.StopPointAudit import FileFindings, Findings
 
-SRC = Path(__file__).resolve().parents[1] / "src"
+SRC = Path(__file__).resolve().parents[1] / "automaton_commons"
 NOT_THE_MACRO = {
     "gui/GuiBridge.py:_Wait": "Qt thread",
     "screen/ScreenKeys.py:_Work": "key press worker",
