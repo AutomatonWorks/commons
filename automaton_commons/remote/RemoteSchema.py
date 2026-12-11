@@ -53,7 +53,12 @@ def _StageCatalogFromDatabase() -> dict | None:
         items = []
         for displayName in stages.GetAllNamesByTypeID(typeEntry.id):
             stage = stages.GetByNameAndType(displayName, typeEntry.id)
-            items.append({"id": stage.id, "name": displayName})
+            item = {"id": stage.id, "name": displayName}
+            # the image key names a PNG the manager bundles a copy of (ZZZ's "Discs-001")
+            image = getattr(stage, "image", "")
+            if image:
+                item["image"] = image
+            items.append(item)
         types.append({"id": typeEntry.id, "name": typeEntry.name, "stages": items})
     return {"types": types}
 
