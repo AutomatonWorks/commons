@@ -7,6 +7,7 @@ config (a dict, every key optional):
   modsId             ModsToggle.configure id (ZZMI, SRMI, GIMI); "" for a game without mods
   savFile            true when the game keeps a .sav file the IniUpdater maintains
   unsupportedContext true for a game with no contextual action yet
+  contextAction      false for a game that registers no contextual action key nor its on/off toggle (default true)
   afterPythonSetup   function run where the AHK app had set up the GUI files and venv
   afterMods          function run after ModsToggle.configure, before the overlay starts
   afterTimers        function run once the standard timers are armed (extra timers, ScreenKeys)
@@ -577,7 +578,10 @@ class AppBootstrap:
         cls.ApplyOnSave(StatusOverlay.ApplySettings)
         cls.RunOnQt(StatusOverlay.Start)
         cls.ApplyOnSave(BasicAutoCore.Start)
-        if cls._Opt("unsupportedContext", False):
+        # contextAction False: a game with no contextual action at all, not even its key and on/off toggle
+        if not cls._Opt("contextAction", True):
+            Logger.Log("Contextual action disabled for this game", LogLevel.DEBUG)
+        elif cls._Opt("unsupportedContext", False):
             cls.ApplyOnSave(BasicAutoCore.StartUnsupportedContext)
         else:
             cls.ApplyOnSave(BasicAutoCore.StartContextToggle)
