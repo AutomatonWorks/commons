@@ -152,14 +152,10 @@ class FileHelper:
 
     @staticmethod
     def _FindGamePid(exeName: str) -> int:
-        pid = ProcessExist(exeName)
-        if pid:
-            return pid
-        # exeName can still miss (a renamed/moved exe, a launcher wrapper) -
-        # fall back to the known executable name for this game, if it has one.
-        if App.gameExecutable == "":
-            return 0
-        pid = ProcessExist(App.gameExecutable)
+        # a game that knows its executable is found by it alone: the picked exe can be a launcher with a common
+        # name (Silver Palace's Launcher.exe) that another program's process would also match
+        target = App.gameExecutable if (App.gameExecutable != "") else exeName
+        pid = ProcessExist(target)
         return pid if pid else 0
 
     @staticmethod

@@ -57,3 +57,13 @@ def test_APidReusedByAnotherProgramIsNotTheGame(processes):
     assert FileHelper.GetGamePID() == 42
     processes["running"] = {42: "notepad.exe", 77: "Game.exe"}
     assert FileHelper.GetGamePID() == 77
+
+
+def test_AGameThatKnowsItsExecutableIgnoresThePickedLauncher(processes, monkeypatch):
+    monkeypatch.setattr(FileHelperModule.App, "gameExecutable", "Client-Shipping.exe")
+    IniWrite("C:\\Games\\Launcher.exe", FileHelper.GetConfFileLocation(), "General", "game_exe")
+    processes["running"] = {42: "Launcher.exe"}
+    assert FileHelper.GetGamePID() == 0
+    processes["now"] += FileHelper.GAME_PID_RECHECK_MS
+    processes["running"] = {42: "Launcher.exe", 77: "Client-Shipping.exe"}
+    assert FileHelper.GetGamePID() == 77
