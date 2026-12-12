@@ -21,10 +21,12 @@ from dataclasses import dataclass
 
 from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.gui.OverlayNotice import OverlayNotice
+from automaton_commons.i18n.Locale import Locale
 from automaton_commons.screen.ScreenNav import ScreenNavError
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.ModsToggle import ModsToggle
 from automaton_commons.utils.PerfTimer import PerfTimer
+from automaton_commons.utils.ReportCore import ReportCore
 from automaton_commons.utils.SettingsCache import SettingsCache
 from yorha import ClearMacroTimers, ClearStop, IsMacroThread, MacroStopped, MarkMacroThread, TickCount
 
@@ -76,6 +78,7 @@ class MacroStack:
         except Exception as error:
             Logger.Log(f"{label} failed: {error!r}", LogLevel.ERROR)
             Logger.LogException(error)
+            ReportCore.ShowError(error, Locale.Get("macro.error.heading").replace("{macro}", label))
 
     @classmethod
     def _RunOnMacroThread(cls, label: str, fn: Callable[[], object], queuedAt: int = 0):

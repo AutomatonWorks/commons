@@ -51,7 +51,7 @@ def test_NoGameYetKeepsTheAppRunning(watcher):
     assert not GameWatcher.GameClosed()
 
 
-def test_AMacroStopsAtItsNextInputOnceTheGameClosed(watcher, fakeGame, monkeypatch):
+def test_AMacroStopsAtItsNextInputOnceTheGameClosed(host, watcher, fakeGame, monkeypatch):
     inputsAfterClose = []
     # no real window: focusing it is not what is under test
     monkeypatch.setattr(GameFocus, "_GameWinTitle", lambda: "")

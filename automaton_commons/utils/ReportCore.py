@@ -192,3 +192,25 @@ class ReportCore:
         self.Clear()
         self.ended = True
         RemoteRuns.ReportDone()
+
+    # The one way to show an error nothing else caught (startup, macros, hotkeys, timers, any thread): the report
+    # screen with its selectable traceback and the copy buttons, even when show_report is off; never a plain
+    # message box. A report of its own, so a running macro's report is left alone. The same error (type and place)
+    # opens one window per session, so a timer failing on every tick does not open hundreds.
+    _shownErrors: set = set()
+
+    @staticmethod
+    def ShowError(err: BaseException, heading: str) -> None:
+        from automaton_commons.gui.GuiBridge import GuiBridge
+
+        frames = tuple((frame.filename, frame.lineno) for frame in traceback.extract_tb(err.__traceback__))
+        signature = (type(err).__name__, frames)
+        if signature in ReportCore._shownErrors:
+            Logger.Log(f"{type(err).__name__} again, already shown: {err}", LogLevel.ERROR)
+            return
+        ReportCore._shownErrors.add(signature)
+        report = ReportCore()
+        stack = "".join(traceback.format_exception(type(err), err, err.__traceback__)).rstrip()
+        report.AddItem("error", f"{type(err).__name__}: {err}", stack)
+        report.headerJson = {"image": "", "heading": heading, "subheading": "", "rows": []}
+        GuiBridge.Report(report.Payload(), report.Dump())

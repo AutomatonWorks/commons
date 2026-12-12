@@ -117,11 +117,11 @@ class LangCommons_en:
         'update.error.download': 'The download failed: {error}',
         'update.error.replace': 'Could not replace the app: {error}',
 
-        'app.write_failed.title': 'Write Error',
-        'app.write_failed.message': 'The app folder could not be written.\nDo you have write permissions?\nError message: {1}',
+        'app.write_failed.heading': 'The app folder could not be written: this Windows user needs write access to it',
+        'app.error.heading': 'The automaton hit an unexpected error',
+        'macro.error.heading': '{macro} stopped with an error',
         'app.admin_launch_failed.title': 'Launch error',
         'app.admin_launch_failed.message': 'Failed to run script with administrator rights\nError message: {1}',
-        'app.unhandled_error.title': 'Error',
         'data.backup_saved.title': 'Backup saved',
         'data.backup_saved.message': 'Backup saved as {1} in the backups folder.',
         'data.backup_failed.title': 'Backup failed',
@@ -198,7 +198,7 @@ class LangCommons_en:
         'gui.wizard.summary.accounts': '{count} accounts defined',
         'gui.wizard.summary.team_one': '1 team enabled',
         'gui.wizard.summary.teams': '{count} teams enabled',
-        'app.unhandled_error.message': 'The app stopped starting up with an error:\n{1}\n\nThe full traceback is in the log.',
+        'app.unhandled_error.heading': 'The app stopped starting up with an error',
         'app.python_setup_failed.title': 'Setup Error',
         'app.python_setup_failed.message': 'Python could not be set up, the automaton needs it for its windows and settings files.\nThe details are in the log.',
 

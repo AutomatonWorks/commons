@@ -18,7 +18,6 @@ from __future__ import annotations
 import atexit
 import ctypes
 import faulthandler
-import logging
 import os
 import signal
 import sys
@@ -40,7 +39,7 @@ from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.screen.LibScreen import AssertSupportedResolution, CloseConsole, PrintScreenReport, SetupConsole
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils import Logger as LoggerModule
-from automaton_commons.utils import SystemReport
+from automaton_commons.utils import SystemReport, UncaughtErrors
 from automaton_commons.utils.AppVersion import AppVersion
 from automaton_commons.utils.BackupRunner import BackupRunner
 from automaton_commons.utils.BasicAutoCore import BasicAutoCore
@@ -58,6 +57,7 @@ from automaton_commons.utils.Manifest import Manifest
 from automaton_commons.utils.ModsToggle import ModsToggle
 from automaton_commons.utils.PerfTimer import PerfTimer
 from automaton_commons.utils.ReloadKeyFocus import ReloadKeyFocus
+from automaton_commons.utils.ReportCore import ReportCore
 from automaton_commons.utils.SettingsCache import SettingsCache
 from yorha import (
     ClearHotkeys,
@@ -130,13 +130,6 @@ def _OnQtThread() -> bool:
     return (app is not None) and (QThread.currentThread() is app.thread())
 
 
-class _LogBridge(logging.Handler):
-    """Errors the ahk threads (hotkey dispatcher, timers) report through `logging` go to the app log."""
-
-    def emit(self, record: logging.LogRecord) -> None:
-        Logger.Log(self.format(record), LogLevel.ERROR)
-
-
 class AppBootstrap:
     manualPause = False
     # the hotkeys that still fire while a bot owns the input (LockHotkeysTo); empty when nothing is locked
@@ -160,8 +153,7 @@ class AppBootstrap:
     def Run(cls, cfg: dict) -> None:
         global CONF_FILE
         cls.cfg = cfg
-        bridge = _LogBridge(logging.WARNING)
-        logging.getLogger("automaton_commons").addHandler(bridge)
+        UncaughtErrors.Install()
         SetKeyDelay(25)
         SetMouseDelay(5)
         SetDefaultMouseSpeed(17, 8)
@@ -449,7 +441,7 @@ class AppBootstrap:
             Manifest.Export(LaunchOption, MacroMenu, Lock)
         except Exception as e:
             Logger.LogException(e)
-            GuiBridge.Alert(Locale.Get("app.write_failed.message").replace("{1}", str(e)), Locale.Get("app.write_failed.title"))
+            ReportCore.ShowError(e, Locale.Get("app.write_failed.heading"))
         cls.perf.Lap("folders and manifest")
         if Manifest.IsExportRun():
             cls.ExitApp()
