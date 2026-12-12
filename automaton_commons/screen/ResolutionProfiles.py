@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from automaton_commons.screen.LibScreen import GetGameClientSize, Resolution, _16_10BaseHeight
+from automaton_commons.screen.LibScreen import GetGameClientSize, Resolution, _EntryHeight
 
 
 # AR translation offsets for one height + aspect ratio combination.
@@ -14,17 +14,16 @@ class ResProfile:
 
 # Lookup table of AR offsets keyed by "height_AR".
 # 16:9 profiles are omitted - no offset needed (centerOffset = rightOffset = 0).
-# 16:10 heights resolve to their 16:9 base via _16_10BaseHeight() before lookup.
+# 16:10 and scaled (4K) heights resolve to their base via _EntryHeight() before lookup.
 class ResolutionProfiles:
     _profiles = {
         f"{Resolution.FHD}_U": ResProfile(320, 640),
         f"{Resolution.QHD}_U": ResProfile(440, 880),
-        f"{Resolution.UHD}_U": ResProfile(640, 1280),
     }
 
     @staticmethod
     def GetUltrawideProfile() -> ResProfile:
-        height = _16_10BaseHeight(GetGameClientSize()[1])[0]
+        height = _EntryHeight(GetGameClientSize()[1])
         key = f"{height}_U"
         if key in ResolutionProfiles._profiles:
             return ResolutionProfiles._profiles[key]

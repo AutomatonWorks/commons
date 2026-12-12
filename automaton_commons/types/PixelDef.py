@@ -1,6 +1,6 @@
 """Wraps PixelColor and PixelColorArea with per-height dispatch.
 
-Each map entry is keyed by screen height (1080, 1440, 2160).
+Each map entry is keyed by screen height (1080, 1440; 1200 and 1600 when a 16:10 spot needs its own).
 Entry values:
   [x, y, offset]                  -> PixelColor
   [x, y, offset, color]           -> PixelColor  (color overrides the shared color)
@@ -11,9 +11,10 @@ color, position, ratio, and name are shared across all heights.
 offset is per-entry because it can differ per resolution.
 color can also be per-entry to override the shared color for a specific resolution.
 
-16:10 screens (1200, 1600, 2400) are handled automatically:
+16:10 screens (1200, 1600) are handled automatically:
   get() maps the height to its 16:9 base, fetches those coords,
   and applies a Y nudge based on the pixel's vertical zone.
+3840x2160 uses the 1440 entry: translated to 16:9 at 1440 and scaled x1.5 (ConvertAspectRatio).
 
 Usage:
   MY_BTN = PixelDef("0xFFFFFF", Position.C, AspectRatio.U, "Class.MY_BTN", {
@@ -26,7 +27,7 @@ Usage:
 
 from __future__ import annotations
 
-from automaton_commons.screen.LibScreen import GetGameClientSize, _16_10BaseHeight, _YZone
+from automaton_commons.screen.LibScreen import GetGameClientSize, _16_10BaseHeight, _EntryHeight, _YZone
 from automaton_commons.screen.PixelReadMemo import PixelReadMemo
 from automaton_commons.types.PixelColor import PixelColor
 from automaton_commons.types.PixelColorArea import PixelColorArea
@@ -75,7 +76,8 @@ class PixelDef:
 
         base = _16_10BaseHeight(height)
         yOffset = base[1]
-        height = base[0]
+        # 4K uses the QHD entry; its coordinates scale up in ConvertAspectRatio
+        height = _EntryHeight(height)
 
         if height not in self._map:
             # ResolutionWatch reports it; background timers just go quiet.

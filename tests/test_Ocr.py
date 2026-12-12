@@ -100,10 +100,22 @@ def test_PreloadLeavesTheTimerAndOneOffEnginesReady(monkeypatch):
             thread.join()
     assert len(Backend._engines) == 2
 
-def test_SamePixelsReadOnce(monkeypatch):
+
+def FakeCapture(monkeypatch, pixels, recognize, client=(2560, 1440)):
+    """FromRect reads `pixels` from a game client of size `client`; `recognize` stands in for the engine."""
     import automaton_commons.libs.Ocr as ocr_module
+    from automaton_commons.screen import LibScreen
     from automaton_commons.screen.ScreenSnapshot import Frame, ScreenSnapshot
 
+    monkeypatch.setattr(LibScreen, "GetGameClientSize", lambda: list(client))
+    monkeypatch.setattr(ocr_module, "WinExist", lambda title: 1)
+    monkeypatch.setattr(ocr_module, "ClientToScreen", lambda hwnd, x, y: (0, 0))
+    monkeypatch.setattr(ScreenSnapshot, "LiveArea", classmethod(lambda cls, x1, y1, x2, y2: Frame(1, pixels.copy(), x1, y1)))
+    monkeypatch.setattr(OCR, "Recognize", staticmethod(lambda image, background=False, language="": recognize(image)))
+    monkeypatch.setattr(OCR, "_cache", {})
+
+
+def test_SamePixelsReadOnce(monkeypatch):
     pixels = np.zeros((20, 60, 4), dtype=np.uint8)
     calls = []
 
@@ -111,11 +123,7 @@ def test_SamePixelsReadOnce(monkeypatch):
         calls.append(image.copy())
         return ResultOf([("Dismantle", 0, 0)])
 
-    monkeypatch.setattr(ocr_module, "WinExist", lambda title: 1)
-    monkeypatch.setattr(ocr_module, "ClientToScreen", lambda hwnd, x, y: (0, 0))
-    monkeypatch.setattr(ScreenSnapshot, "LiveArea", classmethod(lambda cls, x1, y1, x2, y2: Frame(1, pixels.copy(), x1, y1)))
-    monkeypatch.setattr(OCR, "Recognize", staticmethod(lambda image, background=False, language="": Recognize(image)))
-    monkeypatch.setattr(OCR, "_cache", {})
+    FakeCapture(monkeypatch, pixels, Recognize)
 
     first = OCR.FromRect(100, 50, 60, 20)
     first.words[0].boundingRect = Rect(0, 0, 1, 1)
@@ -129,3 +137,35 @@ def test_SamePixelsReadOnce(monkeypatch):
     assert len(calls) == 2
     OCR.FromRect(100, 50, 60, 20, {"scale": 2})
     assert len(calls) == 3
+
+
+def test_4kTextIsStretchedToTheSizeItHasAtQhd(monkeypatch):
+    sizes = []
+
+    def Recognize(image):
+        sizes.append(image.shape[:2])
+        return ResultOf([("Go", 300, 150)])
+
+    # the same Go button area: 300x273 at 2560x1440, 450x410 at 3840x2160
+    FakeCapture(monkeypatch, np.zeros((410, 450, 4), dtype=np.uint8), Recognize, (3840, 2160))
+    result = OCR.FromRect(0, 0, 450, 410, {"scale": 3})
+
+    assert sizes[0] == (820, 900)
+    assert result.words[0].boundingRect.x == 150
+
+
+def test_WideAreaIsStretchedNoFurtherThanTheEngineTakes(monkeypatch):
+    sizes = []
+
+    def Recognize(image):
+        sizes.append(image.shape[:2])
+        return ResultOf([("Investigation", 3000, 300)])
+
+    # a 4K carousel band asked at x4 would be 10240 px wide even at the 4K scale (x4 / 1.5)
+    FakeCapture(monkeypatch, np.zeros((300, 3840, 4), dtype=np.uint8), Recognize, (3840, 2160))
+    result = OCR.FromRect(0, 0, 3840, 300, {"scale": 4})
+
+    import automaton_commons.libs.Ocr as ocr_module
+    assert max(sizes[0]) <= ocr_module.MAX_SIDE
+    # the words come back in screen pixels, divided by the scale actually used
+    assert result.words[0].boundingRect.x == int(3000 / (9999 / 3840))

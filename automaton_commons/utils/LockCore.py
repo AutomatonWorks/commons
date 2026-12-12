@@ -15,6 +15,7 @@ import threading
 from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.AccountSettings import AccountSettings
+from automaton_commons.utils.DryRun import DryRun
 from automaton_commons.utils.FileHelper import FileHelper
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.SettingsCache import SettingsCache
@@ -175,6 +176,8 @@ class LockCore:
     @classmethod
     def UpdateLock(cls, id_: str, by: str = "run", account="") -> None:
         Logger.Log("|+|+| UpdateLock " + id_, LogLevel.DEBUG)
+        if DryRun.Skip(f"lock {id_}"):
+            return
 
         lockDef = cls.Def_(id_)
         with _fileLock:
@@ -326,6 +329,9 @@ class LockCore:
 
         if cls._DevIgnoresLocks():
             Logger.Log(f"|+|+| ignore_locks=1, treating {id_} as unlocked", LogLevel.DEBUG)
+            return True
+        if DryRun.active:
+            Logger.Log(f"|+|+| dry run walks every path, treating {id_} as unlocked", LogLevel.DEBUG)
             return True
         if RemoteRuns.IgnoresLocks():
             Logger.Log(f"|+|+| the manager's run ignores the locks, treating {id_} as unlocked", LogLevel.DEBUG)

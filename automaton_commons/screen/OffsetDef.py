@@ -1,9 +1,16 @@
 """Per-height offset lookup. Returns the correct integer for the game client height.
-16:10 heights share values with their 16:9 base."""
+16:10 heights share values with their 16:9 base; scaled heights (4K) take the base height's value scaled up."""
 
 from __future__ import annotations
 
-from automaton_commons.screen.LibScreen import GetGameClientSize, _16_10BaseHeight, _YZone
+from automaton_commons.screen.LibScreen import (
+    GetGameClientSize,
+    ScaleToScreen,
+    ScreenScale,
+    _16_10BaseHeight,
+    _EntryHeight,
+    _YZone,
+)
 
 
 class NegOffsetDef:
@@ -12,6 +19,9 @@ class NegOffsetDef:
 
     def Get(self):
         return -self._inner.Get()
+
+    def GetBase(self):
+        return -self._inner.GetBase()
 
 
 class OffsetDef:
@@ -22,10 +32,15 @@ class OffsetDef:
         return NegOffsetDef(self)
 
     def Get(self):
+        """The value in screen pixels."""
+        return ScaleToScreen(self.GetBase(), ScreenScale())
+
+    def GetBase(self):
+        """The value as recorded, before scaling a 4K screen up: what ConvertAspectRatio adds in base space."""
         actualHeight = GetGameClientSize()[1]
         if actualHeight in self._map:
             return self._map[actualHeight]
-        height = _16_10BaseHeight(actualHeight)[0]
+        height = _EntryHeight(actualHeight)
         if height in self._map:
             return self._map[height]
         raise RuntimeError(f"OffsetDef: no value for height {actualHeight}. Defined heights: {self._DefinedHeights()}")
@@ -35,13 +50,12 @@ class OffsetDef:
         actualHeight = GetGameClientSize()[1]
         if actualHeight in self._map:
             return self._map[actualHeight]
-        base = _16_10BaseHeight(actualHeight)
-        height = base[0]
-        nudge = base[1]
+        nudge = _16_10BaseHeight(actualHeight)[1]
+        height = _EntryHeight(actualHeight)
         if height not in self._map:
             raise RuntimeError(f"OffsetDef: no value for height {actualHeight}. Defined heights: {self._DefinedHeights()}")
         val = self._map[height]
-        return val + (_YZone(val) * nudge)
+        return ScaleToScreen(val + (_YZone(val) * nudge), ScreenScale())
 
     def _DefinedHeights(self) -> str:
         return ", ".join(str(h) for h in self._map)

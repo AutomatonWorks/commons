@@ -49,10 +49,12 @@ class SupportedResolutions:
     WUXGA = [1920, 1200]
     # 16:10 WQXGA 2560x1600
     WQXGA = [2560, 1600]
+    # 16:9 Ultra HD 3840x2160 (QHD scaled up, see _SCALED_LOOKUP)
+    UHD = [3840, 2160]
 
     @classmethod
     def GetAll(cls) -> List[List[int]]:
-        return [cls.FHD, cls.UWFHD, cls.QHD, cls.UWQHD, cls.WUXGA]
+        return [cls.FHD, cls.UWFHD, cls.QHD, cls.UWQHD, cls.WUXGA, cls.WQXGA, cls.UHD]
 
     @classmethod
     def Contains(cls, width, height) -> bool:
@@ -79,7 +81,7 @@ class Position:
 # Aspect ratio identifiers - string tags, not pixel widths.
 class AspectRatio:
     W = "16:9"    # 1920@1080, 2560@1440, 3840@2160
-    U = "21:9"    # 2560@1080, 3440@1440, 5120@2160
+    U = "21:9"    # 2560@1080, 3440@1440
 
 
 _titleLock = threading.Lock()
@@ -151,13 +153,42 @@ def GetAspectRatio() -> str:
     return "16:10"
 
 
-_16_10_LOOKUP = {1200: [Resolution.FHD, 60], 1600: [Resolution.QHD, 80], 2400: [Resolution.UHD, 120]}
+_16_10_LOOKUP = {1200: [Resolution.FHD, 60], 1600: [Resolution.QHD, 80]}
 
 
 # Maps a 16:10 height to its 16:9 base height and the Y offset to apply.
 # Returns [baseHeight, yOffset]. For non-16:10 heights returns [height, 0].
 def _16_10BaseHeight(height) -> list[int]:
     return _16_10_LOOKUP.get(height, [height, 0])
+
+
+# Heights the games define no entries for: the UI is the base height's, scaled up. 3840x2160 is exactly
+# 2560x1440 x1.5, so a QHD entry is translated to 16:9 in QHD space and then multiplied.
+_SCALED_LOOKUP = {Resolution.UHD: [Resolution.QHD, 1.5]}
+
+
+# Returns [baseHeight, scale]. For heights that have their own entries returns [height, 1].
+def _ScaledBaseHeight(height) -> list:
+    return _SCALED_LOOKUP.get(height, [height, 1])
+
+
+# The base height whose entries and profiles apply to a screen height, past the 16:10 and the scaled mapping.
+def _EntryHeight(height) -> int:
+    return _ScaledBaseHeight(_16_10BaseHeight(height)[0])[0]
+
+
+# How much bigger the current screen is than the height its entries were recorded at (1 for 1080/1440).
+def ScreenScale() -> float:
+    return _ScaledBaseHeight(GetGameClientSize()[1])[1]
+
+
+# A value recorded at the base height (a number or a list of numbers) at the current screen's scale.
+def ScaleToScreen(value, scale):
+    if scale == 1:
+        return value
+    if isinstance(value, (list, tuple)):
+        return [round(item * scale) for item in value]
+    return round(value * scale)
 
 
 # Report of the current screen: resolution, aspect ratio, window mode, and monitor info.
@@ -275,7 +306,12 @@ def GetGameMonitor() -> int:
 # screenAlignment - Position.L / .C / .R / .F
 # source           - AspectRatio.W or AspectRatio.U (what AR they were recorded in)
 # offset           - explicit X nudge on top of alignment (already in source-space pixels)
+# On a scaled screen (4K) the translation runs at the base height and the result is scaled up.
 def ConvertAspectRatio(pixelX, pixelY, screenAlignment, source, offset) -> list:
+    return ScaleToScreen(_ConvertAtBase(pixelX, pixelY, screenAlignment, source, offset), ScreenScale())
+
+
+def _ConvertAtBase(pixelX, pixelY, screenAlignment, source, offset) -> list:
     from automaton_commons.screen.OffsetDef import NegOffsetDef, OffsetDef
     from automaton_commons.screen.ResolutionProfiles import ResolutionProfiles
     if screenAlignment == Position.F:
@@ -287,7 +323,7 @@ def ConvertAspectRatio(pixelX, pixelY, screenAlignment, source, offset) -> list:
     # Always look up the ultrawide profile (the wider side) to get the offset magnitude.
     prof = ResolutionProfiles.GetUltrawideProfile()
 
-    tmp = offset.Get() if isinstance(offset, (OffsetDef, NegOffsetDef)) else offset
+    tmp = offset.GetBase() if isinstance(offset, (OffsetDef, NegOffsetDef)) else offset
     if screenAlignment == Position.C:
         tmp += prof.centerOffset
     elif screenAlignment == Position.R:
@@ -310,8 +346,29 @@ class _ConsoleFontInfo(ctypes.Structure):
     _fields_ = [("nFont", ctypes.c_uint32), ("dwFontSizeX", ctypes.c_short), ("dwFontSizeY", ctypes.c_short)]
 
 
+class _AllocConsoleOptions(ctypes.Structure):
+    _fields_ = [("mode", ctypes.c_int), ("useShowWindow", ctypes.c_int), ("showWindow", ctypes.c_ushort)]
+
+
+ALLOC_CONSOLE_MODE_DEFAULT = 0
+ALLOC_CONSOLE_RESULT_NEW = 1
+SW_SHOWNOACTIVATE = 4
+
+
 # whether SetupConsole created the console (not inherited from the terminal that started the app)
 _allocatedConsole = [False]
+
+
+# A console AllocConsole creates takes the foreground from the game, and a game that gets it back without a
+# click can ignore clicks until it is refocused by hand. AllocConsoleWithOptions (Windows 11 24H2+) shows it
+# without activating it. True when a new console was created.
+def _AllocConsoleInBackground(kernel32) -> bool:
+    if not hasattr(kernel32, "AllocConsoleWithOptions"):
+        return bool(kernel32.AllocConsole())
+    options = _AllocConsoleOptions(ALLOC_CONSOLE_MODE_DEFAULT, True, SW_SHOWNOACTIVATE)
+    result = ctypes.c_int(0)
+    hresult = kernel32.AllocConsoleWithOptions(ctypes.byref(options), ctypes.byref(result))
+    return (hresult == 0) and (result.value == ALLOC_CONSOLE_RESULT_NEW)
 
 
 # Allocates a console window and positions it on the non-game, non-primary monitor.
@@ -319,7 +376,7 @@ _allocatedConsole = [False]
 def SetupConsole(leftGap, columns) -> int:
     kernel32 = ctypes.WinDLL("kernel32")
     # fails when the app already runs in a console (a terminal it was started from), which it keeps
-    if kernel32.AllocConsole():
+    if _AllocConsoleInBackground(kernel32):
         _allocatedConsole[0] = True
         # pythonw starts with no stdout/stderr; the logger and tracebacks write to the new console
         sys.stdout = open("CONOUT$", "w", encoding="utf-8")  # noqa: SIM115

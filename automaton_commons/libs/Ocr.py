@@ -25,6 +25,7 @@ import numpy as np
 
 from automaton_commons.libs.OcrResult import Cluster, Line, Rect, Result, Word, WordsBoundingRect
 from automaton_commons.screen.GameFocus import KeepGameInFront
+from automaton_commons.screen.LibScreen import ScreenScale
 from yorha import ClientToScreen, WinExist
 
 if sys.platform == "win32":
@@ -37,6 +38,8 @@ else:
 __all__ = ["OCR", "BACKEND_NAME", "Backend", "Cluster", "Line", "Rect", "Result", "Word"]
 
 MIN_SIDE = 40
+# OcrEngine.MaxImageDimension: Windows OCR refuses an image with a longer side
+MAX_SIDE = 10000
 
 
 class OCR:
@@ -58,7 +61,13 @@ class OCR:
         cannot be captured."""
         from automaton_commons.screen.ScreenSnapshot import ScreenSnapshot
         options = dict(options or {})
-        scale = options.get("scale", 1)
+        # the scales are tuned to 1080/1440 text; 4K text is 1.5x bigger, so stretch it 1.5x less to hand the
+        # engine the same text height
+        scale = options.get("scale", 1) / ScreenScale()
+        # a wide area stretched x4 is past what the engine takes; read it at the biggest scale that fits
+        # (one pixel short, so the rounded-up stretch never lands on MAX_SIDE + 1)
+        options["scale"] = min(scale, (MAX_SIDE - 1) / max(int(w), int(h), 1))
+        scale = options["scale"]
         KeepGameInFront()
         hwnd = WinExist("A")
         if not hwnd:
