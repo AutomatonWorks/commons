@@ -2,6 +2,7 @@ import queue
 import threading
 
 from automaton_commons.gui.KeyHints import KeyHints
+from automaton_commons.screen.LastInputDevice import LastInputDevice
 from automaton_commons.screen.LibScreen import _GameWinTitle
 from automaton_commons.screen.PixelReadMemo import PixelReadMemo
 from automaton_commons.utils.Logger import Logger, LogLevel
@@ -38,7 +39,8 @@ class ScreenKeys:
         # and a set's first failing pixel skips the rest. Sets sharing a pixel read it once per refresh.
         with PixelReadMemo.Scope():
             cls._Collect(wanted, hints)
-        if len(hints) > 0:
+        # Every hint names a keyboard key, so a controller player gets none; the keys stay bound for a switch back.
+        if (len(hints) > 0) and (not LastInputDevice.IsController()):
             KeyHints.Show(hints)
         else:
             KeyHints.Hide()

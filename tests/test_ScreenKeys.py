@@ -209,7 +209,7 @@ class KeySet:
 
 @pytest.fixture
 def keys(host, monkeypatch):
-    state = {"bound": {}, "hints": None, "game": True}
+    state = {"bound": {}, "hints": None, "game": True, "controller": False}
 
     def Hotkey(name, callback=None, options=""):
         if "Off" in options:
@@ -223,6 +223,8 @@ def keys(host, monkeypatch):
     monkeypatch.setattr(ScreenKeysModule.KeyHints, "Show", classmethod(lambda cls, hints: state.update(hints=hints)))
     monkeypatch.setattr(ScreenKeysModule.KeyHints, "Hide", classmethod(lambda cls: state.update(hints=None)))
     monkeypatch.setattr(ScreenKeysModule.KeyHints, "Press", classmethod(lambda cls, key: None))
+    monkeypatch.setattr(ScreenKeysModule.LastInputDevice, "IsController",
+                        classmethod(lambda cls: state["controller"]))
     monkeypatch.setattr(ScreenKeys, "sets", [])
     monkeypatch.setattr(ScreenKeys, "active", {})
     return state
@@ -245,6 +247,18 @@ def test_RefreshUnbindsKeysOfASetThatLeftTheScreen(keys):
     ScreenKeys.Refresh()
     assert keys["bound"] == {}
     assert keys["hints"] is None
+
+
+def test_AControllerPlayerGetsNoHintsButKeepsTheKeys(keys):
+    ScreenKeys.Register([KeySet("grid", ["w"])])
+    ScreenKeys.Refresh()
+    keys["controller"] = True
+    ScreenKeys.Refresh()
+    assert keys["hints"] is None
+    assert list(keys["bound"]) == ["~w"]
+    keys["controller"] = False
+    ScreenKeys.Refresh()
+    assert keys["hints"] == [{"set": "grid"}]
 
 
 def WaitUntil(condition, timeoutS: float = 2.0) -> bool:
