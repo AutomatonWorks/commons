@@ -9,6 +9,7 @@ from automaton_gui.FakeGame.GameConf import APP_NAME
 
 class App:
     name = APP_NAME
+    releaseRepo = "AutomatonWorks/Test-Automaton"
     gameExecutable = ""
     ZOOM_AMOUNT = 50
     exclamationColor = "0xFF0100"

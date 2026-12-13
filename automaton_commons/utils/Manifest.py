@@ -28,6 +28,8 @@ class Manifest:
             "app": FileHelperModule.App.name,
             "app_version": AppVersion.Get(),
             "commons_version": AppVersion.Commons(),
+            # the manager checks its latest release for a newer version
+            "release_repo": FileHelperModule.App.releaseRepo,
             "launch_modes": launchOptions.ManifestJson(),
             "macros": macroMenu.ManifestJson(),
             "locks": lockClass.CatalogJson(),
