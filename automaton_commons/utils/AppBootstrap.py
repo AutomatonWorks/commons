@@ -156,7 +156,7 @@ class AppBootstrap:
         UncaughtErrors.Install()
         SetKeyDelay(25)
         SetMouseDelay(5)
-        SetDefaultMouseSpeed(17, 8)
+        SetDefaultMouseSpeed(12, 6)
         SetMouseCurvedMotion(100, 0)
         atexit.register(cls._OnExit)
 

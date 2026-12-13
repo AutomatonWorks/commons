@@ -121,15 +121,37 @@ def ResolveClickCoords(position):
     return position
 
 
+# The game samples the pointer once per frame (~16 ms), so a click in the same frame the cursor lands
+# can resolve at the stale position (mid-glide, or the centre while the game still recenters the cursor).
+CLICK_ARRIVE_TIMEOUT_MS = 500
+CLICK_ARRIVE_POLL_MS = 10
+CLICK_SETTLE_MS = 40
+
+
+def _WaitForCursorAt(x: int, y: int) -> None:
+    start = TickCount()
+    while MouseGetPos() != (x, y):
+        if (TickCount() - start) >= CLICK_ARRIVE_TIMEOUT_MS:
+            Logger.Log(f"Cursor did not reach [{x}, {y}] within {CLICK_ARRIVE_TIMEOUT_MS}ms, clicking anyway", LogLevel.WARN)
+            return
+        Sleep(CLICK_ARRIVE_POLL_MS)
+        MouseMove(x, y, 0)
+
+
 # Clicks after a delay
 # Accepts both an object or a list
 def Click(position, delay: int = 0, speed: int | None = None) -> None:
     coords = ResolveClickCoords(position)
 
     if isinstance(coords, (list, tuple)):
+        x = int(coords[0])
+        y = int(coords[1])
         Sleep(delay)
         KeepGameInFront()
-        MouseClick("left", int(coords[0]), int(coords[1]), 1, speed)
+        MouseMove(x, y, speed)
+        _WaitForCursorAt(x, y)
+        Sleep(CLICK_SETTLE_MS)
+        MouseClick("left")
         Sleep(100)
 
 
