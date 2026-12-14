@@ -1,5 +1,6 @@
 """BasicAutoCore: the click helpers every game gets. A game's BasicAuto extends it with its own macros.
   AutoClick()  toggle: spams left click until the hotkey is pressed again, handy to skip dialogues
+  ClickHere()  one left click at the cursor; posted as window messages when POSTED_CLICKS is on
   start()       registers the hold-to-click key (HoldClickHK, default XButton2) unless HoldClickEnabled is 0.
                 Keybinds editor rows have a checkbox and a key; a save applies them at once.
   ReadToggledKey(keyName, enabledName, default)  the key of such a row, "" when switched off or cleared
@@ -18,7 +19,7 @@ from automaton_commons.utils import FileHelper
 from automaton_commons.utils.IniValidator import IniValidator
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.SettingsCache import SettingsCache
-from yorha import GetKeyState, Hotkey, MouseClick, Sleep, ThisHotkey
+from yorha import ControlClick, GetKeyState, Hotkey, MouseClick, MouseGetPos, Sleep, ThisHotkey
 
 # @host: the game's conf file path, assigned by the game's main.
 CONF_FILE = None
@@ -29,6 +30,8 @@ class BasicAutoCore:
     TOGGLE_CLICK = False
     AUTOCLICK_DELAY = 150
     KEY_PREFIXES = "~*$"
+    # Set from AppBootstrap's postedClicks: the game's anti-cheat drops injected clicks but reads window messages
+    POSTED_CLICKS = False
 
     @classmethod
     def AutoClick(cls) -> None:
@@ -39,8 +42,17 @@ class BasicAutoCore:
         while True:
             if not cls.TOGGLE_CLICK:
                 break
-            MouseClick("left")
+            cls.ClickHere()
             Sleep(cls.AUTOCLICK_DELAY)
+
+    # A left click at the cursor, posted to the active window when the game needs it
+    @staticmethod
+    def ClickHere() -> None:
+        if not BasicAutoCore.POSTED_CLICKS:
+            MouseClick("left")
+            return
+        x, y = MouseGetPos()
+        ControlClick(f"X{x} Y{y}", "A", "", "left", 1, "NA Pos")
 
     @classmethod
     def ReadToggledKey(cls, keyName: str, enabledName: str, default: str) -> str:
@@ -138,5 +150,5 @@ class BasicAutoCore:
     def HoldClick(cls) -> None:
         physical = cls.PhysicalKey(ThisHotkey())
         while GetKeyState(physical, "P"):
-            MouseClick("left")
+            cls.ClickHere()
             Sleep(BasicAutoCore.AUTOCLICK_DELAY)

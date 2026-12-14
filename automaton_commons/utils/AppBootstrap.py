@@ -8,6 +8,7 @@ config (a dict, every key optional):
   savFile            true when the game keeps a .sav file the IniUpdater maintains
   unsupportedContext true for a game with no contextual action yet
   contextAction      false for a game that registers no contextual action key nor its on/off toggle (default true)
+  postedClicks       true for a game whose anti-cheat drops injected clicks: hold-click posts window messages
   afterPythonSetup   function run where the AHK app had set up the GUI files and venv
   afterMods          function run after ModsToggle.configure, before the overlay starts
   afterTimers        function run once the standard timers are armed (extra timers, ScreenKeys)
@@ -569,6 +570,7 @@ class AppBootstrap:
             afterMods()
         cls.ApplyOnSave(StatusOverlay.ApplySettings)
         cls.RunOnQt(StatusOverlay.Start)
+        BasicAutoCore.POSTED_CLICKS = bool(cls._Opt("postedClicks", False))
         cls.ApplyOnSave(BasicAutoCore.Start)
         # contextAction False: a game with no contextual action at all, not even its key and on/off toggle
         if not cls._Opt("contextAction", True):
