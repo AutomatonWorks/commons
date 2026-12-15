@@ -23,6 +23,7 @@ import threading
 
 import numpy as np
 
+from automaton_commons.libs.OcrLanguageInstall import OcrLanguageInstall, OcrLanguageMissing
 from automaton_commons.libs.OcrResult import Cluster, Line, Rect, Result, Word, WordsBoundingRect
 from automaton_commons.screen.GameFocus import KeepGameInFront
 from automaton_commons.screen.LibScreen import ScreenScale
@@ -53,7 +54,14 @@ class OCR:
     # Off the startup: loads the backend's engines on a background thread, so the first read finds them ready.
     @classmethod
     def Preload(cls) -> None:
-        threading.Thread(target=Backend.Preload, name="ocr-preload", daemon=True).start()
+        threading.Thread(target=cls._PreloadOrOfferLanguage, name="ocr-preload", daemon=True).start()
+
+    @staticmethod
+    def _PreloadOrOfferLanguage() -> None:
+        try:
+            Backend.Preload()
+        except OcrLanguageMissing as missing:
+            OcrLanguageInstall.Offer(missing, Backend.Preload)
 
     @classmethod
     def FromRect(cls, x: int, y: int, w: int, h: int, options: dict | None = None) -> Result:

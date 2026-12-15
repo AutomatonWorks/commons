@@ -12,6 +12,7 @@ import threading
 
 import numpy as np
 
+from automaton_commons.libs.OcrLanguageInstall import OcrLanguageMissing
 from automaton_commons.libs.OcrResult import Line, Rect, Result, Word
 
 NAME = "Windows.Media.Ocr"
@@ -36,7 +37,7 @@ class WindowsOcrBackend:
             from winrt.windows.media.ocr import OcrEngine
             engine = OcrEngine.try_create_from_language(Language(key[1]))
             if engine is None:
-                raise OSError(f"Windows OCR has no {key[1]} language installed (Settings > Time & language > Language)")
+                raise OcrLanguageMissing(key[1])
             cls._engines[key] = engine
         return cls._engines[key]
 
