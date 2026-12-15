@@ -38,6 +38,7 @@ from automaton_commons.libs.Ocr import OCR
 from automaton_commons.remote import RemoteApi
 from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.screen.LibScreen import AssertSupportedResolution, CloseConsole, PrintScreenReport, SetupConsole
+from automaton_commons.updates.AppUpdater import CHECK_NOTIFY, AppUpdater
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils import Logger as LoggerModule
 from automaton_commons.utils import SystemReport, UncaughtErrors
@@ -497,6 +498,7 @@ class AppBootstrap:
         GuiBridge.OnNotify["data_action"] = lambda data: SetTimer(lambda: DataActions.Handle(
             GuiBridge.JsonStr(data, "action"), GuiBridge.JsonStr(data, "path"),
             GuiBridge.JsonStr(data, "backup_first") == "1", cls.Restart), -1)
+        GuiBridge.OnNotify[CHECK_NOTIFY] = lambda data: AppUpdater.CheckByHand()
         cls.perf.Lap("GuiBridge.Spawn")
 
     # Creates a console to log messages and moves it to the second monitor if it exists.

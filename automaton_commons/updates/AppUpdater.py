@@ -5,7 +5,10 @@ Update click: download, swap the exe (ExeSwap), restart into it.
 Unattended runs never see any of it. LaunchFlow.Decide calls CheckOnLaunch only after every remote branch returned
 (the manager's --remote-launch / --remote-macro, Ultra's remoteLaunch / remoteMacro keys), and CheckOnLaunch refuses a
 command-line run on its own too. Nothing installs without the click, and the install is refused while a macro or a
-manager run is active, both on the click and again right before the swap. Only the built exe updates itself."""
+manager run is active, both on the click and again right before the swap. Only the built exe updates itself.
+
+Help > About's Check for updates (the update_check notification) looks again at any time and answers with one line
+for the dialog (update_check_result); a newer release also shows the strip."""
 
 from __future__ import annotations
 
@@ -30,6 +33,9 @@ FAILED = "failed"
 # GuiBridge messages: the strip's state to the GUI, its Update click back
 STATUS_MESSAGE = "update_status"
 INSTALL_NOTIFY = "update_install"
+# About's Check for updates click, and the line it answers with
+CHECK_NOTIFY = "update_check"
+CHECK_RESULT_MESSAGE = "update_check_result"
 
 
 def RunningExe() -> Path | None:
@@ -57,23 +63,59 @@ class AppUpdater:
         cls._checked = True
         ExeSwap.RemoveOld(exePath)
         GuiBridge.OnNotify[INSTALL_NOTIFY] = lambda data: cls.Install()
-        threading.Thread(target=cls._Check, name="update-check", daemon=True).start()
+        threading.Thread(target=cls._CheckOnLaunch, name="update-check", daemon=True).start()
 
     @classmethod
-    def _Check(cls) -> None:
-        app = FileHelperModule.App
+    def _CheckOnLaunch(cls) -> None:
         try:
-            release = Published.LatestRelease(app.releaseRepo, f"{app.name}.exe")
+            release = cls._NewerRelease()
         except (OSError, ValueError) as error:
             Logger.Log(f"Could not check for a newer version: {error}", LogLevel.DEBUG)
             return
-        if (release is None) or not Versions.IsNewer(release.version, AppVersion.Get()):
+        if release is not None:
+            cls._Found(release)
+            cls._ToastTray(release.version)
+
+    @classmethod
+    def CheckByHand(cls) -> None:
+        """About's Check for updates: looks on a worker thread and answers with CHECK_RESULT_MESSAGE."""
+        if RunningExe() is None:
+            GuiBridge.Send(CHECK_RESULT_MESSAGE, {"text": Locale.Get("update.from_source")})
             return
-        Logger.Log(f"{app.name} {release.version} is available (running {AppVersion.Get()})", LogLevel.INFO)
+        GuiBridge.OnNotify[INSTALL_NOTIFY] = lambda data: cls.Install()
+        threading.Thread(target=cls._CheckByHand, name="update-check", daemon=True).start()
+
+    @classmethod
+    def _CheckByHand(cls) -> None:
+        try:
+            release = cls._NewerRelease()
+        except (OSError, ValueError) as error:
+            text = Locale.Get("update.check_failed").replace("{error}", str(error))
+        else:
+            if release is None:
+                text, version = Locale.Get("update.up_to_date"), AppVersion.Get()
+            else:
+                cls._Found(release)
+                text, version = Locale.Get("update.available"), release.version
+            text = text.replace("{app}", FileHelperModule.App.name).replace("{version}", version)
+        GuiBridge.Send(CHECK_RESULT_MESSAGE, {"text": text})
+
+    @staticmethod
+    def _NewerRelease() -> Release | None:
+        """Blocking (network); raises OSError or ValueError when the lookup fails."""
+        app = FileHelperModule.App
+        release = Published.LatestRelease(app.releaseRepo, f"{app.name}.exe")
+        if (release is None) or not Versions.IsNewer(release.version, AppVersion.Get()):
+            return None
+        return release
+
+    @classmethod
+    def _Found(cls, release: Release) -> None:
+        Logger.Log(f"{FileHelperModule.App.name} {release.version} is available (running {AppVersion.Get()})",
+                   LogLevel.INFO)
         with cls._lock:
             cls._release = release
         cls._Publish()
-        cls._ToastTray(release.version)
 
     @classmethod
     def Install(cls) -> None:

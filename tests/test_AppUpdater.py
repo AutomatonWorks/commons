@@ -167,3 +167,45 @@ def test_TheNextLaunchRemovesThePreviousExe(updater):
     ExeSwap.OldPath(updater["exe"]).write_bytes(b"left from the update")
     AppUpdater.CheckOnLaunch()
     assert not ExeSwap.OldPath(updater["exe"]).exists()
+
+
+def _CheckResult(state) -> str:
+    kind, data = state["sent"][-1]
+    assert kind == AppUpdaterModule.CHECK_RESULT_MESSAGE
+    return data["text"]
+
+
+def test_AHandCheckFindsTheNewerReleaseAndShowsTheStrip(updater):
+    AppUpdater.CheckByHand()
+    assert "3.4.2 is available" in _CheckResult(updater)
+    statuses = [data["status"] for kind, data in updater["sent"] if kind == AppUpdaterModule.STATUS_MESSAGE]
+    assert "3.4.2" in statuses[-1]["text"]
+    assert updater["toasts"] == []
+
+
+def test_AHandCheckSaysItIsUpToDate(updater):
+    updater["latest"] = RUNNING
+    AppUpdater.CheckByHand()
+    assert _CheckResult(updater) == f"Test-Automaton {RUNNING} is the latest version."
+
+
+def test_AHandCheckLooksAgainAfterTheLaunchCheck(updater):
+    AppUpdater.CheckOnLaunch()
+    AppUpdater.CheckByHand()
+    assert len(updater["lookups"]) == 2
+
+
+def test_AHandCheckSaysWhyTheLookupFailed(updater, monkeypatch):
+    def Offline(repo, asset):
+        raise OSError("HTTP Error 503")
+
+    monkeypatch.setattr(AppUpdaterModule.Published, "LatestRelease", Offline)
+    AppUpdater.CheckByHand()
+    assert "HTTP Error 503" in _CheckResult(updater)
+
+
+def test_AHandCheckFromSourceSaysOnlyTheExeUpdates(updater, monkeypatch):
+    monkeypatch.setattr(sys, "frozen", False)
+    AppUpdater.CheckByHand()
+    assert updater["lookups"] == []
+    assert _CheckResult(updater) == "Only the exe build updates itself."

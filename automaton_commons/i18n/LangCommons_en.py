@@ -31,6 +31,8 @@ class LangCommons_en:
         'gui.about.off': 'off',
         'gui.about.unknown': 'unknown',
         'gui.about.open_logs_folder': 'Open logs folder',
+        'gui.about.check_updates': 'Check for updates',
+        'gui.about.checking_updates': 'Checking for updates...',
         'gui.general_settings.xxmi_exe.label': 'XXMI Launcher executable (optional)',
         'gui.general_settings.xxmi_exe.help': 'When set, the game is launched through XXMI (mods injected) instead of the vanilla exe.',
         'gui.general_settings.xxmi_enabled.label': 'Launch with mods',
@@ -116,6 +118,9 @@ class LangCommons_en:
         'update.error.busy': 'A macro is running! Try again once it ends.',
         'update.error.download': 'The download failed: {error}',
         'update.error.replace': 'Could not replace the app: {error}',
+        'update.up_to_date': '{app} {version} is the latest version.',
+        'update.check_failed': 'Could not check for updates: {error}',
+        'update.from_source': 'Only the exe build updates itself.',
 
         'app.write_failed.heading': 'The app folder could not be written: this Windows user needs write access to it',
         'app.error.heading': 'The automaton hit an unexpected error',
