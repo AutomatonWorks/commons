@@ -7,8 +7,8 @@ Unattended runs never see any of it. LaunchFlow.Decide calls CheckOnLaunch only 
 command-line run on its own too. Nothing installs without the click, and the install is refused while a macro or a
 manager run is active, both on the click and again right before the swap. Only the built exe updates itself.
 
-Help > About's Check for updates (the update_check notification) looks again at any time and answers with one line
-for the dialog (update_check_result); a newer release also shows the strip."""
+Help > Check for updates (the update_check notification) looks again at any time and answers with one line the GUI
+shows in a notice (update_check_result); a newer release also shows the strip."""
 
 from __future__ import annotations
 
@@ -78,9 +78,9 @@ class AppUpdater:
 
     @classmethod
     def CheckByHand(cls) -> None:
-        """About's Check for updates: looks on a worker thread and answers with CHECK_RESULT_MESSAGE."""
+        """Help > Check for updates: looks on a worker thread and answers with CHECK_RESULT_MESSAGE."""
         if RunningExe() is None:
-            GuiBridge.Send(CHECK_RESULT_MESSAGE, {"text": Locale.Get("update.from_source")})
+            cls._SendCheckResult(Locale.Get("update.from_source"))
             return
         GuiBridge.OnNotify[INSTALL_NOTIFY] = lambda data: cls.Install()
         threading.Thread(target=cls._CheckByHand, name="update-check", daemon=True).start()
@@ -98,7 +98,12 @@ class AppUpdater:
                 cls._Found(release)
                 text, version = Locale.Get("update.available"), release.version
             text = text.replace("{app}", FileHelperModule.App.name).replace("{version}", version)
-        GuiBridge.Send(CHECK_RESULT_MESSAGE, {"text": text})
+        cls._SendCheckResult(text)
+
+    @staticmethod
+    def _SendCheckResult(text: str) -> None:
+        # the strings give the notice's OK button its label
+        GuiBridge.Send(CHECK_RESULT_MESSAGE, {"text": text, "strings": GuiBridge.Strings()})
 
     @staticmethod
     def _NewerRelease() -> Release | None:
