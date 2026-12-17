@@ -12,6 +12,8 @@ from automaton_commons.utils.SettingsCache import SettingsCache
 CONF_FILE = None
 # @host: the calendar's bounty ids the game has a reminder text for (Locale id reminder.bounty.<id>), in display order.
 BOUNTY_IDS = None
+# @host, optional: () -> bool, True once today's bounty bonus was farmed; its lines are then left out.
+BOUNTY_FARMED = None
 
 
 class Reminder:
@@ -43,6 +45,8 @@ class Reminder:
     def _ActiveTextIds(calendar: dict) -> list[str]:
         textIds = []
         bounties = {event.get("id"): event for event in EventCalendar.Events(calendar, "bounties")}
+        if (BOUNTY_FARMED is not None) and BOUNTY_FARMED():
+            bounties = {}
         for bountyID in BOUNTY_IDS:
             if (bountyID in bounties) and EventCalendar.IsActive(bounties[bountyID]):
                 textIds.append("reminder.bounty." + bountyID)
