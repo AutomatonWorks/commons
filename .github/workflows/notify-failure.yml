@@ -1,0 +1,32 @@
+name: Notify failure
+
+on:
+  workflow_run:
+    workflows: ["Tests"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  discord:
+    if: contains(fromJSON('["failure", "timed_out", "startup_failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          REPO: ${{ github.event.repository.name }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
+          ACTOR: ${{ github.event.workflow_run.triggering_actor.login }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          title="[$REPO] $WORKFLOW: ${CONCLUSION//_/ } on $BRANCH"
+          description="[\`${SHA:0:7}\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${SHA}) ${MESSAGE%%$'\n'*} - $ACTOR"
+          jq -n --arg title "$title" --arg url "$RUN_URL" --arg description "$description" \
+            '{username: "GitHub", embeds: [{title: $title, url: $url, description: $description, color: 15158332}]}' \
+            | curl -sf -H "Content-Type: application/json" -d @- "$WEBHOOK"
