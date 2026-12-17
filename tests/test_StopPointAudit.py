@@ -5,6 +5,7 @@ from automaton_commons.tools.StopPointAudit import FileFindings, Findings
 SRC = Path(__file__).resolve().parents[1] / "automaton_commons"
 NOT_THE_MACRO = {
     "gui/GuiBridge.py:_Wait": "Qt thread",
+    "screen/LastInputDevice.py:_PollForever": "pad poller thread",
     "screen/ScreenKeys.py:_Work": "key press worker",
     "screen/ScrollShift.py:_LocalMinimum": "pure computation",
     "utils/GameWatcher.py:_WaitForGame": "game watcher thread",
