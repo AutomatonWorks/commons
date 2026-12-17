@@ -20,8 +20,9 @@ class ItemGrid:
 
     # columns: a count, or {AspectRatio.U: n, AspectRatio.W: m} for a grid that shows fewer columns on 16:9.
     # wheelNotches: notches that scroll about one row, or LEARN_WHEEL_NOTCHES to measure it on the first scroll.
+    # selectedTile(layout) finds the tile the game shows as selected, (x, y) or None: the first press steps from it.
     def __init__(self, name: str, marker, firstTile, lastTile, columns: int | dict, rows: int, hint: dict,
-                 wheelNotches: int) -> None:
+                 wheelNotches: int, selectedTile=None) -> None:
         self.name = name
         self.marker = marker
         self.firstTile = firstTile
@@ -30,6 +31,7 @@ class ItemGrid:
         self.rows = rows
         self._hints = [hint]
         self.wheelNotches = wheelNotches
+        self.selectedTile = selectedTile
         # The tile this grid last clicked on this visit: other keys leave the cursor on their button, off the grid.
         self._lastSelected: tuple[float, float] | None = None
 
@@ -70,13 +72,12 @@ class ItemGrid:
         pitchX = (last[0] - first[0]) / (columns - 1)
         pitchY = (last[1] - first[1]) / (layout["rows"] - 1)
 
-        if self._lastSelected is None:
+        origin = self._Origin(layout, pitchX, pitchY)
+        if origin is None:
             Logger.Log(f"{self.name}: first press on this screen, selecting the first tile", LogLevel.VERYVERBOSE)
             self._Select(first[0], first[1])
             return
-        mouseX, mouseY = MouseGetPos()
-        if not self._IsInside(mouseX, mouseY, first, last, pitchX, pitchY):
-            mouseX, mouseY = self._lastSelected
+        mouseX, mouseY = origin
 
         column = _Round((mouseX - first[0]) / pitchX) + dx
         if column >= columns:
@@ -92,6 +93,21 @@ class ItemGrid:
             if y == "":
                 return
         self._Select(x, y)
+
+    # The tile to step from; None on a first press with nothing shown as selected.
+    def _Origin(self, layout: dict, pitchX: float, pitchY: float) -> tuple[float, float] | None:
+        if self._lastSelected is None:
+            if self.selectedTile is None:
+                return None
+            found = self.selectedTile(layout)
+            if found is not None:
+                Logger.Log(f"{self.name}: first press on this screen, stepping from the selected tile {found}",
+                           LogLevel.VERYVERBOSE)
+            return found
+        mouseX, mouseY = MouseGetPos()
+        if not self._IsInside(mouseX, mouseY, layout["first"], layout["last"], pitchX, pitchY):
+            return self._lastSelected
+        return (mouseX, mouseY)
 
     @staticmethod
     def _IsClickable(y, first, last, pitchY) -> bool:

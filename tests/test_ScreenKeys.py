@@ -153,6 +153,21 @@ def test_FirstStepSelectsTheFirstTileEvenWithTheCursorOverTheGrid(mouse):
     assert mouse["clicks"] == [(100, 100)]
 
 
+def test_FirstStepMovesFromTheTileTheGameShowsAsSelected(mouse):
+    tiles = ItemGrid("Test grid", Marker(), Tile(100, 100), Tile(400, 300), 4, 3, {}, ItemGrid.LEARN_WHEEL_NOTCHES,
+                     lambda layout: (300, 196))
+    mouse["pos"] = (900, 900)
+    tiles.Step(0, 1)
+    assert mouse["clicks"] == [(300, 296)]
+
+
+def test_FirstStepSelectsTheFirstTileWhenNoTileShowsAsSelected(mouse):
+    tiles = ItemGrid("Test grid", Marker(), Tile(100, 100), Tile(400, 300), 4, 3, {}, ItemGrid.LEARN_WHEEL_NOTCHES,
+                     lambda layout: None)
+    tiles.Step(1, 0)
+    assert mouse["clicks"] == [(100, 100)]
+
+
 def test_LeavingTheScreenMakesTheNextStepStartOnTheFirstTile(mouse):
     tiles = SteppedGrid(mouse)
     tiles.marker.on = False
