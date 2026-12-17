@@ -173,6 +173,18 @@ def ClickUntil(clickPixel, waitPixel, delay, variation: int = 0, timeout: int = 
     raise RuntimeError(f"Couldnt reach selected Screen {waitPixelName} while clicking on -> {clickPixelName}!")
 
 
+# Presses `key` until `waitPixel` shows, for screens that drop keys while they load. False when it never shows.
+def SendKeyUntil(key: str, waitPixel, waitMs: int = 3000, attempts: int = 3, variation: int = 0) -> bool:
+    waitPixelName = _PixelName(waitPixel)
+    for attempt in range(1, attempts + 1):
+        SendKey(key)
+        if waitPixel.Wait(waitMs, variation):
+            Logger.Log(f"Reached {waitPixelName} after {attempt} press(es) of {key}.", LogLevel.DEBUG)
+            return True
+    Logger.Log(f"{waitPixelName} NOT reached after {attempts} presses of {key}.", LogLevel.DEBUG)
+    return False
+
+
 def ClickWhile(clickPixel, whilePixel, delay: int = 300, variation: int = 0, timeout: int = 5000,
                 clickDelay: int = 0, settleMs: int = 0) -> bool:
     clickPixelName = _PixelName(clickPixel)
