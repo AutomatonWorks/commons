@@ -76,17 +76,17 @@ def BackToScreen(pixels, loops: int = 10, delay: int = 500, sleepMs: int = 400, 
 
 
 # Presses `key` from the `from_` screen and waits for `pixels`. Does nothing when `pixels` is already on screen.
-# checkMs is the already-open check, fromMs the wait for `from_`, timeout the wait after the key.
+# checkMs is the already-open check, fromMs the wait for `from_`, timeout the wait after each of the `attempts` presses
+# (the game drops keys right after a load).
 def OpenByKey(key: str, pixels, from_, timeout: int = 5000, checkMs: int = 50, fromMs: int = 50, settleMs: int = 0,
-                variation: int = 0) -> bool:
-    from automaton_commons.LibCommon import SendKey
+                variation: int = 0, attempts: int = 3) -> bool:
+    from automaton_commons.LibCommon import SendKeyUntil
     Logger.Log(f"+=+=+ OpenByKey {ScreenName(pixels)} +=+=+", LogLevel.DEBUG)
     if IsInScreen(pixels, checkMs, variation):
         return True
     if not IsInScreen(from_, fromMs):
         raise ScreenNavError(f"Can't open {ScreenName(pixels)} from here")
-    SendKey(key)
-    if not IsInScreen(pixels, timeout, variation):
+    if not SendKeyUntil(key, pixels, timeout, attempts, variation):
         raise ScreenNavError(f"Couldn't open {ScreenName(pixels)}")
     Sleep(settleMs)
     return True

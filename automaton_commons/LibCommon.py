@@ -175,10 +175,11 @@ def ClickUntil(clickPixel, waitPixel, delay, variation: int = 0, timeout: int = 
 
 # Presses `key` until `waitPixel` shows, for screens that drop keys while they load. False when it never shows.
 def SendKeyUntil(key: str, waitPixel, waitMs: int = 3000, attempts: int = 3, variation: int = 0) -> bool:
-    waitPixelName = _PixelName(waitPixel)
+    from automaton_commons.screen.ScreenNav import IsInScreen, ScreenName
+    waitPixelName = ScreenName(waitPixel)
     for attempt in range(1, attempts + 1):
         SendKey(key)
-        if waitPixel.Wait(waitMs, variation):
+        if IsInScreen(waitPixel, waitMs, variation):
             Logger.Log(f"Reached {waitPixelName} after {attempt} press(es) of {key}.", LogLevel.DEBUG)
             return True
     Logger.Log(f"{waitPixelName} NOT reached after {attempts} presses of {key}.", LogLevel.DEBUG)

@@ -1,6 +1,7 @@
 import pytest
 
 from automaton_commons import LibCommon
+from automaton_commons.screen import ScreenNav
 
 
 class FakeScreen:
@@ -26,6 +27,7 @@ def screen(monkeypatch):
         fakeScreen = FakeScreen(opensOnPress)
         monkeypatch.setattr(LibCommon, "SendKey", fakeScreen.SendKey)
         monkeypatch.setattr(LibCommon.Logger, "Log", lambda message, level=None: None)
+        monkeypatch.setattr(ScreenNav, "Sleep", lambda ms: None)
         return fakeScreen
 
     return Install
@@ -48,3 +50,29 @@ def test_AScreenThatNeverOpensGivesUpAfterTheAttempts(screen):
     assert not LibCommon.SendKeyUntil("F6", fakeScreen, 1500, 4, 10)
     assert fakeScreen.presses == ["F6"] * 4
     assert fakeScreen.waits == [(1500, 10)] * 4
+
+
+class FakeFrom:
+    name = "Fake.FROM"
+
+    def Wait(self, timeout, variation=0, log=True):
+        return True
+
+
+def test_OpenByKeyPressesAgainWhenTheFirstKeyIsDropped(screen):
+    fakeScreen = screen(2)
+    assert ScreenNav.OpenByKey("F6", fakeScreen, FakeFrom(), 3000)
+    assert fakeScreen.presses == ["F6", "F6"]
+
+
+def test_OpenByKeyDoesNotPressWhenTheScreenIsAlreadyOpen(screen):
+    fakeScreen = screen(0)
+    assert ScreenNav.OpenByKey("F6", fakeScreen, FakeFrom())
+    assert fakeScreen.presses == []
+
+
+def test_OpenByKeyRaisesOnceEveryAttemptIsSpent(screen):
+    fakeScreen = screen(None)
+    with pytest.raises(ScreenNav.ScreenNavError):
+        ScreenNav.OpenByKey("F6", fakeScreen, FakeFrom(), 3000, attempts=2)
+    assert fakeScreen.presses == ["F6", "F6"]
