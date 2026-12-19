@@ -43,6 +43,11 @@ class AccountSettings:
     def Read(key: str, default="", account=""):
         return SettingsCache.Read(FileHelper.GetAccountFileLocation(), AccountSettings._Section(account), key, default)
 
+    # An account slot is set up once a mail is saved in it.
+    @staticmethod
+    def IsDefined(num) -> bool:
+        return AccountSettings.Read("mail", "", num) != ""
+
     @staticmethod
     def Write(value, key: str) -> None:
         Sleep(15)
