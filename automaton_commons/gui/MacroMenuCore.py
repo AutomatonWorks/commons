@@ -37,6 +37,10 @@ def _BalancedRows(count: int, maxPerRow: int) -> list[int]:
     return ([base + 1] * extra) + ([base] * (rowCount - extra))
 
 
+# the GUI's Account switcher button next to the account dropdown; not a macro of the game
+ACCOUNT_SWITCHER_ID = "account_switcher"
+
+
 class MacroMenuCore:
 
     _showing = False
@@ -107,6 +111,11 @@ class MacroMenuCore:
             return
         id_ = GuiBridge.JsonStr(reply, "id")
         Logger.Log("Macro chosen: " + id_, LogLevel.DEBUG)
+        if id_ == ACCOUNT_SWITCHER_ID:
+            # AccountSelectorCore reaches the menu through LauncherCore
+            from automaton_commons.gui.AccountSelectorCore import AccountSelectorCore
+            AccountSelectorCore.Show()
+            return
         cls._Start(id_, True)
 
     # ---- internals ------------------------------------------------------------

@@ -42,7 +42,7 @@ class OverlayLegend:
         confFile = FileHelper.GetConfFileLocation()
         for hint in cls.HINTS:
             raw = str(IniRead(confFile, FileHelperModule.Ini.Config.Section.HOTKEYS, hint["name"], hint["default"]))
-            cls._keys[hint["id"]] = "" if ((raw == "") or (raw.lower() == "unassigned")) else cls._Format(raw)
+            cls._keys[hint["id"]] = "" if ((raw == "") or (raw.lower() == "unassigned")) else cls.FormatKey(raw)
 
     @classmethod
     def Key(cls, id_: str) -> str:
@@ -74,7 +74,7 @@ class OverlayLegend:
             row["control"].Move(bracketX - keyWidths[index], None, keyWidths[index] + labelWidth + 1)
 
     @staticmethod
-    def _Format(raw: str) -> str:
+    def FormatKey(raw: str) -> str:
         modifierNames = {"^": "Ctrl+", "!": "Alt+", "+": "Shift+", "#": "Win+"}
         key = raw.lstrip("~$*")
         prefix = ""

@@ -1,5 +1,6 @@
-"""AccountHotkeys: the Account0HK..Account9HK hotkey defs (switch to account N on the numpad).
-loginClass is the game's LoginManager (a LoginCore); add the result to the entry file's HotkeyDefs."""
+"""AccountHotkeys: the Account0HK..Account9HK hotkey defs (switch to account N on the numpad) and AccountSelectorHK
+(the window that lists them). loginClass is the game's LoginManager (a LoginCore); add the result to the entry
+file's HotkeyDefs."""
 
 from __future__ import annotations
 
@@ -12,12 +13,21 @@ class AccountHotkeys:
     KEYS = ["~NumpadIns", "~NumpadEnd", "~NumpadDown", "~NumpadPgDn", "~NumpadLeft", "~NumpadClear", "~NumpadRight",
             "~NumpadHome", "~NumpadUp", "~NumpadPgUp"]
 
+    SELECTOR_KEY = "+Home"
+
     @classmethod
     def Build(cls, loginClass) -> list[dict]:
         defs = []
         for index, key in enumerate(cls.KEYS):
             defs.append(cls._Def(loginClass, index, key))
+        defs.append({"name": "AccountSelectorHK", "default": cls.SELECTOR_KEY, "opt": "P0 T2", "func": cls._ShowSelector})
         return defs
+
+    @staticmethod
+    def _ShowSelector(*_) -> None:
+        # AccountSelectorCore reads KEYS from this module
+        from automaton_commons.gui.AccountSelectorCore import AccountSelectorCore
+        AccountSelectorCore.ShowInThread()
 
     @classmethod
     def _Def(cls, loginClass, num: int, key: str) -> dict:

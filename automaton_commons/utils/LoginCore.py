@@ -213,6 +213,13 @@ class LoginCore:
         _SetNumLockState(True)
         cls.LogIntoGame()
 
+    # The account selector's pick: from the login form it logs straight in, from anywhere else it logs out first.
+    @classmethod
+    def SwitchToAccount(cls, num) -> None:
+        if not cls.IsShown(cls.LoginBox(), 500):
+            cls.ExitGame()
+        cls.SwitchAccount(num)
+
     @classmethod
     def Relog(cls) -> None:
         StatusOverlay.Step(Locale.Get("login.step.relogging"))
