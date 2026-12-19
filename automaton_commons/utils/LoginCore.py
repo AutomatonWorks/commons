@@ -39,6 +39,7 @@ class LoginCore:
     TERMS_SWITCH_MS = 1000
     TERMS_LOGIN_MS = 1000
     WORLD_POPUP_MS = 1500
+    RELOAD_ESC_MS = 400
 
     @classmethod
     def GoToLoginScreen(cls) -> None:
@@ -54,9 +55,10 @@ class LoginCore:
             return
         for _ in range(loops):
             SendKey("Esc")
-            Sleep(400)
-            if cls.IsLoginReloaded():
-                break
+            pressedAt = TickCount()
+            while (TickCount() - pressedAt) < cls.RELOAD_ESC_MS:
+                if cls.IsLoginReloaded():
+                    return
 
     # Depending on your state, it can ask for confirmation or directly show the saved acc switcher
     @classmethod
@@ -90,12 +92,15 @@ class LoginCore:
 
         cls.FocusEmailField()
         KeepGameInFront()
+        # focusing a field selects its text: clear whatever was typed in it before
+        SendKey("Delete")
         SendText(mail)
         Sleep(150)
         SendKey("Tab")
         Sleep(150)
         # never type the password into whatever window the user clicked meanwhile
         KeepGameInFront()
+        SendKey("Delete")
         SendText(passwd)
         Sleep(300)
 
