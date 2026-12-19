@@ -1,4 +1,4 @@
-from yorha import MouseClick
+from automaton_commons.screen.GameInput import MouseClick
 
 
 class TabKeys:

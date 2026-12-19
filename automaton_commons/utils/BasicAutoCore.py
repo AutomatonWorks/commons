@@ -15,11 +15,12 @@ from __future__ import annotations
 
 import re
 
+from automaton_commons.screen.GameInput import MouseClick
 from automaton_commons.utils import FileHelper
 from automaton_commons.utils.IniValidator import IniValidator
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.SettingsCache import SettingsCache
-from yorha import ControlClick, GetKeyState, Hotkey, MouseClick, MouseGetPos, Sleep, ThisHotkey
+from yorha import ControlClick, GetKeyState, Hotkey, MouseGetPos, Sleep, ThisHotkey
 
 # @host: the game's conf file path, assigned by the game's main.
 CONF_FILE = None

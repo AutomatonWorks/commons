@@ -1,8 +1,8 @@
-"""GameFocus: keeps the game in front while a macro runs.
+"""GameFocus: keeps the game in front for the macro's input without fighting the user for the PC.
 
-Screen reads and clicks work on the active window. A click on another window (a browser on the other
-monitor) would make them read and click that one, and the macro would give up. The macro thread's next
-read, click or typed credential brings the game back first instead, as the AHK version did.
+Screen reads capture the game's own window, so waiting never needs the game in front. Input does: before
+a click, key or typed text the macro thread brings the game back, but only once the user has left the mouse
+and keyboard alone for a moment, so nothing is pulled forward while they work in another window.
 """
 
 from __future__ import annotations
@@ -10,9 +10,28 @@ from __future__ import annotations
 from automaton_commons.screen.LibScreen import _GameWinTitle
 from automaton_commons.utils.GameWatcher import GameWatcher
 from automaton_commons.utils.Logger import Logger, LogLevel
-from yorha import IsMacroThread, MacroStopped, TargetError, WinActivate, WinActive, WinWaitActive
+from yorha import (
+    Checkpoint,
+    IsMacroThread,
+    MacroStopped,
+    Sleep,
+    TargetError,
+    TimeIdlePhysical,
+    WinActivate,
+    WinActive,
+    WinExist,
+    WinWaitActive,
+)
 
 ACTIVATE_WAIT_S = 2
+USER_IDLE_MS = 2500
+IDLE_POLL_MS = 100
+
+
+# The game's window handle, 0 when there is no game window.
+def GameWindow() -> int:
+    title = _GameWinTitle()
+    return WinExist(title) if title else 0
 
 
 def KeepGameInFront() -> None:
@@ -25,6 +44,8 @@ def KeepGameInFront() -> None:
     title = _GameWinTitle()
     if (not title) or WinActive(title):
         return
+    if not _WaitForIdleUser(title):
+        return
     Logger.Log("Game not active, reactivating.", LogLevel.VERBOSE)
     try:
         WinActivate(title)
@@ -32,3 +53,27 @@ def KeepGameInFront() -> None:
     except TargetError:
         # the game is closing: GameWatcher stops the macro and ends the app
         return
+
+
+# Waits until the user stops using mouse and keyboard; False when they brought the game back themselves. The status
+# strip says so meanwhile, and gets the macro's own step back afterwards.
+def _WaitForIdleUser(title: str) -> bool:
+    if TimeIdlePhysical() >= USER_IDLE_MS:
+        return True
+    # MacroStack reaches GameInput through its imports: imported here to avoid the cycle
+    from automaton_commons.i18n.Locale import Locale
+    from automaton_commons.utils.MacroStack import MacroStack
+    Logger.Log("Game not active and the user is busy: input waits until they stop", LogLevel.VERBOSE)
+    step = MacroStack.StepText()
+    MacroStack.Step(Locale.Get("focus.step.waiting_for_user"))
+    try:
+        while TimeIdlePhysical() < USER_IDLE_MS:
+            Checkpoint()
+            if GameWatcher.GameClosed():
+                raise MacroStopped()
+            if WinActive(title):
+                return False
+            Sleep(IDLE_POLL_MS)
+        return True
+    finally:
+        MacroStack.Step(step)

@@ -22,13 +22,14 @@ import re
 import threading
 from ctypes import wintypes
 
+from automaton_commons.screen.GameInput import Send
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.FileHelper import FileHelper
 from automaton_commons.utils.IniValidator import IniValidator
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.SettingsCache import SettingsCache
 from automaton_commons.utils.XxmiLaunchOptions import XxmiLaunchOptions
-from yorha import Run, Send, SetTimer, Sleep, TickCount, WinActivate
+from yorha import Run, SetTimer, Sleep, TickCount, WinActivate
 
 _KEY_NAMES = {"esc": "ESCAPE", "enter": "RETURN", "pgup": "PRIOR", "pgdn": "NEXT", "ins": "INSERT", "del": "DELETE",
               "backspace": "BACK"}

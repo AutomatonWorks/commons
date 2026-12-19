@@ -1,4 +1,4 @@
-"""Reads of the active window's client area, captured when a check asks and only as much as it asks for,
+"""Reads of the game window's client area, captured when a check asks and only as much as it asks for,
 like AHK's PixelSearch / PixelGetColor / ImageSearch: no capture runs between checks, so the game is
 only read back from the GPU for the few pixels a check needs (a whole-window capture loop halves its FPS).
 
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from automaton_commons.screen.GameFocus import KeepGameInFront
+from automaton_commons.screen.GameFocus import GameWindow
 from yorha import WinExist
 
 SRCCOPY = 0x00CC0020
@@ -228,9 +228,9 @@ class ScreenSnapshot:
     # The one place that reads the screen; tests replace it.
     @classmethod
     def _Capture(cls, x1, y1, x2, y2) -> Frame | None:
-        """The active window's client area from (x1, y1) to (x2, y2); None when no window is active."""
-        KeepGameInFront()
-        hwnd = WinExist("A")
+        """The game window's client area from (x1, y1) to (x2, y2), the active window's without a game; None when
+        there is neither. A window covering the game shows up in the capture: BitBlt copies the screen."""
+        hwnd = GameWindow() or WinExist("A")
         return _Grab(hwnd, x1, y1, x2, y2) if hwnd else None
 
     @classmethod
@@ -239,7 +239,7 @@ class ScreenSnapshot:
         PixelSearch."""
         frame = cls._Capture(x1, y1, x2, y2)
         if frame is None:
-            raise OSError("no capture of the active window")
+            raise OSError("no capture of the game window")
         return frame
 
     # ---- pinned snapshot (Take / Drop) -------------------------------------------

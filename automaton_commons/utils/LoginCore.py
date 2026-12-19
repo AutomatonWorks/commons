@@ -12,7 +12,7 @@ from automaton_commons.gui.OverlayNotice import OverlayNotice
 from automaton_commons.gui.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import SendKey
-from automaton_commons.screen.GameFocus import KeepGameInFront
+from automaton_commons.screen.GameInput import Send, SendText
 from automaton_commons.screen.ScreenNav import IsInScreen
 from automaton_commons.types.PixelGroup import AnyOf
 from automaton_commons.utils import FileHelper as FileHelperModule
@@ -22,7 +22,7 @@ from automaton_commons.utils.HumanWait import HumanWait
 from automaton_commons.utils.IniFile import IniRead
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_gui import Secrets
-from yorha import GetKeyState, Send, SendText, Sleep, TickCount, WinActivate, WinActive, WinExist
+from yorha import Checkpoint, GetKeyState, Sleep, TickCount, WinExist
 
 
 def _SetNumLockState(on: bool) -> None:
@@ -57,6 +57,7 @@ class LoginCore:
             SendKey("Esc")
             pressedAt = TickCount()
             while (TickCount() - pressedAt) < cls.RELOAD_ESC_MS:
+                Checkpoint()
                 if cls.IsLoginReloaded():
                     return
 
@@ -68,11 +69,12 @@ class LoginCore:
         if cls.IsInLoginScreen(250):
             cls.SwitchSavedAccount()
 
+    # False when nothing was typed: no login box or no usable credentials.
     @classmethod
-    def LogIntoAccount(cls, num) -> None:
+    def LogIntoAccount(cls, num) -> bool:
         StatusOverlay.Step(Locale.Get("login.step.logging_into_account"))
         if not cls.IsShown(cls.LoginBox(), 500):
-            return
+            return False
         OverlayNotice.Dismiss()
         Logger.Log("~~~~~~~~~~~~ LogIntoAccount ~~~~~~~~~~~~", LogLevel.DEBUG)
         Sleep(550)
@@ -84,22 +86,19 @@ class LoginCore:
         if (storedPasswd != "") and (passwd == ""):
             Logger.Log(f"The password of account {num} was saved by another Windows user or PC;"
                        " type it again in Account settings. Skipping login.", LogLevel.ERROR)
-            return
+            return False
 
         if (mail == "") or (passwd == ""):
             Logger.Log(f"No saved credentials for account {num}. Skipping login.", LogLevel.ERROR)
-            return
+            return False
 
         cls.FocusEmailField()
-        KeepGameInFront()
         # focusing a field selects its text: clear whatever was typed in it before
         SendKey("Delete")
         SendText(mail)
         Sleep(150)
         SendKey("Tab")
         Sleep(150)
-        # never type the password into whatever window the user clicked meanwhile
-        KeepGameInFront()
         SendKey("Delete")
         SendText(passwd)
         Sleep(300)
@@ -111,6 +110,7 @@ class LoginCore:
             if (not cls.IsShown(cls.LoginBox(), 300)) or cls.IsShown(cls.CaptchaPopup(), 50):
                 break
             Logger.Log("Login dialog still open after pressing Start game, clicking again", LogLevel.VERBOSE)
+        return True
 
     # Returns true once in game; false on captcha, maintenance or when the login screen never showed (see LoginScreenMissing).
     @classmethod
@@ -141,11 +141,12 @@ class LoginCore:
                 cls.AcceptEula(cls.EULA_LOGIN_MS)
                 cls.AcceptTerms(cls.TERMS_LOGIN_MS)
 
-            cls.KeepGameActive()
+            cls.ExitIfGameClosed()
 
             if (not triedCredentials) and cls.IsShown(cls.LoginBox(), 50):
                 triedCredentials = True
-                cls.LogIntoAccount(AccountSettings.GetActive())
+                if not cls.LogIntoAccount(AccountSettings.GetActive()):
+                    return False
                 Sleep(2000)
                 if cls.IsLoginPuzzle():
                     return False
@@ -169,18 +170,13 @@ class LoginCore:
         return progress.matched
 
     @staticmethod
-    def KeepGameActive() -> None:
+    def ExitIfGameClosed() -> None:
         from automaton_commons.gui.GuiBridge import GuiBridge
         from automaton_commons.utils.AppBootstrap import AppBootstrap
 
-        gamePid = f"ahk_pid {FileHelper.GetGamePID()}"
-
-        if not WinExist(gamePid):
+        if not WinExist(f"ahk_pid {FileHelper.GetGamePID()}"):
             GuiBridge.Alert(Locale.Get("login.game_closed.message"), Locale.Get("login.game_closed.title"))
             AppBootstrap.ExitApp()
-        if not WinActive(gamePid):
-            Logger.Log("Game not active, reactivating.", LogLevel.VERBOSE)
-            WinActivate(gamePid)
 
     # ================================================
     # Functions for logging out, logging in,
@@ -205,7 +201,8 @@ class LoginCore:
     def SwitchAccount(cls, num) -> None:
         StatusOverlay.Step(cls.SwitchLabel(num))
         AccountSettings.SetActive(num)
-        cls.LogIntoAccount(num)
+        if not cls.LogIntoAccount(num):
+            return
         cls.AfterSwitchLogin()
         # the agreements only show once the captcha is solved
         if cls.IsLoginPuzzle():

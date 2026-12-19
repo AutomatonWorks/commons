@@ -1,8 +1,9 @@
+from automaton_commons.screen.GameInput import MouseClick, MouseMove
 from automaton_commons.screen.LibScreen import AspectRatio, IsUltrawide
 from automaton_commons.screen.ScrollShift import ScrollShift
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.QoLKey import QoLKey
-from yorha import MouseClick, MouseGetPos, MouseMove, Sleep
+from yorha import MouseGetPos, Sleep
 from yorha import Win32Api as api
 
 

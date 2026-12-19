@@ -36,6 +36,7 @@ from automaton_commons.gui.OverlayMessage import OverlayMessage
 from automaton_commons.gui.OverlayNotice import OverlayNotice
 from automaton_commons.gui.OverlayWindow import OverlayCanvas, OverlayText, OverlayWindow
 from automaton_commons.i18n.Locale import Locale
+from automaton_commons.screen.GameOcclusion import IsAreaCovered
 from automaton_commons.screen.ResolutionWatch import ResolutionWatch
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.AppVersion import AppVersion
@@ -45,7 +46,8 @@ from automaton_commons.utils.IniFile import IniRead
 from automaton_commons.utils.IniValidator import IniValidator
 from automaton_commons.utils.Logger import Logger, LogLevel
 from automaton_commons.utils.MacroStack import MacroStack
-from yorha import Sleep, Suspended, TargetError, TickCount, WaitEvent, WinActive, WinGetClientPos
+from yorha import Sleep, Suspended, TargetError, TickCount, WaitEvent, WinExist, WinGetClientPos
+from yorha import Win32Api as api
 
 
 class _Invoker(QObject):
@@ -256,16 +258,24 @@ class StatusOverlay:
 
     @classmethod
     def _GameClientPos(cls):
-        """The game's client rect while it is the active window and nothing suppresses the overlay, else None."""
+        """The game's client rect while it is on screen (active or not) and nothing suppresses the overlay, else None."""
         pid = FileHelper.GetGamePID()
         with cls._lock:
             suppressed = cls._suppressed
-        if (not pid) or (not WinActive(f"ahk_pid {pid}")) or (suppressed > 0):
+        hwnd = WinExist(f"ahk_pid {pid}") if pid else 0
+        if (not hwnd) or (suppressed > 0) or api.IsIconic(hwnd):
             return None
         try:
-            return WinGetClientPos(f"ahk_pid {pid}")
+            return WinGetClientPos(hwnd)
         except TargetError:
             return None
+
+    # Another window over the strip's spot: the strip would be drawn on top of it, so it stays hidden.
+    @classmethod
+    def _StripCovered(cls, clientX: int, clientY: int, clientW: int) -> bool:
+        left = clientX + ((clientW - cls._width) // 2)
+        bottom = clientY + round(cls.TOP_MARGIN * cls._scale) + cls._height + cls._detailHeight
+        return IsAreaCovered(WinExist(f"ahk_pid {FileHelper.GetGamePID()}"), left, clientY, left + cls._width, bottom)
 
     @classmethod
     def _RefreshNow(cls) -> None:
@@ -282,6 +292,9 @@ class StatusOverlay:
         if (not cls._main) or (abs(scale - cls._scale) > 0.01):
             cls._Build(scale)
         cls._Update(clientW, clientH)
+        if cls._StripCovered(clientX, clientY, clientW):
+            cls._HideAll()
+            return
         if OverlayDarken.Active():
             cls._ShowDarkened(clientX, clientY, clientW, clientH, scale)
             return

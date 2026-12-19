@@ -25,7 +25,7 @@ import numpy as np
 
 from automaton_commons.libs.OcrLanguageInstall import OcrLanguageInstall, OcrLanguageMissing
 from automaton_commons.libs.OcrResult import Cluster, Line, Rect, Result, Word, WordsBoundingRect
-from automaton_commons.screen.GameFocus import KeepGameInFront
+from automaton_commons.screen.GameFocus import GameWindow
 from automaton_commons.screen.LibScreen import ScreenScale
 from yorha import ClientToScreen, WinExist
 
@@ -76,10 +76,9 @@ class OCR:
         # (one pixel short, so the rounded-up stretch never lands on MAX_SIDE + 1)
         options["scale"] = min(scale, (MAX_SIDE - 1) / max(int(w), int(h), 1))
         scale = options["scale"]
-        KeepGameInFront()
-        hwnd = WinExist("A")
+        hwnd = GameWindow() or WinExist("A")
         if not hwnd:
-            raise OSError("no capture of the active window")
+            raise OSError("no capture of the game window")
         originX, originY = ClientToScreen(hwnd, 0, 0)
         clientX, clientY = int(x) - originX, int(y) - originY
         frame = ScreenSnapshot.LiveArea(clientX, clientY, clientX + int(w) - 1, clientY + int(h) - 1)

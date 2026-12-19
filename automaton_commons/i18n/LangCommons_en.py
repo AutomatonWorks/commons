@@ -84,6 +84,7 @@ class LangCommons_en:
         'login.step.logging_into_account': 'Logging into the account',
         'login.step.logging_into_game': 'Logging into the game',
         'login.step.logging_out': 'Logging out of the game',
+        'focus.step.waiting_for_user': 'Paused while you use the PC: resumes when you stop',
         'login.step.relogging': 'Relogging',
         'login.step.accepting_eula': 'Accepting the EULA',
         'login.step.accepting_terms': 'Accepting the terms',

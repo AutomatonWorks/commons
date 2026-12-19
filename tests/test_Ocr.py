@@ -108,7 +108,7 @@ def FakeCapture(monkeypatch, pixels, recognize, client=(2560, 1440)):
     from automaton_commons.screen.ScreenSnapshot import Frame, ScreenSnapshot
 
     monkeypatch.setattr(LibScreen, "GetGameClientSize", lambda: list(client))
-    monkeypatch.setattr(ocr_module, "WinExist", lambda title: 1)
+    monkeypatch.setattr(ocr_module, "GameWindow", lambda: 1)
     monkeypatch.setattr(ocr_module, "ClientToScreen", lambda hwnd, x, y: (0, 0))
     monkeypatch.setattr(ScreenSnapshot, "LiveArea", classmethod(lambda cls, x1, y1, x2, y2: Frame(1, pixels.copy(), x1, y1)))
     monkeypatch.setattr(OCR, "Recognize", staticmethod(lambda image, background=False, language="": recognize(image)))

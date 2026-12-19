@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 from automaton_commons.screen import LibScreen, ScreenSnapshot
 from automaton_commons.screen.GameFocus import KeepGameInFront
+from automaton_commons.screen.GameInput import MouseClick, MouseEventMove, MouseMove, Send
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils import Logger as LoggerModule
 from automaton_commons.utils.AccountSettings import AccountSettings
@@ -16,15 +17,11 @@ from automaton_commons.utils.Logger import Logger, LogLevel
 from yorha import (
     DateAdd,
     FormatTime,
-    MouseClick,
-    MouseEventMove,
     MouseGetPos,
-    MouseMove,
     ParseTimestamp,
     ProcessClose,
     ProcessExist,
     Random,
-    Send,
     Sleep,
     TargetError,
     TickCount,
