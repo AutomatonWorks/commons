@@ -129,8 +129,12 @@ class LoginCore:
             if (seen != "") and (seen is cls.MaintenancePopup()):
                 cls.IsInMaintenance()
                 return False
-            if (seen != "") and (seen is cls.CaptchaPopup()) and cls.IsLoginPuzzle():
-                return False
+            if (seen != "") and (seen is cls.CaptchaPopup()):
+                if cls.IsLoginPuzzle():
+                    return False
+                # the agreements wait behind the captcha: the accept after typing the credentials missed them
+                cls.AcceptEula(cls.EULA_LOGIN_MS)
+                cls.AcceptTerms(cls.TERMS_LOGIN_MS)
 
             cls.KeepGameActive()
 
@@ -198,6 +202,9 @@ class LoginCore:
         AccountSettings.SetActive(num)
         cls.LogIntoAccount(num)
         cls.AfterSwitchLogin()
+        # the agreements only show once the captcha is solved
+        if cls.IsLoginPuzzle():
+            return
         cls.AcceptEula(cls.EULA_SWITCH_MS)
         cls.AcceptTerms(cls.TERMS_SWITCH_MS)
         StatusOverlay.Step(cls.SwitchLabel(num))
@@ -361,7 +368,7 @@ class LoginCore:
     def AnswerWorldPopup(cls, waitMs: int) -> bool:
         return False
 
-    # Runs after SwitchAccount typed the credentials, before the EULA and terms.
+    # Runs after SwitchAccount typed the credentials, before the captcha, EULA and terms.
     @classmethod
     def AfterSwitchLogin(cls) -> None:
         pass
