@@ -102,6 +102,7 @@ class LoginCore:
 
         deadline = TickCount() + cls.LOGIN_RETRY_MS
         while TickCount() < deadline:
+            Checkpoint()
             cls.ClickStartGame()
             if cls.WaitLoginProgress(cls.START_RETRY_MS) or (not cls.IsShown(cls.LoginBox(), 300)):
                 break
@@ -128,6 +129,7 @@ class LoginCore:
     @classmethod
     def _ContinueLogin(cls, triedCredentials: bool) -> bool:
         while True:
+            Checkpoint()
             seen = cls.WaitLoginProgress(cls.LOGIN_PROGRESS_MS)
             # the HUD flashes before such a popup slides in: in game, give it the time to show
             waitMs = cls.WORLD_POPUP_MS if (seen is cls.InGameScreen()) else 0
