@@ -177,7 +177,7 @@ class ReportCore:
         self.headerJson = None
         self.ended = False
 
-    def EndReport(self) -> None:
+    def EndReport(self, *, forceShow: bool = False) -> None:
         from automaton_commons.gui.GuiBridge import GuiBridge
         Logger.Log("Checking the EndReport", LogLevel.VERBOSE)
         from automaton_commons.remote.RemoteRuns import RemoteRuns
@@ -186,7 +186,7 @@ class ReportCore:
 
         endMessage = self.Dump()
         Logger.Log("-------EndReport:\n" + endMessage, LogLevel.INFO)
-        if showReport:
+        if forceShow or showReport:
             payload = self.Payload()
             GuiBridge.Report(payload, endMessage)
         self.Clear()
