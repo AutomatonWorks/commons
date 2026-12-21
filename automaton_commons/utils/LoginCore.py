@@ -34,10 +34,7 @@ class LoginCore:
     LOGIN_RETRY_MS = 60000
     LOGIN_SCREEN_MS = 60000
     LOGIN_PROGRESS_MS = 2000
-    EULA_SWITCH_MS = 500
-    EULA_LOGIN_MS = 3000
-    TERMS_SWITCH_MS = 1000
-    TERMS_LOGIN_MS = 1000
+    START_RETRY_MS = 2500
     WORLD_POPUP_MS = 1500
     RELOAD_ESC_MS = 400
 
@@ -106,8 +103,7 @@ class LoginCore:
         deadline = TickCount() + cls.LOGIN_RETRY_MS
         while TickCount() < deadline:
             cls.ClickStartGame()
-            Sleep(2500)
-            if (not cls.IsShown(cls.LoginBox(), 300)) or cls.IsShown(cls.CaptchaPopup(), 50):
+            if cls.WaitLoginProgress(cls.START_RETRY_MS) or (not cls.IsShown(cls.LoginBox(), 300)):
                 break
             Logger.Log("Login dialog still open after pressing Start game, clicking again", LogLevel.VERBOSE)
         return True
@@ -118,11 +114,19 @@ class LoginCore:
         StatusOverlay.Step(Locale.Get("login.step.logging_into_game"))
         Logger.Log("+=+=+ LogIntoGame +=+=+", LogLevel.DEBUG)
         Logger.Log("Waiting for the logging screen", LogLevel.VERBOSE)
-        if not cls.IsInLoginScreen(cls.LOGIN_SCREEN_MS):
+        if not cls.BeginLogin():
             return cls.LoginScreenMissing()
-        cls.OnLoginScreen()
+        return cls._ContinueLogin(False)
 
-        triedCredentials = False
+    @classmethod
+    def BeginLogin(cls) -> bool:
+        if not cls.IsInLoginScreen(cls.LOGIN_SCREEN_MS):
+            return False
+        cls.OnLoginScreen()
+        return True
+
+    @classmethod
+    def _ContinueLogin(cls, triedCredentials: bool) -> bool:
         while True:
             seen = cls.WaitLoginProgress(cls.LOGIN_PROGRESS_MS)
             # the HUD flashes before such a popup slides in: in game, give it the time to show
@@ -134,25 +138,26 @@ class LoginCore:
             if (seen != "") and (seen is cls.MaintenancePopup()):
                 cls.IsInMaintenance()
                 return False
+            cls.ExitIfGameClosed()
             if (seen != "") and (seen is cls.CaptchaPopup()):
                 if cls.IsLoginPuzzle():
                     return False
-                # the agreements wait behind the captcha: the accept after typing the credentials missed them
-                cls.AcceptEula(cls.EULA_LOGIN_MS)
-                cls.AcceptTerms(cls.TERMS_LOGIN_MS)
-
-            cls.ExitIfGameClosed()
+                continue
+            if (seen != "") and (seen is cls.EulaPopup()):
+                if not cls.AcceptEula():
+                    return False
+                continue
+            if (seen != "") and (seen is cls.TermsPopup()):
+                if not cls.AcceptTerms():
+                    return False
+                continue
 
             if (not triedCredentials) and cls.IsShown(cls.LoginBox(), 50):
                 triedCredentials = True
                 if not cls.LogIntoAccount(AccountSettings.GetActive()):
                     return False
-                Sleep(2000)
-                if cls.IsLoginPuzzle():
-                    return False
-                cls.AcceptEula(cls.EULA_LOGIN_MS)
-                cls.AcceptTerms(cls.TERMS_LOGIN_MS)
                 StatusOverlay.Step(Locale.Get("login.step.logging_into_game"))
+                continue
 
             # The world may have loaded since the poll; a click now would land as an attack.
             if cls.IsInGame(1):
@@ -161,10 +166,10 @@ class LoginCore:
             cls.AcceptUpdateNotice()
             cls.DismissEventPopup()
 
-    # Polls the in-game HUD, captcha and maintenance together for up to `timeout` ms: the one seen first, or "".
+    # An agreement can appear before we ever observe the captcha.
     @classmethod
     def WaitLoginProgress(cls, timeout: int):
-        candidates = (cls.InGameScreen(), cls.CaptchaPopup(), cls.MaintenancePopup())
+        candidates = (cls.InGameScreen(), cls.CaptchaPopup(), cls.MaintenancePopup(), cls.EulaPopup(), cls.TermsPopup())
         progress = AnyOf(*[pixels for pixels in candidates if not isinstance(pixels, str)])
         progress.Wait(timeout, 0, False)
         return progress.matched
@@ -203,15 +208,9 @@ class LoginCore:
         AccountSettings.SetActive(num)
         if not cls.LogIntoAccount(num):
             return
-        cls.AfterSwitchLogin()
-        # the agreements only show once the captcha is solved
-        if cls.IsLoginPuzzle():
-            return
-        cls.AcceptEula(cls.EULA_SWITCH_MS)
-        cls.AcceptTerms(cls.TERMS_SWITCH_MS)
         StatusOverlay.Step(cls.SwitchLabel(num))
         _SetNumLockState(True)
-        cls.LogIntoGame()
+        cls._ContinueLogin(True)
 
     # The account selector's pick: from the login form it logs straight in, from anywhere else it logs out first.
     @classmethod
@@ -228,38 +227,32 @@ class LoginCore:
         cls.LogIntoGame()
 
     @classmethod
-    def AcceptEula(cls, delay: int) -> None:
-        popup = cls.EulaPopup()
-        if isinstance(popup, str):
-            return
-        Logger.Log("~~~~~~~~~~~~ AcceptEula ~~~~~~~~~~~~", LogLevel.DEBUG)
-        if popup.Wait(delay):
-            OverlayNotice.Dismiss()
-            StatusOverlay.Step(Locale.Get("login.step.accepting_eula"))
-            cls.ClickEulaAccept()
-            if popup.Wait(1500):
-                Logger.Log("EULA still open after accepting it, waiting for a human", LogLevel.WARN)
-                HumanWait.ForPopup(popup, Locale.Get("login.human.eula"))
+    def AcceptEula(cls) -> bool:
+        return cls._AcceptAgreement(cls.EulaPopup(), cls.ClickEulaAccept, "eula")
 
     @classmethod
-    def AcceptTerms(cls, delay: int) -> None:
-        popup = cls.TermsPopup()
-        if isinstance(popup, str):
-            return
-        Logger.Log("~~~~~~~~~~~~ AcceptTerms ~~~~~~~~~~~~", LogLevel.DEBUG)
-        if popup.Wait(delay):
-            OverlayNotice.Dismiss()
-            StatusOverlay.Step(Locale.Get("login.step.accepting_terms"))
-            cls.ClickTermsAccept()
-            if popup.Wait(1500):
-                Logger.Log("Terms still open after accepting them, waiting for a human", LogLevel.WARN)
-                HumanWait.ForPopup(popup, Locale.Get("login.human.terms"))
+    def AcceptTerms(cls) -> bool:
+        return cls._AcceptAgreement(cls.TermsPopup(), cls.ClickTermsAccept, "terms")
+
+    @staticmethod
+    def _AcceptAgreement(popup, accept, kind: str) -> bool:
+        if not popup.Wait(50):
+            return True
+        OverlayNotice.Dismiss()
+        StatusOverlay.Step(Locale.Get(f"login.step.accepting_{kind}"))
+        accept()
+        if popup.Wait(1500):
+            Logger.Log(f"{kind} still open after accepting, waiting for a human", LogLevel.WARN)
+            if HumanWait.ForPopup(popup, Locale.Get(f"login.human.{kind}")):
+                return False
+        StatusOverlay.Step(Locale.Get("login.step.logging_into_game"))
+        return True
 
     @classmethod
     def IsLoginPuzzle(cls):
         Logger.Log("~~~~~~~~~~~~ LoginPuzzle ~~~~~~~~~~~~", LogLevel.VERBOSE)
         popup = cls.CaptchaPopup()
-        if cls.IsShown(popup, 1000):
+        if cls.IsShown(popup, 50):
             OverlayNotice.Dismiss()
             Logger.Log("Found a captcha popup, waiting for a human to solve it", LogLevel.WARN)
             if HumanWait.ForPopup(popup, Locale.Get("login.human.captcha")):
@@ -376,11 +369,6 @@ class LoginCore:
     @classmethod
     def AnswerWorldPopup(cls, waitMs: int) -> bool:
         return False
-
-    # Runs after SwitchAccount typed the credentials, before the captcha, EULA and terms.
-    @classmethod
-    def AfterSwitchLogin(cls) -> None:
-        pass
 
     # What LogIntoGame returns when the login screen never showed up.
     @classmethod
