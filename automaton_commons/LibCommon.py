@@ -138,7 +138,7 @@ def _WaitForCursorAt(x: int, y: int) -> None:
 
 # Clicks after a delay
 # Accepts both an object or a list
-def Click(position, delay: int = 0, speed: int | None = None) -> None:
+def Click(position, delay: int = 0, speed: int | None = None, *, postDelay: int = 100) -> None:
     coords = ResolveClickCoords(position)
 
     if isinstance(coords, (list, tuple)):
@@ -150,7 +150,8 @@ def Click(position, delay: int = 0, speed: int | None = None) -> None:
         _WaitForCursorAt(x, y)
         Sleep(CLICK_SETTLE_MS)
         MouseClick("left")
-        Sleep(100)
+        if postDelay:
+            Sleep(postDelay)
 
 
 def ClickUntil(clickPixel, waitPixel, delay, variation: int = 0, timeout: int = 5000, *, raiseOnTimeout=True) -> bool:
