@@ -37,6 +37,7 @@ class LoginCore:
     START_RETRY_MS = 2500
     WORLD_POPUP_MS = 1500
     RELOAD_ESC_MS = 400
+    EMAIL_SETTLE_MS = 150
 
     @classmethod
     def GoToLoginScreen(cls) -> None:
@@ -93,9 +94,8 @@ class LoginCore:
         # focusing a field selects its text: clear whatever was typed in it before
         SendKey("Delete")
         SendText(mail)
-        Sleep(150)
-        SendKey("Tab")
-        Sleep(150)
+        Sleep(cls.EMAIL_SETTLE_MS)
+        cls.FocusPasswordField()
         SendKey("Delete")
         SendText(passwd)
         Sleep(300)
@@ -110,6 +110,11 @@ class LoginCore:
         return True
 
     # Returns true once in game; false on captcha, maintenance or when the login screen never showed (see LoginScreenMissing).
+    @classmethod
+    def FocusPasswordField(cls) -> None:
+        SendKey("Tab")
+        Sleep(150)
+
     @classmethod
     def LogIntoGame(cls) -> bool:
         StatusOverlay.Step(Locale.Get("login.step.logging_into_game"))
