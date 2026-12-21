@@ -238,10 +238,10 @@ def ShowPixelInfo() -> None:
     x, y = MouseGetPos()
     color = f"0x{ScreenSnapshot.ScreenSnapshot.PixelGetColor(x, y):06X}"
 
-    msg = f'\n\nVAR_NAME = PixelDef("{color}", Position., AspectRatio.U, "__changeMe__.VAR_NAME", {{\n'
-    # msg += f'    {height}: [{x}, {y}, Offset.NONE],\n'
-    msg += f"    Resolution.FHD: [{x}, {y}, Offset.NONE],\n"
-    msg += f"    Resolution.QHD: [{x}, {y}, Offset.NONE],\n"
+    from automaton_commons.screen.PixelTemplate import PixelRows
+    position, ratio, rows = PixelRows(x, y, *LibScreen.GetGameClientSize())
+    msg = f'\n\nVAR_NAME = PixelDef("{color}", Position.{position}, AspectRatio.{ratio}, "__changeMe__.VAR_NAME", {{\n'
+    msg += rows
     msg += "})\n"
     msg += "VAR_NAME.wait(3000)\n"
     msg += "click(VAR_NAME, 500)\n"

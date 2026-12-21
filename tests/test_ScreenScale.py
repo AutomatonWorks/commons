@@ -97,6 +97,23 @@ def test_1600_is_qhd_with_the_16_10_nudge(client):
     assert Def(Position.R, RIGHT_QHD).GetCoords() == [2220, 34]
 
 
+@pytest.mark.parametrize(("size", "base", "y", "expected"), [
+    ((1920, 1200), Resolution.FHD, 149, 149),
+    ((1920, 1200), Resolution.FHD, 150, 210),
+    ((2560, 1600), Resolution.QHD, 199, 199),
+    ((2560, 1600), Resolution.QHD, 200, 280),
+])
+def test_hud_threshold_uses_recorded_height(client, size, base, y, expected):
+    client(*size)
+    point = PixelDef("", Position.L, AspectRatio.W, "Test.POINT", {base: [10, y, 0]})
+    area = PixelDef("", Position.L, AspectRatio.W, "Test.AREA", {base: [10, y - 5, 20, y + 5, 0]}).Get()
+
+    assert point.GetCoords() == [10, expected]
+    assert area.GetTopLeftCoords() == [10, expected - 5]
+    assert area.GetBottomRightCoords() == [20, expected + 5]
+    assert Offset({base: y}).GetY() == expected
+
+
 @pytest.mark.parametrize("size", [[2560, 1600], [3840, 2160]])
 def test_bigger_screens_are_supported(size):
     assert SupportedResolutions.Contains(*size)
