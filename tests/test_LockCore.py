@@ -11,9 +11,9 @@ if sys.platform != "win32":
 from HostStubs import Ini, ResetRules  # noqa: E402
 
 from automaton_commons.LibCommon import ServerTime  # noqa: E402
-from automaton_commons.utils.FileHelper import FileHelper  # noqa: E402
-from automaton_commons.utils.IniFile import IniWrite  # noqa: E402
-from automaton_commons.utils.LockCore import LockCore, LockDef  # noqa: E402
+from automaton_commons.utils.config.IniFile import IniWrite  # noqa: E402
+from automaton_commons.utils.locks.LockCore import LockCore, LockDef  # noqa: E402
+from automaton_commons.utils.storage.FileHelper import FileHelper  # noqa: E402
 from yorha import ANow, DateAdd, DateDiff, FormatTime, ParseTimestamp  # noqa: E402
 
 # A Tuesday, so a weekly reset is days away

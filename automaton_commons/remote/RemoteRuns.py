@@ -52,7 +52,7 @@ from automaton_commons.remote.RemoteProtocol import (
     ParsePick,
     Refused,
 )
-from automaton_commons.utils.Logger import Logger, LogLevel
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 
 REQUEST_FIELDS = {
     "status": ({"v", "op"}, set()),

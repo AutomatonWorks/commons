@@ -6,7 +6,7 @@ import pytest
 
 from automaton_commons.remote import RemoteSchema
 from automaton_commons.remote.RemoteSettings import RemoteSettings
-from automaton_commons.utils.FileHelper import FileHelper
+from automaton_commons.utils.storage.FileHelper import FileHelper
 from automaton_gui.FakeGame import GameConf
 
 ACCOUNTS_TEXT = """[Account0]

@@ -20,7 +20,7 @@ import win32file
 import win32pipe
 import win32security
 
-from automaton_commons.utils.Logger import Logger, LogLevel
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 
 MAX_MESSAGE_BYTES = 64 * 1024
 CONNECT_TIMEOUT_MS = 5000

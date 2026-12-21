@@ -21,10 +21,10 @@ from automaton_commons.i18n.Locale import Locale
 from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.updates import ExeSwap, Published, Versions
 from automaton_commons.updates.Published import Release
-from automaton_commons.utils import FileHelper as FileHelperModule
-from automaton_commons.utils.AppVersion import AppVersion
-from automaton_commons.utils.Logger import Logger, LogLevel
-from automaton_commons.utils.MacroStack import MacroStack
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
+from automaton_commons.utils.macros.MacroStack import MacroStack
+from automaton_commons.utils.storage import FileHelper as FileHelperModule
+from automaton_commons.utils.updates.AppVersion import AppVersion
 
 IDLE = "idle"
 DOWNLOADING = "downloading"
@@ -43,7 +43,7 @@ def RunningExe() -> Path | None:
 
 
 def _AppBootstrap():
-    from automaton_commons.utils.AppBootstrap import AppBootstrap
+    from automaton_commons.utils.lifecycle.AppBootstrap import AppBootstrap
     return AppBootstrap
 
 

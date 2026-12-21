@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from automaton_commons.utils.Logger import Logger, LogLevel
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 
 
 class StateCore:

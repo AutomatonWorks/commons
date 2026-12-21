@@ -3,7 +3,7 @@ keys it writes and refuses anything else, so a value never reaches the file the 
 
 from __future__ import annotations
 
-from automaton_gui.screens.SettingsSchema import Setting, SettingType
+from automaton_gui.screens.settings.schema.SettingsSchema import Setting, SettingType
 
 # Squad preset slots the team settings offer (NewTeamPrompt.PRESET_MAX)
 SLOT_MIN = 1

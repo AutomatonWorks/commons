@@ -14,7 +14,7 @@ import os
 import sys
 
 from automaton_commons.remote import RemoteApi, RemotePipe
-from automaton_commons.utils import FileHelper as FileHelperModule
+from automaton_commons.utils.storage import FileHelper as FileHelperModule
 
 ARG = "--remote-settings"
 USAGE_EXIT = 2

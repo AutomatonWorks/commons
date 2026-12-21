@@ -33,12 +33,12 @@ from automaton_commons.tools.BuildConsole import CYAN, GREEN, RED, BuildTimer, C
 from automaton_commons.tools.BuildProgress import PREPARE_STEP, BuildProgress
 
 SHARED_PACKAGES = ("automaton_commons", "automaton_gui", "yorha")
-# Loaded by file path (automaton_gui.Inischema.FindSchema), so it must exist on disk inside the exe too
+# Loaded by file path (automaton_gui.config.Inischema.FindSchema), so it must exist on disk inside the exe too
 FILE_LOADED_MODULES = ("IniGenerator.py",)
 
 # Modules the exe never runs; excluded so no import, conditional or not, drags them in.
 # Our own dev-only code: this compiler, the key recorder and the shared pytest fixtures
-DEV_MODULES = ("automaton_commons.tools", "automaton_gui.Testing", "automaton_gui.Fakes", "automaton_gui.FakeGame")
+DEV_MODULES = ("automaton_commons.tools", "automaton_gui.preview.Testing", "automaton_gui.preview.Fakes", "automaton_gui.FakeGame")
 # Test and build libraries
 DEV_LIBRARIES = ("pytest", "_pytest", "pluggy", "PyInstaller", "setuptools", "pkg_resources", "pip", "pygments")
 # The exe is Windows-only and reads text with Windows.Media.Ocr; the rapidocr backend is for other systems.

@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from automaton_commons.utils.IniFile import IniRead, IniWrite
+from automaton_commons.utils.config.IniFile import IniRead, IniWrite
 
 SKIP_SECTION = "Dev"
 SKIP_KEY = "compile_skip_prompt"

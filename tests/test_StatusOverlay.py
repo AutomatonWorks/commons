@@ -1,36 +1,30 @@
-import sys
 import threading
-import types
 
 import pytest
 from HostStubs import App, Ini
 from PySide6.QtWidgets import QApplication
 
-from automaton_commons.gui import OverlayAccountCell
-from automaton_commons.gui import StatusOverlay as StatusOverlayModule
-from automaton_commons.gui.OverlayDarken import OverlayDarken
-from automaton_commons.gui.StatusOverlay import StatusOverlay
+from automaton_commons.gui.overlay import OverlayAccountCell
+from automaton_commons.gui.overlay import StatusOverlay as StatusOverlayModule
+from automaton_commons.gui.overlay.OverlayDarken import OverlayDarken
+from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n import Locale
 from automaton_commons.i18n.LangCommons_en import LangCommons_en
-from automaton_commons.screen.ResolutionWatch import ResolutionWatch
-from automaton_commons.utils import FileHelper as FileHelperModule
-from automaton_commons.utils.AccountSettings import AccountSettings
-from automaton_commons.utils.AppVersion import AppVersion
-from automaton_commons.utils.DevMode import DevMode
-from automaton_commons.utils.FileHelper import FileHelper
-from automaton_commons.utils.IniValidator import IniValidator
-from automaton_commons.utils.Logger import Logger
-from automaton_commons.utils.MacroStack import MacroStack, _Entry
-from automaton_commons.utils.ModsToggle import ModsToggle
+from automaton_commons.screen.resolution.ResolutionWatch import ResolutionWatch
+from automaton_commons.utils.audio.GameAudio import GameAudio
+from automaton_commons.utils.config.IniValidator import IniValidator
+from automaton_commons.utils.diagnostics.DevMode import DevMode
+from automaton_commons.utils.diagnostics.Logger import Logger
+from automaton_commons.utils.hotkeys.BossKey import BossKey
+from automaton_commons.utils.launch.ModsToggle import ModsToggle
+from automaton_commons.utils.login.AccountSettings import AccountSettings
+from automaton_commons.utils.macros.MacroStack import MacroStack, _Entry
+from automaton_commons.utils.storage import FileHelper as FileHelperModule
+from automaton_commons.utils.storage.FileHelper import FileHelper
+from automaton_commons.utils.updates.AppVersion import AppVersion
 from yorha import TickCount
 
 GAME_RECT = (100, 50, 1920, 1080)
-
-
-def _FakeModule(monkeypatch, name, className, **methods):
-    module = types.ModuleType(name)
-    setattr(module, className, type(className, (), {key: staticmethod(fn) for key, fn in methods.items()}))
-    monkeypatch.setitem(sys.modules, name, module)
 
 
 @pytest.fixture
@@ -39,8 +33,8 @@ def overlay(qapp, monkeypatch):
     monkeypatch.setattr(FileHelperModule, "Ini", Ini)
     monkeypatch.setattr(Locale, "Lang_en", LangCommons_en)
     monkeypatch.setattr(AppVersion, "Get", staticmethod(lambda: "1.2.3"))
-    _FakeModule(monkeypatch, "automaton_commons.utils.boss_key", "BossKey", register_hotkey=lambda: None)
-    _FakeModule(monkeypatch, "automaton_commons.utils.game_audio", "GameAudio", register_hotkey=lambda: None, muted=lambda: "")
+    monkeypatch.setattr(BossKey, "RegisterHotkey", lambda: None)
+    monkeypatch.setattr(GameAudio, "RegisterHotkey", lambda: None)
     monkeypatch.setattr(FileHelper, "GetGamePID", staticmethod(lambda: 4242))
     monkeypatch.setattr(StatusOverlayModule, "WinExist", lambda title: 1)
     monkeypatch.setattr(StatusOverlayModule, "IsAreaCovered", lambda hwnd, left, top, right, bottom: False)

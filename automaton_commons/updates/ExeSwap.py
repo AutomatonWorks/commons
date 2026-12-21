@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from automaton_commons.updates.Published import USER_AGENT, Release
-from automaton_commons.utils.Logger import Logger, LogLevel
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 
 DOWNLOAD_SUFFIX = ".download"
 OLD_SUFFIX = ".old"

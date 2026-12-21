@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from PySide6.QtCore import QCoreApplication, QEventLoop, QObject, QThread, Signal
 
 from automaton_commons.i18n.Locale import Locale
-from automaton_commons.utils.FileHelper import FileHelper
+from automaton_commons.utils.storage.FileHelper import FileHelper
 from automaton_gui.ipc import Message
 from yorha import ProcessExist, TargetError, TickCount, WaitEvent, WinActivate, WinExist
 

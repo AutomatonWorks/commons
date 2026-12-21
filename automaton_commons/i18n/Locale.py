@@ -10,10 +10,10 @@ Texts shared by every game live in commons (LangCommons_<code>); the game's own 
 from __future__ import annotations
 
 from automaton_commons.i18n.LangCommons_en import LangCommons_en
-from automaton_commons.utils import FileHelper as FileHelperModule
-from automaton_commons.utils.FileHelper import FileHelper
-from automaton_commons.utils.IniValidator import IniValidator
-from automaton_commons.utils.SettingsCache import SettingsCache
+from automaton_commons.utils.config.IniValidator import IniValidator
+from automaton_commons.utils.config.SettingsCache import SettingsCache
+from automaton_commons.utils.storage import FileHelper as FileHelperModule
+from automaton_commons.utils.storage.FileHelper import FileHelper
 
 # @host: the game's Lang_en class (its STRINGS dict), assigned by the game's main.
 Lang_en = None

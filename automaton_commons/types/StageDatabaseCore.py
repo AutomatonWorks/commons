@@ -4,8 +4,8 @@ which calls _add for each stage."""
 from __future__ import annotations
 
 from automaton_commons.types.StageEnergyCore import StageEnergyCore
-from automaton_commons.utils.ArrayUtils import ArrayUtils
-from automaton_commons.utils.Logger import Logger, LogLevel
+from automaton_commons.utils.collections.ArrayUtils import ArrayUtils
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 
 # @host: the game's StageTypeDatabase class, assigned by the game's main.
 StageTypeDatabase = None

@@ -93,7 +93,7 @@ class LangCommons_en:
         'account_selector.heading': 'Accounts',
         'account_selector.logged_in': 'Logged in',
         'account_selector.cancel': 'Cancel',
-        'login.human.captcha': 'CAPTCHA blocking the login - solve it by hand!',
+        'login.human.puzzle': 'PUZZLE blocking the login - solve it by hand!',
         'login.human.eula': 'EULA not accepted - accept it by hand to continue!',
         'login.human.terms': 'Terms not accepted - accept them by hand to continue!',
         'login.game_closed.title': 'Fatal Error',

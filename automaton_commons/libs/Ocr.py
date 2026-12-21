@@ -25,8 +25,8 @@ import numpy as np
 
 from automaton_commons.libs.OcrLanguageInstall import OcrLanguageInstall, OcrLanguageMissing
 from automaton_commons.libs.OcrResult import Cluster, Line, Rect, Result, Word, WordsBoundingRect
-from automaton_commons.screen.GameFocus import GameWindow
-from automaton_commons.screen.LibScreen import ScreenScale
+from automaton_commons.screen.capture.LibScreen import ScreenScale
+from automaton_commons.screen.window.GameFocus import GameWindow
 from yorha import ClientToScreen, WinExist
 
 if sys.platform == "win32":
@@ -67,7 +67,7 @@ class OCR:
     def FromRect(cls, x: int, y: int, w: int, h: int, options: dict | None = None) -> Result:
         """OCR of a screen rect; word locations are screen coordinates. Raises OSError when the screen
         cannot be captured."""
-        from automaton_commons.screen.ScreenSnapshot import ScreenSnapshot
+        from automaton_commons.screen.capture.ScreenSnapshot import ScreenSnapshot
         options = dict(options or {})
         # the scales are tuned to 1080/1440 text; 4K text is 1.5x bigger, so stretch it 1.5x less to hand the
         # engine the same text height

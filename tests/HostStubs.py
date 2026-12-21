@@ -47,11 +47,12 @@ class ResetRules:
 def host(tmp_path, monkeypatch):
     """The data folder in tmp_path and the game's constants assigned, like the game's main does."""
     from automaton_commons import LibCommon
-    from automaton_commons.utils import DevMode, IniValidator
-    from automaton_commons.utils import FileHelper as FileHelperModule
-    from automaton_commons.utils.FileHelper import FileHelper
-    from automaton_commons.utils.Logger import Logger
-    from automaton_commons.utils.SettingsCache import SettingsCache
+    from automaton_commons.utils.config import IniValidator
+    from automaton_commons.utils.config.SettingsCache import SettingsCache
+    from automaton_commons.utils.diagnostics import DevMode
+    from automaton_commons.utils.diagnostics.Logger import Logger
+    from automaton_commons.utils.storage import FileHelper as FileHelperModule
+    from automaton_commons.utils.storage.FileHelper import FileHelper
 
     monkeypatch.setattr(FileHelperModule, "App", App)
     monkeypatch.setattr(FileHelperModule, "Ini", Ini)

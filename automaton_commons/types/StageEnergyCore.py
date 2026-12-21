@@ -5,7 +5,7 @@ The *_json hooks build the picker payload's members as dicts (the AHK side wrote
 
 from __future__ import annotations
 
-from automaton_commons.utils.ArrayUtils import ArrayUtils
+from automaton_commons.utils.collections.ArrayUtils import ArrayUtils
 
 
 class StageEnergyCore:

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from automaton_commons.remote.RemoteProtocol import CheckRequest, Refused
 from automaton_commons.remote.RemoteSettings import RemoteSettings
-from automaton_commons.utils.AccountSettings import AccountSettings
+from automaton_commons.utils.login.AccountSettings import AccountSettings
 
 REQUEST_FIELDS = {
     "locks": ({"v", "op", "account"}, set()),
@@ -26,7 +26,7 @@ REQUEST_FIELDS = {
 # The game's Lock, LaunchOption and MacroMenu, which its main assigns to AppBootstrap before the CLI or the pipe
 # ever answer.
 def _HostClasses():
-    from automaton_commons.utils import AppBootstrap
+    from automaton_commons.utils.lifecycle import AppBootstrap
     return AppBootstrap.Lock, AppBootstrap.LaunchOption, AppBootstrap.MacroMenu
 
 

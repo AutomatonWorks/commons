@@ -1,7 +1,7 @@
-from automaton_commons.gui import AccountSelectorCore as SelectorModule
-from automaton_commons.gui.AccountSelectorCore import AccountSelectorCore, MaskMail
+from automaton_commons.gui.menus import AccountSelectorCore as SelectorModule
+from automaton_commons.gui.menus.AccountSelectorCore import AccountSelectorCore, MaskMail
 from automaton_commons.i18n.Locale import Locale
-from automaton_commons.utils.AccountSettings import AccountSettings
+from automaton_commons.utils.login.AccountSettings import AccountSettings
 
 SAVED = {
     0: {"mail": "nirvash@example.com", "AccountName": "Nirvash"},

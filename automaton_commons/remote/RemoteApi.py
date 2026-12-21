@@ -17,8 +17,8 @@ from automaton_commons.remote.RemoteRuns import REQUEST_FIELDS as RUN_FIELDS
 from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.remote.RemoteSettings import REQUEST_FIELDS as SETTINGS_FIELDS
 from automaton_commons.remote.RemoteSettings import RemoteSettings
-from automaton_commons.utils import FileHelper as FileHelperModule
-from automaton_commons.utils.Logger import Logger, LogLevel
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
+from automaton_commons.utils.storage import FileHelper as FileHelperModule
 
 _server: RemotePipe.RemotePipeServer | None = None
 

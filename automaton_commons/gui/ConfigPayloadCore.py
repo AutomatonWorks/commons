@@ -6,8 +6,8 @@ import os
 
 from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.i18n.Locale import Locale
-from automaton_commons.utils.FileHelper import FileHelper
-from automaton_commons.utils.ImageLoader import ImageLoader
+from automaton_commons.utils.screen.ImageLoader import ImageLoader
+from automaton_commons.utils.storage.FileHelper import FileHelper
 
 # @host: the game's LaunchOption, StageDatabase, StageTypeDatabase and Lock classes, assigned by the game's main.
 LaunchOption = None

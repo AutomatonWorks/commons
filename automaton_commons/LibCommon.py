@@ -5,20 +5,20 @@ from __future__ import annotations
 import ctypes
 from datetime import UTC, datetime
 
-from automaton_commons.screen import LibScreen, ScreenSnapshot
-from automaton_commons.screen.GameFocus import KeepGameInFront
-from automaton_commons.screen.GameInput import MouseClick, MouseEventMove, MouseMove, Send
-from automaton_commons.utils import FileHelper as FileHelperModule
-from automaton_commons.utils import Logger as LoggerModule
-from automaton_commons.utils.AccountSettings import AccountSettings
-from automaton_commons.utils.FileHelper import FileHelper
-from automaton_commons.utils.IniValidator import IniValidator
-from automaton_commons.utils.Logger import Logger, LogLevel
+from automaton_commons.screen.capture import LibScreen, ScreenSnapshot
+from automaton_commons.screen.input.GameInput import MouseClick, MouseEventMove, MouseMove, Send
+from automaton_commons.screen.window.GameFocus import KeepGameInFront
+from automaton_commons.utils.config.IniValidator import IniValidator
+from automaton_commons.utils.diagnostics import Logger as LoggerModule
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
+from automaton_commons.utils.login.AccountSettings import AccountSettings
+from automaton_commons.utils.storage import FileHelper as FileHelperModule
+from automaton_commons.utils.storage.FileHelper import FileHelper
 from yorha import (
-    Navigation,
     DateAdd,
     FormatTime,
     MouseGetPos,
+    Navigation,
     ParseTimestamp,
     ProcessClose,
     ProcessExist,
@@ -238,7 +238,7 @@ def ShowPixelInfo() -> None:
     x, y = MouseGetPos()
     color = f"0x{ScreenSnapshot.ScreenSnapshot.PixelGetColor(x, y):06X}"
 
-    from automaton_commons.screen.PixelTemplate import PixelRows
+    from automaton_commons.screen.markers.PixelTemplate import PixelRows
     position, ratio, rows = PixelRows(x, y, *LibScreen.GetGameClientSize())
     msg = f'\n\nVAR_NAME = PixelDef("{color}", Position.{position}, AspectRatio.{ratio}, "__changeMe__.VAR_NAME", {{\n'
     msg += rows
@@ -329,7 +329,7 @@ POWER_CONFIRM_SECONDS = 60
 def ConfirmPowerAction(kind: str) -> bool:
     from automaton_commons.gui.GuiBridge import GuiBridge
     from automaton_commons.i18n.Locale import Locale
-    from automaton_commons.utils.MacroStack import MacroStack
+    from automaton_commons.utils.macros.MacroStack import MacroStack
     if kind == "shutdown":
         textId = "power.shutdown"
         icon = "shutdown"

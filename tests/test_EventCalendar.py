@@ -8,12 +8,12 @@ import pytest
 
 from automaton_commons.i18n import Locale as LocaleModule
 from automaton_commons.i18n.LangCommons_en import LangCommons_en
-from automaton_commons.utils import CalendarUpdate
-from automaton_commons.utils import Reminder as ReminderModule
-from automaton_commons.utils.EventCalendar import EventCalendar
-from automaton_commons.utils.FileHelper import FileHelper
-from automaton_commons.utils.IniFile import IniWrite
-from automaton_commons.utils.Reminder import Reminder
+from automaton_commons.utils.calendar import CalendarUpdate
+from automaton_commons.utils.calendar import Reminder as ReminderModule
+from automaton_commons.utils.calendar.EventCalendar import EventCalendar
+from automaton_commons.utils.calendar.Reminder import Reminder
+from automaton_commons.utils.config.IniFile import IniWrite
+from automaton_commons.utils.storage.FileHelper import FileHelper
 
 HOUR = 3600
 

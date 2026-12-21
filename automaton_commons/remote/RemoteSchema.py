@@ -24,9 +24,9 @@ from automaton_commons.remote.RemoteFields import (
     PresetStageField,
     SettingField,
 )
-from automaton_gui import Game
-from automaton_gui.I18n import T
-from automaton_gui.screens.SettingsSchema import BoolSetting, ChoiceSetting, NumberSetting, SettingType
+from automaton_gui.runtime import Game
+from automaton_gui.runtime.I18n import T
+from automaton_gui.screens.settings.schema.SettingsSchema import BoolSetting, ChoiceSetting, NumberSetting, SettingType
 
 SCHEMA_VERSION = 1
 # never offered, whatever type the game gives them

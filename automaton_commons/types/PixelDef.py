@@ -1,4 +1,4 @@
-from automaton_commons.screen.LibScreen import GetGameClientSize
+from automaton_commons.screen.capture.LibScreen import GetGameClientSize
 from automaton_commons.types.GamePixel import GamePixel
 from automaton_commons.types.PixelColor import PixelColor
 from automaton_commons.types.PixelColorArea import PixelColorArea

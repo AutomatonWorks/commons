@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 
-from automaton_commons.utils.Logger import Logger, LogLevel
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 
 CREATE_NO_WINDOW = 0x08000000
 

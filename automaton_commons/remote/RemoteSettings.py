@@ -23,13 +23,13 @@ from collections.abc import Callable
 from automaton_commons.remote import RemoteSchema
 from automaton_commons.remote.RemoteFields import InvalidValue
 from automaton_commons.remote.RemoteProtocol import CheckRequest, Refused
-from automaton_commons.utils import FileHelper as FileHelperModule
-from automaton_commons.utils.AccountSettings import AccountSettings
-from automaton_commons.utils.FileHelper import FileHelper
-from automaton_commons.utils.IniFile import IniApply, IniReadSection, IniReadSectionNames
-from automaton_commons.utils.Logger import Logger, LogLevel
-from automaton_gui import Game
-from automaton_gui.I18n import T
+from automaton_commons.utils.config.IniFile import IniApply, IniReadSection, IniReadSectionNames
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
+from automaton_commons.utils.login.AccountSettings import AccountSettings
+from automaton_commons.utils.storage import FileHelper as FileHelperModule
+from automaton_commons.utils.storage.FileHelper import FileHelper
+from automaton_gui.runtime import Game
+from automaton_gui.runtime.I18n import T
 
 REQUEST_FIELDS = {
     "accounts": ({"v", "op"}, set()),

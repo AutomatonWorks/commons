@@ -1,9 +1,9 @@
 """Apply the Automaton display profile and guarded input to Yorha targets."""
 
-from automaton_commons.screen.LibScreen import ConvertAspectRatio
-from automaton_commons.screen.ScreenSnapshot import ScreenSnapshot
-from automaton_commons.utils.DevMode import DevMode
-from automaton_commons.utils.Logger import Logger, LogLevel
+from automaton_commons.screen.capture.LibScreen import ConvertAspectRatio
+from automaton_commons.screen.capture.ScreenSnapshot import ScreenSnapshot
+from automaton_commons.utils.diagnostics.DevMode import DevMode
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 
 
 class GamePixel:
