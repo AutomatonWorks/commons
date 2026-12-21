@@ -4,7 +4,7 @@ import threading
 from automaton_commons.gui.KeyHints import KeyHints
 from automaton_commons.screen.LastInputDevice import LastInputDevice
 from automaton_commons.screen.LibScreen import _GameWinTitle
-from automaton_commons.screen.PixelReadMemo import PixelReadMemo
+from yorha.vision.PixelReadMemo import PixelReadMemo
 from automaton_commons.utils.Logger import Logger, LogLevel
 from yorha import Hotkey, WinActive
 

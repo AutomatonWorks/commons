@@ -5,7 +5,7 @@ import pytest
 if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
-from automaton_commons.screen.PixelReadMemo import PixelReadMemo  # noqa: E402
+from yorha.vision.PixelReadMemo import PixelReadMemo  # noqa: E402
 from automaton_commons.types.PixelDef import PixelDef  # noqa: E402
 
 

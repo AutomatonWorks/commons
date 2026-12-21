@@ -9,7 +9,8 @@ if sys.platform != "win32":
 import numpy as np  # noqa: E402
 
 from automaton_commons.screen.LibScreen import AspectRatio, Position  # noqa: E402
-from automaton_commons.screen.ScreenSnapshot import Frame, ScreenSnapshot  # noqa: E402
+from yorha.vision.Capture import Frame  # noqa: E402
+from automaton_commons.screen.ScreenSnapshot import ScreenSnapshot  # noqa: E402
 from automaton_commons.types.PixelColor import PixelColor  # noqa: E402
 from automaton_commons.types.PixelColorArea import PixelColorArea  # noqa: E402
 from yorha import ClearStop, MacroStopped, MarkMacroThread, RequestStop, TickCount  # noqa: E402

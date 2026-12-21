@@ -8,8 +8,9 @@ if sys.platform != "win32":
 import numpy as np  # noqa: E402
 from PySide6.QtGui import QImage  # noqa: E402
 
-from automaton_commons.screen import ScreenSnapshot as ScreenSnapshotModule  # noqa: E402
-from automaton_commons.screen.ScreenSnapshot import Frame, ScreenSnapshot  # noqa: E402
+from yorha.vision import Capture as ScreenSnapshotModule  # noqa: E402
+from yorha.vision.Capture import Frame  # noqa: E402
+from automaton_commons.screen.ScreenSnapshot import ScreenSnapshot  # noqa: E402
 
 WIDTH = 64
 HEIGHT = 48

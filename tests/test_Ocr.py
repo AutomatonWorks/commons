@@ -12,7 +12,7 @@ import numpy as np  # noqa: E402
 from automaton_commons.libs.Ocr import OCR, Backend, Line, Rect, Result, Word  # noqa: E402
 from automaton_commons.libs.OcrRapid import RapidOcrBackend  # noqa: E402
 from automaton_commons.libs.OcrWindows import WindowsOcrBackend  # noqa: E402
-from automaton_commons.screen.ScreenSnapshot import LoadImageBgr  # noqa: E402
+from yorha.vision.Capture import LoadImageBgr  # noqa: E402
 from yorha import TargetError  # noqa: E402
 
 BACKENDS = [WindowsOcrBackend, RapidOcrBackend]
@@ -105,7 +105,8 @@ def FakeCapture(monkeypatch, pixels, recognize, client=(2560, 1440)):
     """FromRect reads `pixels` from a game client of size `client`; `recognize` stands in for the engine."""
     import automaton_commons.libs.Ocr as ocr_module
     from automaton_commons.screen import LibScreen
-    from automaton_commons.screen.ScreenSnapshot import Frame, ScreenSnapshot
+    from yorha.vision.Capture import Frame
+    from automaton_commons.screen.ScreenSnapshot import ScreenSnapshot
 
     monkeypatch.setattr(LibScreen, "GetGameClientSize", lambda: list(client))
     monkeypatch.setattr(ocr_module, "GameWindow", lambda: 1)

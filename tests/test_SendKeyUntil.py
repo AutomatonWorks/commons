@@ -27,7 +27,6 @@ def screen(monkeypatch):
         fakeScreen = FakeScreen(opensOnPress)
         monkeypatch.setattr(LibCommon, "SendKey", fakeScreen.SendKey)
         monkeypatch.setattr(LibCommon.Logger, "Log", lambda message, level=None: None)
-        monkeypatch.setattr(ScreenNav, "Sleep", lambda ms: None)
         return fakeScreen
 
     return Install

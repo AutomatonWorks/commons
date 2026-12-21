@@ -14,7 +14,7 @@ from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import SendKey
 from automaton_commons.screen.GameInput import Send, SendText
 from automaton_commons.screen.ScreenNav import IsInScreen
-from automaton_commons.types.PixelGroup import AnyOf
+from yorha.vision.PixelGroup import AnyOf
 from automaton_commons.utils import FileHelper as FileHelperModule
 from automaton_commons.utils.AccountSettings import AccountSettings
 from automaton_commons.utils.FileHelper import FileHelper

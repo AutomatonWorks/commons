@@ -15,6 +15,7 @@ from automaton_commons.utils.FileHelper import FileHelper
 from automaton_commons.utils.IniValidator import IniValidator
 from automaton_commons.utils.Logger import Logger, LogLevel
 from yorha import (
+    Navigation,
     DateAdd,
     FormatTime,
     MouseGetPos,
@@ -152,54 +153,20 @@ def Click(position, delay: int = 0, speed: int | None = None) -> None:
         Sleep(100)
 
 
-def _PixelName(pixel) -> str:
-    return pixel.name if hasattr(pixel, "name") else type(pixel).__name__
-
-
-def ClickUntil(clickPixel, waitPixel, delay, variation: int = 0, timeout: int = 5000) -> bool:
-    clickPixelName = _PixelName(clickPixel)
-    waitPixelName = _PixelName(waitPixel)
-    Logger.Log(f"+=+=+ Clicking on: {clickPixelName} | Waiting for: {waitPixelName} | timeout: {timeout}", LogLevel.VERBOSE)
-
-    start = TickCount()
-    while (TickCount() - start) < timeout:
-        Click(clickPixel)
-        if waitPixel.Wait(delay, variation):
-            Logger.Log(f"Reached {waitPixelName} after {TickCount() - start} ms.", LogLevel.DEBUG)
-            return True
-    raise RuntimeError(f"Couldnt reach selected Screen {waitPixelName} while clicking on -> {clickPixelName}!")
+def ClickUntil(clickPixel, waitPixel, delay, variation: int = 0, timeout: int = 5000, *, raiseOnTimeout=True) -> bool:
+    return Navigation.ClickUntil(clickPixel, waitPixel, delay, variation, timeout, click=Click,
+                                 raiseOnTimeout=raiseOnTimeout)
 
 
 # Presses `key` until `waitPixel` shows, for screens that drop keys while they load. False when it never shows.
 def SendKeyUntil(key: str, waitPixel, waitMs: int = 3000, attempts: int = 3, variation: int = 0) -> bool:
-    from automaton_commons.screen.ScreenNav import IsInScreen, ScreenName
-    waitPixelName = ScreenName(waitPixel)
-    for attempt in range(1, attempts + 1):
-        SendKey(key)
-        if IsInScreen(waitPixel, waitMs, variation):
-            Logger.Log(f"Reached {waitPixelName} after {attempt} press(es) of {key}.", LogLevel.DEBUG)
-            return True
-    Logger.Log(f"{waitPixelName} NOT reached after {attempts} presses of {key}.", LogLevel.DEBUG)
-    return False
+    return Navigation.SendKeyUntil(key, waitPixel, waitMs, attempts, variation, sendKey=SendKey)
 
 
 def ClickWhile(clickPixel, whilePixel, delay: int = 300, variation: int = 0, timeout: int = 5000,
-                clickDelay: int = 0, settleMs: int = 0) -> bool:
-    clickPixelName = _PixelName(clickPixel)
-    whilePixelName = _PixelName(whilePixel)
-    Logger.Log(f"+=+=+ Clicking on: {clickPixelName} | While present: {whilePixelName} | timeout: {timeout}", LogLevel.VERBOSE)
-
-    start = TickCount()
-    while whilePixel.Wait(delay, variation):
-        if (TickCount() - start) >= timeout:
-            raise RuntimeError(f"{whilePixelName} still present after {timeout} ms of clicking on -> {clickPixelName}!")
-        if clickPixel is whilePixel:
-            whilePixel.Click(delay, variation, clickDelay)
-        else:
-            Click(clickPixel, clickDelay)
-        Sleep(settleMs)
-    Logger.Log(f"{whilePixelName} gone after {TickCount() - start} ms.", LogLevel.DEBUG)
-    return True
+               clickDelay: int = 0, settleMs: int = 0, *, retryMs=0) -> bool:
+    return Navigation.ClickWhile(clickPixel, whilePixel, delay, variation, timeout, clickDelay, settleMs,
+                                 click=Click, retryMs=retryMs)
 
 
 def TestClick(position, delay: int = 0, speed: int | None = None) -> None:
