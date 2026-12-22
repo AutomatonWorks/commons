@@ -35,6 +35,20 @@ def test_WaitsForPopupAndStableArtwork(monkeypatch):
     assert result.thumbTo == 1722
 
 
+def test_FindsTheGapThatRepeatsThePiece():
+    art = np.random.default_rng(1).integers(0, 255, (360, 540, 3), dtype=np.uint8)
+    art[100:200, 300:400] = art[100:200, 20:120]
+
+    result = puzzle.MeasureSlidePuzzle(art)
+
+    assert result.deltaImage == 280
+    assert result.score > 0.99
+
+
+def test_AFlatPictureMatchesNothing():
+    assert puzzle.MeasureSlidePuzzle(np.full((360, 540, 3), 85, dtype=np.uint8)).score == 0.0
+
+
 def test_UnrecognizedPopupDoesNotDrag():
     grab = Mock(return_value=np.zeros((3, 40, 3), dtype=np.uint8))
     drag = Mock()

@@ -18,7 +18,7 @@ tests/_preview/
 # internal tools stay out of the repo
 .tools/
 # setuptools build output
-build/
+/build/
 *.egg-info/
 # game captures never go in the repo
 tests/*.png

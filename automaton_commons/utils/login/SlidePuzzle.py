@@ -4,7 +4,6 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-import cv2
 import numpy as np
 
 # --- geometry, native 3440x1440 -------------------------------------------------
@@ -19,6 +18,7 @@ ACCENT_GREEN = (0x4C, 0xC0, 0x2A)
 ACCENT_RED = (0xF0, 0x4B, 0x32)
 ACCENT_BLUE = (0x53, 0x81, 0xFD)
 MIN_MATCH_SCORE = 0.85
+FLAT_PATCH_NORM = 1.0
 RESULT_POLLS = 25
 RESULT_POLL_SECONDS = 0.1
 READY_POLLS = 50
@@ -87,6 +87,18 @@ def _Gradient(gray: np.ndarray) -> np.ndarray:
     return np.minimum(gx, 255.0) + np.minimum(gy, 255.0)
 
 
+def _PatchScores(strip: np.ndarray, pieceXs: list[int], size: int) -> np.ndarray:
+    """Normalized correlation (-1 to 1) of the patch at each pieceX with the patch at every x of the strip."""
+    windows = np.lib.stride_tricks.sliding_window_view(strip, size, axis=1)
+    patches = windows.transpose(1, 0, 2).reshape(windows.shape[1], -1)
+    patches = patches - patches.mean(axis=1, keepdims=True)
+    norms = np.sqrt(np.einsum("ij,ij->i", patches, patches))
+    # A flat patch has no pattern to compare: it scores 0
+    patches[norms < FLAT_PATCH_NORM] = 0.0
+    patches /= np.maximum(norms, FLAT_PATCH_NORM)[:, None]
+    return patches[pieceXs] @ patches.T
+
+
 def _MatchPiece(rgb: np.ndarray) -> tuple[int, int, float]:
     """Match tile interiors without depending on the changing outline shape."""
     gray = _Gray(rgb)
@@ -97,17 +109,17 @@ def _MatchPiece(rgb: np.ndarray) -> tuple[int, int, float]:
     separation = round(100 * scale)
     bestScore, pieceX, gapX = 0.0, 0, 0
     for y in range(round(10 * scale), gray.shape[0] - size, step):
-        for x in range(round(20 * scale), round(65 * scale), step):
-            # Flat patches correlate ambiguously; require some internal edges.
-            if gradient[y:y + size, x:x + size].mean() < 5:
-                continue
-            template = gray[y:y + size, x:x + size]
-            band = gray[y:y + size, x + separation:]
-            scores = cv2.matchTemplate(band, template, cv2.TM_CCOEFF_NORMED)[0]
-            offset = int(np.argmax(scores))
-            score = float(scores[offset])
+        # Flat patches correlate ambiguously; require some internal edges.
+        pieceXs = [x for x in range(round(20 * scale), round(65 * scale), step)
+                   if gradient[y:y + size, x:x + size].mean() >= 5]
+        if not pieceXs:
+            continue
+        for x, scores in zip(pieceXs, _PatchScores(gray[y:y + size], pieceXs, size)):
+            firstGap = x + separation
+            offset = int(np.argmax(scores[firstGap:]))
+            score = float(scores[firstGap + offset])
             if score > bestScore:
-                bestScore, pieceX, gapX = score, x, x + separation + offset
+                bestScore, pieceX, gapX = score, x, firstGap + offset
     return pieceX, gapX, bestScore
 
 

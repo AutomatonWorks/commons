@@ -8,7 +8,6 @@ dependencies = [
     "automaton-gui>=0.1.1",
     "yorha>=0.1.2",
     "numpy>=2.3",
-    "opencv-python>=4.10",
     # screen grabs of worker.Capture
     "mss>=10.2",
     # the OCR backend for systems without Windows.Media.Ocr
