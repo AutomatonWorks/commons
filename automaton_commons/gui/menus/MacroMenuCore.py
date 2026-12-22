@@ -49,6 +49,8 @@ class MacroMenuCore:
 
     # true to show the account / preset stage / skip picker row above the sections
     PresetRow = False
+    # false to leave the Account switcher button out of that row, for a game whose login cannot switch accounts
+    AccountSwitcher = True
 
     @classmethod
     def Sections(cls) -> list[dict]:
@@ -122,7 +124,8 @@ class MacroMenuCore:
 
     @classmethod
     def _Payload(cls) -> dict:
-        return {"sections": cls._SectionsJson(), "preset_row": bool(cls.PresetRow), "config": configBlock()}
+        return {"sections": cls._SectionsJson(), "preset_row": bool(cls.PresetRow),
+                "account_switcher": bool(cls.AccountSwitcher), "config": configBlock()}
 
     @classmethod
     def _SectionsJson(cls) -> list[dict]:

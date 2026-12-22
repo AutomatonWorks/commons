@@ -5,6 +5,7 @@ import pytest
 if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
+from automaton_commons.gui.menus import MacroMenuCore as MacroMenuCoreModule
 from automaton_commons.gui.menus.MacroMenuCore import MacroMenuCore
 
 
@@ -28,6 +29,14 @@ def test_BalancedSectionEvensOutItsShownButtons(shown, rows):
     section = _Menu(shown, 9)._SectionsJson()[0]
     assert section["rows"] == rows
     assert len(section["items"]) == shown
+
+
+def test_AGameCanLeaveTheAccountSwitcherOut(monkeypatch):
+    monkeypatch.setattr(MacroMenuCoreModule, "configBlock", dict)
+    menu = _Menu(1, 1)
+    assert menu._Payload()["account_switcher"] is True
+    menu.AccountSwitcher = False
+    assert menu._Payload()["account_switcher"] is False
 
 
 def test_PortraitsAndTooltipReachThePayload():
