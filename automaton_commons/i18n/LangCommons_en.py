@@ -44,6 +44,7 @@ class LangCommons_en:
         'gui.general_settings.launch_resolution.help': 'Resolution the game starts at.',
         'gui.general_settings.launch_display.label': 'Launch display',
         'gui.general_settings.launch_display.help': 'Monitor the game starts on.',
+        'gui.general_settings.launch_display.missing': 'Saved monitor (not connected)',
         'gui.general_settings.launch_borderless.label': 'Borderless window',
         'gui.general_settings.launch_borderless.help': 'Start the game as a window without borders instead of fullscreen.',
         'gui.general_settings.overlay_enabled.label': 'Show status overlay',
