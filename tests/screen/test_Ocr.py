@@ -1,6 +1,7 @@
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -76,6 +77,21 @@ def test_BothBackendsFindAPhrasePaddleDetectsAsSeparateBoxes(backend):
     bgr = LoadImageBgr(str(ERRANDS_CROP)).astype(np.uint8)
     result = backend.Recognize(bgr)
     assert result.FindString("Try 1 coffee").text == "Try 1 coffee"
+
+
+# Real reads of the Hollow Zero "Remove" buttons (area 1860x430 at scale 2): the same button read level and at 4.6 degrees.
+@pytest.mark.parametrize(("angle", "centerX", "centerY"), [(None, 344, 204), (0.0, 344, 204), (4.6, 330, 334)])
+def test_WordsComeBackWhereTheyAreWhenWindowsDetectsATiltedText(monkeypatch, angle, centerX, centerY):
+    rect = SimpleNamespace(x=centerX - 80, y=centerY - 20, width=160, height=40)
+    line = SimpleNamespace(text="Remove", words=[SimpleNamespace(text="Remove", bounding_rect=rect)])
+
+    async def Read(engine, bitmap):
+        return SimpleNamespace(text="Remove", text_angle=angle, lines=[line])
+
+    monkeypatch.setattr(WindowsOcrBackend, "_Read", staticmethod(Read))
+    word = WindowsOcrBackend.Recognize(np.zeros((860, 3720, 3), dtype=np.uint8)).words[0]
+    assert abs((word.x + (word.w // 2)) - 344) <= 10
+    assert abs((word.y + (word.h // 2)) - 204) <= 10
 
 
 @pytest.mark.skipif((SCREENSHOT_LIBRARY == "") or (not SCREENSHOT.exists()), reason="screenshot library not available")

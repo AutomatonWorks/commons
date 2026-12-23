@@ -8,6 +8,7 @@ read wait.
 from __future__ import annotations
 
 import asyncio
+import math
 import threading
 
 import numpy as np
@@ -62,7 +63,9 @@ class WindowsOcrBackend:
         with cls._Lock(key):
             engine = cls._GetEngine(key)
             output = asyncio.run(cls._Read(engine, bitmap))
-        lines = [Line(line.text, [Word(word.text, cls._Rect(word.bounding_rect)) for word in line.words])
+        height, width = image.shape[:2]
+        angle = output.text_angle or 0
+        lines = [Line(line.text, [Word(word.text, cls._Rect(word.bounding_rect, angle, width, height)) for word in line.words])
                  for line in output.lines]
         return Result(lines, output.text)
 
@@ -83,6 +86,13 @@ class WindowsOcrBackend:
         return SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.BGRA8, width, height,
                                                       BitmapAlphaMode.PREMULTIPLIED)
 
+    # Windows gives the rects in the image turned by the text angle it detected, which italics can fool:
+    # the word's centre is turned back around the image's.
     @staticmethod
-    def _Rect(rect) -> Rect:
-        return Rect(int(rect.x), int(rect.y), int(rect.width), int(rect.height))
+    def _Rect(rect, angle: float, imageWidth: int, imageHeight: int) -> Rect:
+        radians = math.radians(angle)
+        dx = rect.x + (rect.width / 2) - (imageWidth / 2)
+        dy = rect.y + (rect.height / 2) - (imageHeight / 2)
+        centerX = (imageWidth / 2) + (dx * math.cos(radians)) - (dy * math.sin(radians))
+        centerY = (imageHeight / 2) + (dx * math.sin(radians)) + (dy * math.cos(radians))
+        return Rect(int(centerX - (rect.width / 2)), int(centerY - (rect.height / 2)), int(rect.width), int(rect.height))
