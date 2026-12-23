@@ -3,7 +3,7 @@
 The GUI lives on the Qt thread (automaton_gui.app.GuiHost). A request posts its Message there and
 blocks the calling thread until the window answers through its reply callback; on the macro thread
 that wait still honours stop and pause. Replies are dicts: the window's data plus "type".
-Notifications the GUI sends on its own (settings_saved, lock_action, macro_refresh, perf) go to the
+Notifications the GUI sends on its own (settings_saved, lock_action, macro_refresh, macro_accounts, perf) go to the
 callbacks in `on_notify`, run on a worker thread so the GUI never waits on macro-side work.
 """
 

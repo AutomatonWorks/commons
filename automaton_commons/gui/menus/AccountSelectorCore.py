@@ -1,7 +1,7 @@
 """AccountSelectorCore: the window that lists the saved accounts and switches to the one picked.
 
-Opened by AccountSelectorHK and the Account switcher button next to the macro menu's account dropdown. From the login prompt the pick logs straight
-in; in game it logs out first.
+Opened by AccountSelectorHK, and over the macro menu by the Account switcher button next to its account dropdown (see
+MacroMenuCore). From the login prompt the pick logs straight in; in game it logs out first.
 
 @host AccountDetails: the game's fn(slot) -> {"lines": [[label, value]], "image": path, "caption": [line, line]}
 describing what that account's runs are set to, or None when the game has nothing to show.
@@ -73,7 +73,10 @@ class AccountSelectorCore:
             cls._showing = False
         if GuiBridge.JsonStr(reply, "type") != "account_chosen":
             return
-        slot = GuiBridge.JsonNum(reply, "slot")
+        cls.SwitchTo(GuiBridge.JsonNum(reply, "slot"))
+
+    @classmethod
+    def SwitchTo(cls, slot: int) -> None:
         Logger.Log(f"Account chosen in the selector: {slot}", LogLevel.DEBUG)
         login = LauncherCore.LoginManager
         StatusOverlay.RunMacro(login.SwitchLabel(slot), lambda: login.SwitchToAccount(slot))

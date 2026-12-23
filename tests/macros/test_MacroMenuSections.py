@@ -5,7 +5,9 @@ import pytest
 if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
+from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.gui.menus import MacroMenuCore as MacroMenuCoreModule
+from automaton_commons.gui.menus.AccountSelectorCore import AccountSelectorCore
 from automaton_commons.gui.menus.MacroMenuCore import MacroMenuCore
 
 
@@ -37,6 +39,34 @@ def test_AGameCanLeaveTheAccountSwitcherOut(monkeypatch):
     assert menu._Payload()["account_switcher"] is True
     menu.AccountSwitcher = False
     assert menu._Payload()["account_switcher"] is False
+
+
+def _ShowReplying(monkeypatch, reply) -> list[int]:
+    switched = []
+    monkeypatch.setattr(MacroMenuCoreModule, "configBlock", dict)
+    monkeypatch.setattr(GuiBridge, "OnNotify", {})
+    monkeypatch.setattr(GuiBridge, "IsConnected", classmethod(lambda cls: True))
+    monkeypatch.setattr(GuiBridge, "RequestWhileShown", classmethod(lambda cls, type_, data=None: reply))
+    monkeypatch.setattr(AccountSelectorCore, "SwitchTo", classmethod(lambda cls, slot: switched.append(slot)))
+    _Menu(1, 1).Show()
+    return switched
+
+
+def test_AnAccountPickedOverTheMenuIsSwitchedTo(monkeypatch):
+    assert _ShowReplying(monkeypatch, {"type": "account_chosen", "slot": 0}) == [0]
+
+
+def test_ClosingTheMenuSwitchesNothing(monkeypatch):
+    assert _ShowReplying(monkeypatch, {"type": "gui_closed", "which": "macro"}) == []
+
+
+def test_TheOpenMenuGetsTheAccountsItAsksFor(monkeypatch):
+    sent = []
+    _ShowReplying(monkeypatch, "")
+    monkeypatch.setattr(AccountSelectorCore, "Payload", classmethod(lambda cls: {"accounts": []}))
+    monkeypatch.setattr(GuiBridge, "Send", classmethod(lambda cls, type_, data=None: sent.append((type_, data))))
+    GuiBridge.OnNotify["macro_accounts"]({})
+    assert sent == [("macro_accounts", {"accounts": []})]
 
 
 def test_PortraitsAndTooltipReachThePayload():

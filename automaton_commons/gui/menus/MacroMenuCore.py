@@ -37,10 +37,6 @@ def _BalancedRows(count: int, maxPerRow: int) -> list[int]:
     return ([base + 1] * extra) + ([base] * (rowCount - extra))
 
 
-# the GUI's Account switcher button next to the account dropdown; not a macro of the game
-ACCOUNT_SWITCHER_ID = "account_switcher"
-
-
 class MacroMenuCore:
 
     _showing = False
@@ -82,7 +78,7 @@ class MacroMenuCore:
         return cls._Label(item) if (item is not None) else id_
 
     # Open the macro menu (blocking) and run whatever the user picks.
-    # Any macro_chosen reply runs the macro right away; any other reply = dismissed.
+    # A macro_chosen reply runs the macro right away, account_chosen switches to that account; any other = dismissed.
     @classmethod
     def Show(cls) -> None:
         if not GuiBridge.IsConnected():
@@ -104,23 +100,35 @@ class MacroMenuCore:
             if "macro_refresh" not in GuiBridge.OnNotify:
                 GuiBridge.OnNotify["macro_refresh"] = lambda data: GuiBridge.Send(
                     "macro_sections", {"sections": cls._SectionsJson(), "config": configBlock()})
+            if "macro_accounts" not in GuiBridge.OnNotify:
+                GuiBridge.OnNotify["macro_accounts"] = lambda data: cls._SendAccounts()
             payload = cls._Payload()
             reply = GuiBridge.RequestWhileShown("show_macro", payload)
         finally:
             cls._showing = False
 
-        if GuiBridge.JsonStr(reply, "type") != "macro_chosen":
+        kind = GuiBridge.JsonStr(reply, "type")
+        if kind == "account_chosen":
+            cls._AccountSelector().SwitchTo(GuiBridge.JsonNum(reply, "slot"))
+            return
+        if kind != "macro_chosen":
             return
         id_ = GuiBridge.JsonStr(reply, "id")
         Logger.Log("Macro chosen: " + id_, LogLevel.DEBUG)
-        if id_ == ACCOUNT_SWITCHER_ID:
-            # AccountSelectorCore reaches the menu through LauncherCore
-            from automaton_commons.gui.menus.AccountSelectorCore import AccountSelectorCore
-            AccountSelectorCore.Show()
-            return
         cls._Start(id_, True)
 
     # ---- internals ------------------------------------------------------------
+
+    @staticmethod
+    def _AccountSelector():
+        # AccountSelectorCore reaches the menu through LauncherCore
+        from automaton_commons.gui.menus.AccountSelectorCore import AccountSelectorCore
+        return AccountSelectorCore
+
+    # The open menu shows the account switcher over itself
+    @classmethod
+    def _SendAccounts(cls) -> None:
+        GuiBridge.Send("macro_accounts", cls._AccountSelector().Payload())
 
     @classmethod
     def _Payload(cls) -> dict:
