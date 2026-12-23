@@ -64,6 +64,12 @@ class LangCommons_en:
         'gui.new_team.later': 'Ask me later',
         'gui.new_team.save': 'Save',
 
+        'gui.roster.newest': 'Order: newest first',
+        'gui.roster.by_name': 'Order: A to Z',
+        'gui.roster.rank': '{rank} rank',
+        'gui.roster.enable_all': 'Enable all',
+        'gui.roster.disable_all': 'Disable all',
+        'gui.roster.count': '{count} of {total} enabled',
         'gui.team_settings.title': 'Team settings',
         'gui.team_settings.account': 'Account',
         'gui.team_settings.have': 'Enable',
