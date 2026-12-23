@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -23,6 +24,12 @@ RESULT_POLLS = 25
 RESULT_POLL_SECONDS = 0.1
 READY_POLLS = 50
 STABLE_FRAMES = 3
+# press to release, picked at random for each drag
+DRAG_SECONDS = (0.5, 1.5)
+REFRESH_CLICK_SECONDS = 0.2
+# still time after the press and before the release, inside the drag's total
+DRAG_HOLD_SECONDS = 0.1
+DRAG_FRAME_MS = 8
 
 
 @dataclass
@@ -70,7 +77,7 @@ DEFAULT_GEOMETRY = SlidePuzzleGeometry()
 
 # --- capture / input injection --------------------------------------------------
 Grab = Callable[[int, int, int, int], np.ndarray]   # x, y, w, h -> HxWx3 uint8
-DragTo = Callable[[int, int, int, int], None]       # x0, y0, x1, y1
+DragTo = Callable[[int, int, int, int, float], None]   # x0, y0, x1, y1, seconds from press to release
 
 
 # --- image helpers --------------------------------------------------------------
@@ -214,7 +221,8 @@ def SolveSlidePuzzle(
 
         if attempt + 1 < attempts:
             wait(1.0)
-            drag(*geometry.refreshIcon, *geometry.refreshIcon)  # Request a fresh puzzle.
+            # Request a fresh puzzle.
+            drag(*geometry.refreshIcon, *geometry.refreshIcon, REFRESH_CLICK_SECONDS)
             wait(1.0)
 
     return result
@@ -225,7 +233,32 @@ def _HumanDrag(drag: DragTo, trackY: int, x0: int, x1: int, rng: np.random.Gener
     if x0 == x1:
         return
     jitteredY = trackY + int(rng.normal(0, 1.5))
-    drag(x0, jitteredY, x1, jitteredY)
+    drag(x0, jitteredY, x1, jitteredY, float(rng.uniform(*DRAG_SECONDS)))
+
+
+def _EaseInOut(progress: float) -> float:
+    return (1 - math.cos(math.pi * min(1.0, max(0.0, progress)))) / 2
+
+
+def _DragMouse(x0: int, y0: int, x1: int, y1: int, seconds: float) -> None:
+    from yorha import MouseClick, MouseMove, Sleep
+
+    MouseMove(x0, y0, 0)
+    MouseClick("left", downOrUp="D")
+    try:
+        pressed = time.perf_counter()
+        Sleep(round(DRAG_HOLD_SECONDS * 1000))
+        glideStart = time.perf_counter()
+        glideSeconds = (pressed + seconds - DRAG_HOLD_SECONDS) - glideStart
+        # Placed by the clock, so a late Sleep does not stretch the drag
+        while (elapsed := time.perf_counter() - glideStart) < glideSeconds:
+            eased = _EaseInOut(elapsed / glideSeconds)
+            MouseMove(round(x0 + ((x1 - x0) * eased)), round(y0 + ((y1 - y0) * eased)), 0)
+            Sleep(DRAG_FRAME_MS)
+        MouseMove(x1, y1, 0)
+        Sleep(max(0, round((pressed + seconds - time.perf_counter()) * 1000)))
+    finally:
+        MouseClick("left", downOrUp="U")
 
 
 def SolveCurrentSlidePuzzle(*, attempts: int = 3,
@@ -233,7 +266,7 @@ def SolveCurrentSlidePuzzle(*, attempts: int = 3,
     """Solve the puzzle using the active game window and native input helpers."""
     from automaton_commons.screen.capture.ScreenSnapshot import ScreenSnapshot
     from automaton_commons.screen.window.GameFocus import GameWindow, KeepGameInFront
-    from yorha import MouseClick, MouseMove, Sleep, WinActive, WinGetClientPos
+    from yorha import Sleep, WinActive, WinGetClientPos
 
     window = GameWindow()
     if not window:
@@ -245,18 +278,11 @@ def SolveCurrentSlidePuzzle(*, attempts: int = 3,
     def Capture(x: int, y: int, width: int, height: int) -> np.ndarray:
         return ScreenSnapshot.AreaPixels(x, y, width, height)[:, :, 2::-1]
 
-    def Drag(x0: int, y0: int, x1: int, y1: int) -> None:
+    def Drag(x0: int, y0: int, x1: int, y1: int, seconds: float) -> None:
         KeepGameInFront()
         if not WinActive(window):
             raise OSError("Game must be active before dragging the puzzle")
-        MouseMove(x0, y0, 0)
-        MouseClick("left", downOrUp="D")
-        try:
-            Sleep(100)
-            MouseMove(x1, y1, 15)
-            Sleep(100)
-        finally:
-            MouseClick("left", downOrUp="U")
+        _DragMouse(x0, y0, x1, y1, seconds)
 
     return SolveSlidePuzzle(Capture, Drag, attempts=attempts, rng=rng, geometry=geometry,
                             wait=lambda seconds: Sleep(round(seconds * 1000)))

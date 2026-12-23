@@ -1,7 +1,9 @@
 from unittest.mock import Mock
 
 import numpy as np
+import pytest
 
+import yorha
 from automaton_commons.utils.login import SlidePuzzle as puzzle
 
 
@@ -33,6 +35,38 @@ def test_WaitsForPopupAndStableArtwork(monkeypatch):
     assert result.state == "passed"
     assert len(dragged) == 1
     assert result.thumbTo == 1722
+
+
+def test_EveryDragTakesARandomTimeWithinItsRange():
+    seconds = []
+    rng = np.random.default_rng(1)
+    for _ in range(200):
+        puzzle._HumanDrag(lambda *args: seconds.append(args[4]), 900, 1522, 1722, rng)
+
+    assert min(seconds) >= 0.5
+    assert max(seconds) <= 1.5
+    assert (max(seconds) - min(seconds)) > 0.8
+
+
+@pytest.mark.parametrize("seconds", [0.5, 1.5])
+def test_TheDragEasesInAndOutAndReleasesOnTime(monkeypatch, seconds):
+    clock = [0.0]
+    moves = []
+    buttons = []
+    monkeypatch.setattr(puzzle.time, "perf_counter", lambda: clock[0])
+    monkeypatch.setattr(yorha, "Sleep", lambda ms: clock.__setitem__(0, clock[0] + (ms / 1000)))
+    monkeypatch.setattr(yorha, "MouseMove", lambda x, y, speed: moves.append(x))
+    monkeypatch.setattr(yorha, "MouseClick", lambda button, downOrUp: buttons.append((downOrUp, clock[0])))
+
+    puzzle._DragMouse(1500, 900, 1900, 900, seconds)
+
+    steps = np.diff(moves)
+    middle = len(steps) // 2
+    assert (moves[0], moves[-1]) == (1500, 1900)
+    assert np.all(steps >= 0)
+    assert steps[middle] > (3 * max(steps[2], steps[-3]))
+    assert [kind for kind, _ in buttons] == ["D", "U"]
+    assert buttons[1][1] == pytest.approx(seconds, abs=0.01)
 
 
 def test_FindsTheGapThatRepeatsThePiece():
