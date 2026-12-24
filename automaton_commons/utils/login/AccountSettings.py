@@ -48,6 +48,14 @@ class AccountSettings:
     def IsDefined(num) -> bool:
         return AccountSettings.Read("mail", "", num) != ""
 
+    # What the user calls the account; an unnamed one goes by its number.
+    @staticmethod
+    def DisplayName(num) -> str:
+        from automaton_commons.i18n.Locale import Locale
+
+        name = str(AccountSettings.Read("AccountName", "", num))
+        return name if (name != "") else Locale.Get("login.account_n").replace("{n}", str(num))
+
     @staticmethod
     def Write(value, key: str) -> None:
         Sleep(15)

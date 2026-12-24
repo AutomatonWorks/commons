@@ -54,6 +54,13 @@ def test_PrepareImageScalesAndPadsToFortyPixels():
     assert int(image.max()) == 0  # red 200 has luminance 60, under the threshold
 
 
+def test_PrepareImageKeepsOnlyTheTextsGreyWhateverIsBehind():
+    pixels = np.zeros((1, 5, 4), dtype=np.uint8)
+    pixels[0, :, :3] = [(102, 102, 102), (108, 96, 102), (255, 255, 255), (102, 102, 140), (0, 0, 0)]
+    image = OCR.PrepareImage(pixels, 0, 0, 5, 1, {"only": (102, 6)})
+    assert image[0, :5].tolist() == [[0] * 3, [0] * 3, [255] * 3, [255] * 3, [255] * 3]
+
+
 def test_PrepareImageStretchesByNearestNeighbourLikeOpencv():
     pixels = np.zeros((1, 4, 4), dtype=np.uint8)
     pixels[0, :, 0] = [10, 20, 30, 40]

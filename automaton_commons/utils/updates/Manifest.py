@@ -10,6 +10,7 @@ import os
 import sys
 
 from automaton_commons.remote import RemoteApi, RemoteSchema
+from automaton_commons.remote.AccountLaunch import AccountLaunch
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
@@ -31,6 +32,7 @@ class Manifest:
             # the manager checks its latest release for a newer version
             "release_repo": FileHelperModule.App.releaseRepo,
             "launch_modes": launchOptions.ManifestJson(),
+            "account_modes": AccountLaunch.Modes(),
             "macros": macroMenu.ManifestJson(),
             "locks": lockClass.CatalogJson(),
             "remote_settings": RemoteSchema.ManifestJson(),

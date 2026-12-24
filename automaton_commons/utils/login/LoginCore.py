@@ -8,10 +8,16 @@ or "" when the game has no such popup (the step is then skipped).
 
 from __future__ import annotations
 
+import re
+
 from automaton_commons.gui.overlay.OverlayNotice import OverlayNotice
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import SendKey
+from automaton_commons.remote import LoginGate
+from automaton_commons.remote.RemoteProtocol import Refused
+from automaton_commons.remote.RemoteRuns import HALTED_BY_LOGIN_LIMIT, RemoteRuns
+from automaton_commons.screen.capture.LibOCR import LibOCR
 from automaton_commons.screen.input.GameInput import Send, SendText
 from automaton_commons.screen.navigation.ScreenNav import IsInScreen
 from automaton_commons.utils.config.IniFile import IniRead
@@ -30,6 +36,18 @@ def _SetNumLockState(on: bool) -> None:
         Send("{NumLock}")
 
 
+# The game refuses every login for a while: trying again only makes it last longer.
+class LoginLimited(Refused):
+    ERROR = "login_limit"
+    TEXT_KEY = "login.account_check.login_limit"
+
+    def __init__(self) -> None:
+        super().__init__(self.ERROR, Locale.Get(self.TEXT_KEY))
+
+    def __str__(self) -> str:
+        return self.detail
+
+
 class LoginCore:
     LOGIN_RETRY_MS = 60000
     LOGIN_SCREEN_MS = 60000
@@ -38,6 +56,14 @@ class LoginCore:
     WORLD_POPUP_MS = 1500
     RELOAD_ESC_MS = 400
     EMAIL_SETTLE_MS = 150
+
+    # The area of the notice that says there were too many requests, None in a game without a known one. The text
+    # scrolls through it, so any part of it counts.
+    LOGIN_NOTICE = None
+    LOGIN_LIMIT = re.compile(r"too\s*many\s*req|many\s*requests|refresh\s*the\s*page", re.IGNORECASE)
+
+    # The slot a targeted run is logging into, None for the active account.
+    loginSlot: str | None = None
 
     @classmethod
     def GoToLoginScreen(cls) -> None:
@@ -90,6 +116,8 @@ class LoginCore:
             Logger.Log(f"No saved credentials for account {num}. Skipping login.", LogLevel.ERROR)
             return False
 
+        if cls.loginSlot is not None:
+            LoginGate.Pass()
         cls.FocusEmailField()
         # focusing a field selects its text: clear whatever was typed in it before
         SendKey("Delete")
@@ -106,6 +134,7 @@ class LoginCore:
             cls.ClickStartGame()
             if cls.WaitLoginProgress(cls.START_RETRY_MS) or (not cls.IsShown(cls.LoginBox(), 300)):
                 break
+            cls.StopIfLoginLimited()
             Logger.Log("Login dialog still open after pressing Start game, clicking again", LogLevel.VERBOSE)
         return True
 
@@ -130,6 +159,10 @@ class LoginCore:
             return False
         cls.OnLoginScreen()
         return True
+
+    @classmethod
+    def _SlotToLogInto(cls):
+        return AccountSettings.GetActive() if (cls.loginSlot is None) else cls.loginSlot
 
     @classmethod
     def _ContinueLogin(cls, triedCredentials: bool) -> bool:
@@ -161,7 +194,7 @@ class LoginCore:
 
             if (not triedCredentials) and cls.IsShown(cls.LoginBox(), 50):
                 triedCredentials = True
-                if not cls.LogIntoAccount(AccountSettings.GetActive()):
+                if not cls.LogIntoAccount(cls._SlotToLogInto()):
                     return False
                 StatusOverlay.Step(Locale.Get("login.step.logging_into_game"))
                 continue
@@ -169,6 +202,7 @@ class LoginCore:
             # The world may have loaded since the poll; a click now would land as an attack.
             if cls.IsInGame(1):
                 return True
+            cls.StopIfLoginLimited()
             cls.AdvanceLogin()
             cls.AcceptUpdateNotice()
             cls.DismissEventPopup()
@@ -180,6 +214,14 @@ class LoginCore:
         progress = AnyOf(*[pixels for pixels in candidates if not isinstance(pixels, str)])
         progress.Wait(timeout, 0, False)
         return progress.matched
+
+    @classmethod
+    def StopIfLoginLimited(cls) -> None:
+        if not cls.IsLoginLimited():
+            return
+        Logger.Log("The game refuses logins: too many requests", LogLevel.ERROR)
+        RemoteRuns.MarkHalted(HALTED_BY_LOGIN_LIMIT)
+        raise LoginLimited()
 
     @staticmethod
     def ExitIfGameClosed() -> None:
@@ -204,20 +246,31 @@ class LoginCore:
 
     @staticmethod
     def SwitchLabel(num) -> str:
-        name = AccountSettings.Read("AccountName", "", num)
-        if name == "":
-            name = Locale.Get("login.account_n").replace("{n}", str(num))
-        return Locale.Get("login.switch_label").replace("{name}", name)
+        return Locale.Get("login.switch_label").replace("{name}", AccountSettings.DisplayName(num))
+
+    @classmethod
+    def _LoginSlot(cls, num) -> bool:
+        if not cls.LogIntoAccount(num):
+            return False
+        StatusOverlay.Step(cls.SwitchLabel(num))
+        _SetNumLockState(True)
+        return cls._ContinueLogin(True)
 
     @classmethod
     def SwitchAccount(cls, num) -> None:
         StatusOverlay.Step(cls.SwitchLabel(num))
         AccountSettings.SetActive(num)
-        if not cls.LogIntoAccount(num):
-            return
-        StatusOverlay.Step(cls.SwitchLabel(num))
-        _SetNumLockState(True)
-        cls._ContinueLogin(True)
+        cls._LoginSlot(num)
+
+    @classmethod
+    def SwitchForRun(cls, account: str) -> bool:
+        """Only AccountLaunch commits the active slot after reading the resulting in-game UID."""
+        if not AccountSettings.IsDefined(account) or not Secrets.Reveal(AccountSettings.Read("passwd", "", account)):
+            return False
+        StatusOverlay.Step(cls.SwitchLabel(account))
+        if not cls.IsShown(cls.LoginBox(), 500):
+            cls.ExitGame()
+        return cls._LoginSlot(account)
 
     # The account selector's pick: from the login form it logs straight in, from anywhere else it logs out first.
     @classmethod
@@ -353,6 +406,14 @@ class LoginCore:
     @classmethod
     def MaintenancePopup(cls):
         return ""
+
+    # True while the login screen says there were too many requests.
+    @classmethod
+    def IsLoginLimited(cls) -> bool:
+        if cls.LOGIN_NOTICE is None:
+            return False
+        result = LibOCR.FromArea(cls.LOGIN_NOTICE, 2)
+        return bool(result) and (cls.LOGIN_LIMIT.search(result.text) is not None)
 
     # Optional steps, empty by default.
     @classmethod

@@ -14,7 +14,7 @@ from automaton_commons.remote import RemoteSchema  # noqa: E402
 from automaton_commons.remote.RemoteSettings import RemoteSettings  # noqa: E402
 from automaton_gui.screens.settings.schema.SettingsSchema import ChoiceSetting, Group  # noqa: E402
 
-IDENTITY_KEYS = ["AccountName", "mail", "passwd", "Server"]
+IDENTITY_KEYS = ["AccountName", "mail", "passwd", "uid", "Server"]
 
 
 def _WithServer(strings):

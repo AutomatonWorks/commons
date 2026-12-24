@@ -108,7 +108,8 @@ class OCR:
     @staticmethod
     def PrepareImage(pixels: np.ndarray, x: int, y: int, w: int, h: int, options: dict) -> np.ndarray:
         """The BGR image the engine reads: the client-area crop at (x, y, w, h), stretched by `scale` with
-        nearest-neighbour sampling (COLORONCOLOR), at least 40x40, then grayscale / monochrome / invertcolors."""
+        nearest-neighbour sampling (COLORONCOLOR), at least 40x40, then grayscale / only / monochrome /
+        invertcolors. `only` (grey, tolerance) keeps text of one flat grey as black on white, whatever is behind it."""
         scale = options.get("scale", 1)
         crop = np.zeros((max(h, 1), max(w, 1), 3), dtype=np.uint8)
         x1, y1 = max(x, 0), max(y, 0)
@@ -129,6 +130,12 @@ class OCR:
         if options.get("grayscale"):
             gray = ((300 * red) + (590 * green) + (110 * blue)) >> 10
             image = np.stack([gray, gray, gray], axis=2)
+            blue, green, red = image[:, :, 0], image[:, :, 1], image[:, :, 2]
+        only = options.get("only")
+        if only:
+            grey, tolerance = only
+            isText = np.abs(image - grey).max(axis=2) <= tolerance
+            image = np.where(isText[:, :, None], 0, 255).repeat(3, axis=2)
             blue, green, red = image[:, :, 0], image[:, :, 1], image[:, :, 2]
         threshold = options.get("monochrome", 0)
         if threshold:

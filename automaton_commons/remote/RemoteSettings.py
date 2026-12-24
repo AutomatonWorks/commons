@@ -21,6 +21,7 @@ import time
 from collections.abc import Callable
 
 from automaton_commons.remote import RemoteSchema
+from automaton_commons.remote.AccountLaunch import AccountLaunch
 from automaton_commons.remote.RemoteFields import InvalidValue
 from automaton_commons.remote.RemoteProtocol import CheckRequest, Refused
 from automaton_commons.utils.config.IniFile import IniApply, IniReadSection, IniReadSectionNames
@@ -92,7 +93,10 @@ class RemoteSettings:
                 continue
             name = cls._Values(section).get(Game.Module().ACCOUNT_NAME_KEY.casefold(), "").strip()
             fallback = T(RemoteSchema.Strings(), "remote_settings.account_number", "Account {number}", number=number)
-            accounts.append({"id": number, "name": name or fallback})
+            entry = {"id": number, "name": name or fallback}
+            if AccountLaunch.adapter is not None:
+                entry["canLogin"] = AccountLaunch.Ready(number)
+            accounts.append(entry)
         return accounts
 
     # The accounts file's section of an account id the manager sent; unknown_account when there is none.

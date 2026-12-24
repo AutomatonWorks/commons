@@ -19,6 +19,7 @@ from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.launch.GameLaunch import GameLaunch
 from automaton_commons.utils.launch.LaunchDisplay import LaunchDisplay
 from automaton_commons.utils.launch.ModsToggle import ModsToggle
+from automaton_commons.utils.login.LoginCore import LoginLimited
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
 from yorha import ProcessExist, TargetError
@@ -126,6 +127,9 @@ class LauncherCore:
         try:
             if cls.EnterGame():
                 return True
+        except LoginLimited as limited:
+            cls.EndRunWithError(str(limited))
+            return False
         except Exception as e:
             Logger.Log(str(e), LogLevel.ERROR)
             Logger.Log(traceback.format_exc(), LogLevel.ERROR)

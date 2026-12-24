@@ -23,8 +23,13 @@ Games with launch modes that need a stage (LaunchOption.needs_stage) also get th
 
 from __future__ import annotations
 
+from functools import partial
+
+from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import ActivateGame
+from automaton_commons.remote.AccountLaunch import AccountLaunch
+from automaton_commons.remote.RemoteProtocol import Refused
 from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.updates.AppUpdater import AppUpdater
 from automaton_commons.utils.config.IniFile import IniRead
@@ -72,7 +77,13 @@ class LaunchFlow:
                 RemoteRuns.RefuseCommandLine(commandLineRun, commandLineRun.refusal)
                 return
             target = commandLineRun.target
-            fn = (lambda: cls.RunRemote(target)) if (commandLineRun.kind == "launch") else (lambda: cls.RunRemoteMacro(target))
+            account = commandLineRun.account
+            if commandLineRun.kind == "macro":
+                fn = partial(cls.RunRemoteMacro, target)
+            elif account is not None:
+                fn = partial(cls.RunRemoteOnAccount, account, target)
+            else:
+                fn = partial(cls.RunRemote, target)
             RemoteRuns.RunFromCommandLine(commandLineRun, fn)
             return
         remoteMacro = IniRead(CONF_FILE, _General(), "remoteMacro", "")
@@ -121,6 +132,23 @@ class LaunchFlow:
         LauncherCoreModule.GlobalReport.Clear()
         run = cls.cfg["run"]
         run(launchMode, True)
+
+    # One macro for the check and the run: Stop, the overlay and the game's focus work during the login, and nothing
+    # else can start in between.
+    @classmethod
+    def RunRemoteOnAccount(cls, account: str, mode: str) -> None:
+        StatusOverlay.RunMacro(LaunchOption.BUTTONS[mode]["label"], lambda: cls._RunOnAccount(account, mode))
+
+    @classmethod
+    def _RunOnAccount(cls, account: str, mode: str) -> None:
+        try:
+            AccountLaunch.Ensure(account, mode)
+        except Refused as refused:
+            LauncherCoreModule.GlobalReport.Clear()
+            LauncherSuites.EndRunWithError(Locale.Get(f"login.account_check.{refused.error}"))
+            return
+        RemoteRuns.MarkAccountVerified()
+        cls.RunRemote(mode)
 
     @staticmethod
     def RunRemoteMacro(macroId: str) -> None:

@@ -11,7 +11,7 @@ from RemoteRunFixtures import PICK, Launch, Macro  # noqa: E402
 
 PICK_ARG = "typeId=3,stageId=12,amount=160,espresso=0"
 
-from automaton_commons.remote import RemoteApi, RemotePipe  # noqa: E402
+from automaton_commons.remote import RemoteApi, RemotePipe, Uninterruptible  # noqa: E402
 from automaton_commons.remote.RemoteRuns import RemoteRuns, RunStart  # noqa: E402
 
 
@@ -54,6 +54,51 @@ def test_AnEndScreenAlreadyWrittenIsNeverReplaced(runs):
     runs.WaitIdle()
     lastEnd = RemoteRuns.Status()["lastEnd"]
     assert (lastEnd["runId"], lastEnd["status"]) == ("run-9", "completed")
+
+
+def _Stop(runId: str = "run-1") -> dict:
+    return RemoteApi.Handle({"v": 1, "op": "stop", "runId": runId})
+
+
+def test_TheManagersStopEndsItsRunAndOnlyIts(runs):
+    runs.release = threading.Event()
+    Launch("dailies")
+    assert _Stop("another-run") == {"ok": True, "stopped": False, "busy": None}
+    assert runs.stops == 0
+    assert _Stop() == {"ok": True, "stopped": True, "busy": None}
+    runs.WaitIdle()
+    assert runs.stops == 1
+    assert "haltedBy" not in RemoteRuns.Status()["run"]
+
+
+def test_AStopWaitsForTheFightItFinds(runs):
+    runs.release = threading.Event()
+    Launch("dailies")
+    with Uninterruptible.Uninterruptible("Combat"):
+        assert _Stop() == {"ok": True, "stopped": True, "busy": "Combat"}
+        assert runs.stops == 0
+        assert Uninterruptible.IsHeld()
+    assert _Stop() == {"ok": True, "stopped": True, "busy": None}
+    assert runs.stops == 1
+
+
+def test_AHaltedRunSaysWhoHaltedItAndTheNextOneStartsClean(runs):
+    runs.release = threading.Event()
+    Launch("dailies")
+    RemoteRuns.MarkHalted("login_limit")
+    RemoteRuns.MarkHalted("user")
+    assert RemoteRuns.IsHalted()
+    runs.release.set()
+    runs.WaitIdle()
+    assert RemoteRuns.Status()["run"]["haltedBy"] == "login_limit"
+    Launch("dailies", "run-2")
+    runs.WaitIdle()
+    assert not RemoteRuns.IsHalted()
+
+
+def test_HaltingWithoutARunDoesNothing(runs):
+    RemoteRuns.MarkHalted("user")
+    assert RemoteRuns.Status()["run"] is None
 
 
 def test_AMacroIdIsMatchedLikeTheMenuDoes(runs):

@@ -4,11 +4,18 @@
                                                               "macro": "...", "step": "...", "run": {...} | null,
                                                               "lastEnd": {...} | null, "busy": "..." | null}
   {"v": 1, "op": "hold"}                                  -> {"ok": true, "busy": "..." | null}
+  {"v": 1, "op": "stop", "runId": <id>}                   -> {"ok": true, "stopped": true | false, "busy": "..." | null}
+  {"v": 1, "op": "login", "runId": <id>, "allowed": true} -> {"ok": true}
+  {"v": 1, "op": "follow", "runId": <id>}                 -> {"ok": true}
   {"v": 1, "op": "launch", "mode": <key>, "runId": <id>}  -> {"ok": true, "runId": <id>}
   {"v": 1, "op": "macro", "id": <id>, "runId": <id>}      -> {"ok": true, "runId": <id>}
   {"v": 1, "op": "macro", "id": <id>, "runId": <id>, "pick": {"typeId": 3, ...}}   (a macro with a stage picker)
+  launch optionally takes "account": a local slot id, also --remote-account <id> after the run id on the CLI.
+  Only modes in account_modes allow it. The launch callback waits for a verified in-game UID.
   launch and macro take "ignoreLocks": true too: every lock reads as open for that run only (the manager's
   "Run anyway"); nothing in Locks.json changes, and a run that caps something still takes its lock.
+  a launch with an account takes "confirmLogin": true (--remote-confirm-login): with every account logged out, the
+  run waits at the login form ("waitingForLogin" in run) until the login op allows it or not.
   refusals: unknown_mode, unknown_macro, needs_gui, no_pick (detail: the macro), busy (detail: what runs),
             bad_request (detail: the field)
 
@@ -18,9 +25,15 @@ pick     at most 8 keys, each [A-Za-z][A-Za-z0-9]{0,31}, each value a whole numb
          starts remotely only with one.
 
 run      {"id", "kind": "launch" | "macro", "target", "ignoreLocks", "startedAt", "endedAt": null until it is over}
+         A targeted launch adds "account" and "accountVerified": true once the in-game UID matched the slot's.
+         "haltedBy" is there only when the manager must not go on with its queue: "user" (the panic button) or
+         "login_limit" (the game refuses logins for now).
+stop     the manager's Stop: the run ends at once, unless a stretch is open. Then nothing new starts, and the manager
+         asks again until busy is null. stopped is false when the open run is not that one.
 busy     the uninterruptible stretch still open (Uninterruptible), null between stretches.
 hold     past the run time limit: no new stretch starts, the open one ends first; the manager closes the app once busy
          is null. A new run releases it.
+follow   the queue goes on with this same game after that run: its end screen is not opened, only reported.
 lastEnd  the last end screen: {"runId": the run it closed or null, "status": "completed" | "error", "action", "at"}.
          It shows only once its end report is done (ReportDone) or nothing runs any more: the game writes the end
          screen before its report, and a manager acting on it at once (sleep, close) cut the report off.
@@ -42,7 +55,8 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from automaton_commons.remote import Uninterruptible
+from automaton_commons.remote import LoginGate, Uninterruptible
+from automaton_commons.remote.AccountLaunch import AccountLaunch
 from automaton_commons.remote.RemoteProtocol import (
     NAME,
     CheckFlag,
@@ -57,13 +71,20 @@ from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 REQUEST_FIELDS = {
     "status": ({"v", "op"}, set()),
     "hold": ({"v", "op"}, set()),
-    "launch": ({"v", "op", "mode", "runId"}, {"ignoreLocks"}),
+    "stop": ({"v", "op", "runId"}, set()),
+    "login": ({"v", "op", "runId", "allowed"}, set()),
+    "follow": ({"v", "op", "runId"}, set()),
+    "launch": ({"v", "op", "mode", "runId"}, {"ignoreLocks", "account", "confirmLogin"}),
     "macro": ({"v", "op", "id", "runId"}, {"pick", "ignoreLocks"}),
 }
+HALTED_BY_USER = "user"
+HALTED_BY_LOGIN_LIMIT = "login_limit"
 LAUNCH_ARG = "--remote-launch"
 MACRO_ARG = "--remote-macro"
 PICK_ARG = "--remote-pick"
+ACCOUNT_ARG = "--remote-account"
 IGNORE_LOCKS_ARG = "--remote-ignore-locks"
+CONFIRM_LOGIN_ARG = "--remote-confirm-login"
 LAUNCH_MENU = "launch_menu"
 # the argument counts after the program name: flag + target + run id, and the same + --remote-pick + its value
 RUN_ARGS_LENGTH = 3
@@ -83,21 +104,28 @@ class RunStart:
     ignoreLocks: bool = False
     # why a command-line run may not start (the pipe's checks); it still closes, as an error
     refusal: str = ""
+    account: str | None = None
+    confirmLogin: bool = False
 
 
 class RemoteRuns:
-    # set by Configure: start a mode / a macro (blocking, on the calling thread), the known mode keys,
-    # the macros as the manifest lists them, whether a macro runs, and the (macro label, step) being shown
+    # set by Configure: start a mode / a mode on an account / a macro (blocking, on the calling thread), the known mode keys,
+    # the macros as the manifest lists them, whether a macro runs, the (macro label, step) being shown, and what stops
+    # every macro (returns at once)
     _launch: Callable[[str], None] = staticmethod(_Unset)
+    _launchOnAccount: Callable[[str, str], None] = staticmethod(_Unset)
     _macro: Callable[[str], None] = staticmethod(_Unset)
     _modes: Callable[[], list[str]] = staticmethod(_Unset)
     _macros: Callable[[], list[dict]] = staticmethod(_Unset)
     _userMacro: Callable[[], bool] = staticmethod(_Unset)
     _progress: Callable[[], tuple[str, str]] = staticmethod(_Unset)
+    _stopMacros: Callable[[], None] = staticmethod(_Unset)
     _lock = threading.RLock()
     _run: dict | None = None
     # the open run's pick, kept apart from _run: Status hands _run to the manager
     _pick: dict | None = None
+    # the run the queue follows with another one on this same game (the follow op), "" without one
+    _followedRunId = ""
     _dispatching = False
     _lastEnd: dict | None = None
     # the end screen written but not shown yet: its report is still to come
@@ -105,19 +133,22 @@ class RemoteRuns:
     _commandLineTaken = False
 
     @classmethod
-    def Configure(cls, launch, macro, modes, macros, userMacro, progress) -> None:
+    def Configure(cls, launch, launchOnAccount, macro, modes, macros, userMacro, progress, stopMacros) -> None:
         cls._launch = staticmethod(launch)
+        cls._launchOnAccount = staticmethod(launchOnAccount)
         cls._macro = staticmethod(macro)
         cls._modes = staticmethod(modes)
         cls._macros = staticmethod(macros)
         cls._userMacro = staticmethod(userMacro)
         cls._progress = staticmethod(progress)
+        cls._stopMacros = staticmethod(stopMacros)
 
     @classmethod
     def Reset(cls) -> None:
         with cls._lock:
             cls._run = None
             cls._pick = None
+            cls._followedRunId = ""
             cls._dispatching = False
             cls._lastEnd = None
             cls._pendingEnd = None
@@ -133,10 +164,26 @@ class RemoteRuns:
             if op == "hold":
                 return {"ok": True, "busy": Uninterruptible.Hold()}
             runId = CheckName(request, "runId")
+            if op == "stop":
+                return cls._Stop(runId)
+            if op == "login":
+                LoginGate.Answer(runId, CheckFlag(request, "allowed"))
+                return {"ok": True}
+            if op == "follow":
+                with cls._lock:
+                    cls._followedRunId = runId
+                return {"ok": True}
             ignoreLocks = CheckFlag(request, "ignoreLocks")
             if op == "launch":
                 mode = cls._KnownMode(CheckName(request, "mode"))
-                cls._Start(RunStart("launch", mode, runId, None, ignoreLocks), lambda: cls._launch(mode))
+                account = CheckName(request, "account") if "account" in request else None
+                start = RunStart("launch", mode, runId, ignoreLocks=ignoreLocks, account=account,
+                                 confirmLogin=CheckFlag(request, "confirmLogin"))
+                if account is None:
+                    cls._Start(start, lambda: cls._launch(mode))
+                else:
+                    AccountLaunch.Check(account, mode)
+                    cls._Start(start, lambda: cls._launchOnAccount(account, mode))
             else:
                 macroId = CheckName(request, "id")
                 pick = CheckPick(request["pick"]) if ("pick" in request) else None
@@ -145,6 +192,19 @@ class RemoteRuns:
             return {"ok": True, "runId": runId}
         except Refused as refused:
             return {"ok": False, "error": refused.error, "detail": refused.detail}
+
+    @classmethod
+    def _Stop(cls, runId: str) -> dict:
+        with cls._lock:
+            cls._CloseIfOver()
+            isOpen = cls._RunIsOpen() and (cls._run["id"] == runId)
+        busy = Uninterruptible.Busy() if isOpen else None
+        if busy is not None:
+            Uninterruptible.Hold()
+        elif isOpen:
+            Logger.Log(f"The manager stopped the remote run {runId}", LogLevel.INFO)
+            cls._stopMacros()
+        return {"ok": True, "stopped": isOpen, "busy": busy}
 
     @classmethod
     def Status(cls) -> dict:
@@ -156,6 +216,8 @@ class RemoteRuns:
                 # a run that ended without its report (an error path) still shows its end screen
                 cls._PublishEnd()
             run = None if (cls._run is None) else dict(cls._run)
+            if (run is not None) and LoginGate.IsWaiting(run["id"]):
+                run["waitingForLogin"] = True
             lastEnd = None if (cls._lastEnd is None) else dict(cls._lastEnd)
         return {"ok": True, "state": "running" if running else "idle", "macro": label, "step": step,
                 "run": run, "lastEnd": lastEnd, "busy": Uninterruptible.Busy()}
@@ -210,6 +272,8 @@ class RemoteRuns:
         try:
             if start.kind == "launch":
                 cls._KnownMode(start.target)
+                if start.account is not None:
+                    AccountLaunch.Check(start.account, start.target)
             else:
                 start = dataclasses.replace(start, target=cls._RemoteMacro(start.target, start.pick is not None))
         except Refused as refused:
@@ -237,9 +301,9 @@ class RemoteRuns:
                 skip -= 1
             elif arg.lower() in (LAUNCH_ARG, MACRO_ARG):
                 skip = 2
-            elif arg.lower() == PICK_ARG:
+            elif arg.lower() in (PICK_ARG, ACCOUNT_ARG):
                 skip = 1
-            elif arg.lower() != IGNORE_LOCKS_ARG:
+            elif arg.lower() not in (IGNORE_LOCKS_ARG, CONFIRM_LOGIN_ARG):
                 kept.append(arg)
         return kept
 
@@ -250,12 +314,46 @@ class RemoteRuns:
             cls._Begin(start)
         cls._Dispatch(fn)
 
+    # The targeted run's in-game UID matched its slot's.
+    @classmethod
+    def MarkAccountVerified(cls) -> None:
+        with cls._lock:
+            if cls._RunIsOpen() and ("account" in cls._run):
+                cls._run["accountVerified"] = True
+
     # True while a run the manager started is open: its report must not sit above the next game of the queue.
     @classmethod
     def IsRemoteRun(cls) -> bool:
         with cls._lock:
             cls._CloseIfOver()
             return cls._RunIsOpen()
+
+    # True while the open run is one the queue goes on from with this same game: its end screen would only be in the way.
+    @classmethod
+    def IsFollowed(cls) -> bool:
+        with cls._lock:
+            cls._CloseIfOver()
+            return cls._RunIsOpen() and (cls._run["id"] == cls._followedRunId)
+
+    # The open run ends here and so must the manager's queue; without a remote run it does nothing.
+    @classmethod
+    def MarkHalted(cls, haltedBy: str) -> None:
+        with cls._lock:
+            cls._CloseIfOver()
+            if cls._RunIsOpen():
+                cls._run.setdefault("haltedBy", haltedBy)
+
+    @classmethod
+    def IsHalted(cls) -> bool:
+        with cls._lock:
+            return (cls._run is not None) and ("haltedBy" in cls._run)
+
+    # The slot the open run was asked to play on, None without one.
+    @classmethod
+    def TargetAccount(cls) -> str | None:
+        with cls._lock:
+            cls._CloseIfOver()
+            return cls._run.get("account") if cls._RunIsOpen() else None
 
     # True while the open run is one the manager started with "Run anyway": LockCore reads every lock as open.
     @classmethod
@@ -270,12 +368,18 @@ class RemoteRuns:
         ignoreLocks = args[-1].lower() == IGNORE_LOCKS_ARG
         if ignoreLocks:
             args = args[:-1]
+        confirmLogin = args[-1].lower() == CONFIRM_LOGIN_ARG
+        if confirmLogin:
+            args = args[:-1]
         if len(args) not in (RUN_ARGS_LENGTH, RUN_WITH_PICK_ARGS_LENGTH):
             raise Refused("bad_request", "arguments")
         if not (NAME.fullmatch(args[1]) and NAME.fullmatch(args[2])):
             raise Refused("bad_request", "arguments")
         pick = None
         if len(args) == RUN_WITH_PICK_ARGS_LENGTH:
+            if (kind == "launch") and (args[3].lower() == ACCOUNT_ARG):
+                return RunStart(kind, args[1], args[2], ignoreLocks=ignoreLocks, account=args[4],
+                                confirmLogin=confirmLogin)
             if (kind != "macro") or (args[3].lower() != PICK_ARG):
                 raise Refused("bad_request", "arguments")
             pick = ParsePick(args[4])
@@ -313,8 +417,12 @@ class RemoteRuns:
     def _Begin(cls, start: RunStart) -> None:
         cls._run = {"id": start.runId, "kind": start.kind, "target": start.target, "ignoreLocks": start.ignoreLocks,
                     "startedAt": time.time(), "endedAt": None}
+        if start.account is not None:
+            cls._run["account"] = start.account
+            cls._run["accountVerified"] = False
         cls._pick = start.pick
         cls._dispatching = True
+        LoginGate.Arm(start.runId if start.confirmLogin else "")
         Uninterruptible.Release()
         Logger.Log(f"Remote run {start.runId}: {start.kind} {start.target}"
                    + (", locks ignored" if start.ignoreLocks else ""), LogLevel.INFO)

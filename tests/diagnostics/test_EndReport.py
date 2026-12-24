@@ -6,12 +6,14 @@ import pytest
 if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
-from RemoteRunFixtures import Macro
+from RemoteRunFixtures import Launch, Macro
 
 from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.i18n.Locale import Locale
+from automaton_commons.remote.AccountLaunch import AccountLaunch
 from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.utils.config.SettingsCache import SettingsCache
+from automaton_commons.utils.login.AccountSettings import AccountSettings
 from automaton_commons.utils.reporting.ReportCore import ReportCore
 
 
@@ -29,6 +31,24 @@ def test_AManagerRunShowsItsReportBeforeItsEndScreenGoesOut(runs, monkeypatch):
 
     assert endSeenByTheReport == [None]
     assert RemoteRuns.Status()["lastEnd"]["status"] == "completed"
+
+
+@pytest.mark.parametrize(("target", "shownName"), [("4", "Alt"), (None, "Main")])
+def test_AReportNamesTheAccountItsRunWasFor(runs, monkeypatch, target, shownName):
+    names = {"0": "Main", "4": "Alt"}
+    shown = []
+    monkeypatch.setattr(AccountLaunch, "Check", classmethod(lambda cls, account, mode: ""))
+    monkeypatch.setattr(AccountSettings, "GetActive", staticmethod(lambda: 0))
+    monkeypatch.setattr(AccountSettings, "DisplayName", staticmethod(lambda num: names[str(num)]))
+    monkeypatch.setattr(SettingsCache, "Read", classmethod(lambda cls, *args: "1"))
+    monkeypatch.setattr(ReportCore, "Payload", lambda self: {})
+    monkeypatch.setattr(GuiBridge, "Report", classmethod(lambda cls, payload, text: shown.append(payload["account"])))
+    runs.release = threading.Event()
+    assert Launch("dailies", **({} if (target is None) else {"account": target}))["ok"] is True
+
+    ReportCore().EndReport()
+
+    assert shown == [shownName]
 
 
 def _ShownReports(monkeypatch) -> list:

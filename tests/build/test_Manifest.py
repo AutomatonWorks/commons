@@ -42,7 +42,7 @@ def test_ManifestListsModesMacrosLocksAndRemoteSettings(monkeypatch):
     built = Manifest.Manifest.Build(LaunchOptions, MacroMenu, Lock)
 
     assert list(built) == ["manifest_version", "app", "app_version", "commons_version", "release_repo", "launch_modes",
-                           "macros", "locks", "remote_settings", "remote_api"]
+                           "account_modes", "macros", "locks", "remote_settings", "remote_api"]
     assert built["manifest_version"] == 5
     assert (built["app"], built["app_version"], built["commons_version"]) == (App.name, "3.3.62", "1.91")
     assert built["release_repo"] == App.releaseRepo
@@ -52,7 +52,7 @@ def test_ManifestListsModesMacrosLocksAndRemoteSettings(monkeypatch):
     assert [f["key"] for f in built["remote_settings"]["groups"][0]["fields"]] == ["fast"]
     assert built["remote_api"]["protocol"] == 1
     assert built["remote_api"]["pipe"].endswith(f"AutomatonWorks.{App.name}.remote")
-    assert set(built["remote_api"]["ops"]) == {"accounts", "schema", "read", "write", "locks", "status", "hold", "launch", "macro"}
+    assert set(built["remote_api"]["ops"]) == {"accounts", "schema", "read", "write", "locks", "status", "hold", "stop", "login", "follow", "launch", "macro"}
 
 
 def test_ExportWritesTheBuiltManifestAtomically(monkeypatch, tmp_path):

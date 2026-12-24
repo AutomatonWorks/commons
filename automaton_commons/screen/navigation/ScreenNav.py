@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from automaton_commons.screen.window.GameWake import GameWake
 from automaton_commons.utils.diagnostics import Logger as LoggerModule
 from yorha import Navigation
 from yorha.Navigation import (
@@ -29,6 +30,24 @@ from yorha.Navigation import (
     WaitSettled as WaitSettled,
 )
 
+# a slow screen also takes a few Esc presses, so the game is not taken for deaf before this many
+ESC_PRESSES_BEFORE_WAKE = 3
+
+
+# A SendKey that wakes the game up again after every `presses` presses that led nowhere.
+def _SendKeyWaking(presses: int):
+    from automaton_commons.LibCommon import SendKey
+    sent = 0
+
+    def Send(*args, **kwargs):
+        nonlocal sent
+        if (sent > 0) and ((sent % presses) == 0):
+            GameWake.Wake()
+        sent += 1
+        return SendKey(*args, **kwargs)
+
+    return Send
+
 
 def IsInScreen(pixels, delay: int = 1250, variation: int = 0, log=None):
     if log is None:
@@ -37,11 +56,10 @@ def IsInScreen(pixels, delay: int = 1250, variation: int = 0, log=None):
 
 
 def BackToScreen(pixels, loops=10, delay=500, sleepMs=400, overshoot="", reopenKey="", variation=0):
-    from automaton_commons.LibCommon import SendKey
-    return Navigation.BackToScreen(pixels, loops, delay, sleepMs, overshoot, reopenKey, variation, sendKey=SendKey)
+    return Navigation.BackToScreen(pixels, loops, delay, sleepMs, overshoot, reopenKey, variation,
+                                   sendKey=_SendKeyWaking(ESC_PRESSES_BEFORE_WAKE))
 
 
 def OpenByKey(key, pixels, from_, timeout=5000, checkMs=50, fromMs=50, settleMs=0, variation=0, attempts=3):
-    from automaton_commons.LibCommon import SendKey
     return Navigation.OpenByKey(key, pixels, from_, timeout, checkMs, fromMs, settleMs, variation, attempts,
-                                sendKey=SendKey)
+                                sendKey=_SendKeyWaking(1))

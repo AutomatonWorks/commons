@@ -8,6 +8,7 @@ and keyboard alone for a moment, so nothing is pulled forward while they work in
 from __future__ import annotations
 
 from automaton_commons.screen.capture.LibScreen import _GameWinTitle
+from automaton_commons.screen.window.GameWake import GameWake
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.lifecycle.GameWatcher import GameWatcher
 from yorha import (
@@ -42,10 +43,14 @@ def KeepGameInFront() -> None:
     if GameWatcher.GameClosed():
         raise MacroStopped()
     title = _GameWinTitle()
-    if (not title) or WinActive(title):
+    if not title:
         return
-    if not _WaitForIdleUser(title):
-        return
+    if (not WinActive(title)) and _WaitForIdleUser(title):
+        _Reactivate(title)
+    GameWake.Check()
+
+
+def _Reactivate(title: str) -> None:
     Logger.Log("Game not active, reactivating.", LogLevel.VERBOSE)
     try:
         WinActivate(title)

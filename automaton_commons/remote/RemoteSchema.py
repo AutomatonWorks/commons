@@ -1,7 +1,7 @@
 """RemoteSchema: which account settings the manager may read and write, and how the manifest describes them.
 
 Only the game's account form is offered, never the general, hotkey or dev settings. From that form only
-bools, numbers and choices go out, and never the account's identity or login (name, mail, password, server).
+bools, numbers and choices go out, and never the account's identity or login (name, mail, password, UID, server).
 The teams and the preset stage are added when the game has them, the preset stage with the game's PresetFields beside
 it. A group goes on the manager tab its SettingGroup names (its shown name, "" = General). The teams' groups go on a
 Teams tab: the default team first in a group with no title, then one group per team whose "I have it" switch is the
@@ -30,7 +30,7 @@ from automaton_gui.screens.settings.schema.SettingsSchema import BoolSetting, Ch
 
 SCHEMA_VERSION = 1
 # never offered, whatever type the game gives them
-IDENTITY_KEYS = {"accountname", "mail", "passwd", "server"}
+IDENTITY_KEYS = {"accountname", "mail", "passwd", "uid", "server"}
 REMOTE_TYPES = {SettingType.BOOL, SettingType.NUMBER, SettingType.CHOICE}
 
 # @host: the game's account form, (strings) -> list[SettingGroup], assigned by the game's main.

@@ -156,6 +156,7 @@ class ReportCore:
         if errorText != "":
             errorJson = {"summary": errorSummary, "text": errorText}
 
+        isRemoteRun = RemoteRuns.IsRemoteRun()
         return {
             "title": Locale.Get("report.title"),
             "header": header,
@@ -163,7 +164,9 @@ class ReportCore:
             "error": errorJson,
             "log_file": FileHelper.GetLogFileLocation(),
             "strings": GuiBridge.Strings(),
-            "on_top": not RemoteRuns.IsRemoteRun(),
+            # a halted queue starts no other game: its report is the warning
+            "on_top": (not isRemoteRun) or RemoteRuns.IsHalted(),
+            "keeps_app_open": not isRemoteRun,
         }
 
     @staticmethod
@@ -187,11 +190,19 @@ class ReportCore:
         endMessage = self.Dump()
         Logger.Log("-------EndReport:\n" + endMessage, LogLevel.INFO)
         if forceShow or showReport:
-            payload = self.Payload()
-            GuiBridge.Report(payload, endMessage)
+            GuiBridge.Report({**self.Payload(), "account": self._AccountName()}, endMessage)
         self.Clear()
         self.ended = True
         RemoteRuns.ReportDone()
+
+    # A manager run that could not log into its account still has the previous one as the active account.
+    @staticmethod
+    def _AccountName() -> str:
+        from automaton_commons.remote.RemoteRuns import RemoteRuns
+        from automaton_commons.utils.login.AccountSettings import AccountSettings
+
+        target = RemoteRuns.TargetAccount()
+        return AccountSettings.DisplayName(AccountSettings.GetActive() if (target is None) else target)
 
     # The one way to show an error nothing else caught (startup, macros, hotkeys, timers, any thread): the report
     # screen with its selectable traceback and the copy buttons, even when show_report is off; never a plain

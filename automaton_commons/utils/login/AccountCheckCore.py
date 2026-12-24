@@ -1,0 +1,95 @@
+"""AccountCheckCore: which account is in the game, told by the UID it prints in the bottom right corner. A game's
+AccountCheck sets the attributes below and registers Adapter() as AccountLaunch.adapter."""
+
+import os
+import re
+
+from automaton_commons.remote.AccountLaunch import AccountAdapter
+from automaton_commons.screen.capture.LibOCR import LibOCR
+from automaton_commons.screen.capture.ScreenSnapshot import ScreenSnapshot
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
+from automaton_commons.utils.launch.ModsToggle import ModsToggle
+from automaton_commons.utils.storage.FileHelper import FileHelper
+from yorha import Sleep, TickCount
+
+
+class AccountCheckCore:
+    # the launch modes the manager may start on a chosen account
+    MODES: tuple[str, ...] = ()
+    LAUNCHER = None
+    LOGIN = None
+    UID_AREA = None
+    # LibOCR.Scan transforms, tried in this order until two of them read the same UID
+    TRANSFORMS: tuple[dict, ...] = ()
+
+    # room for ModsToggle's second try, 4 s after a missed key press
+    READ_MS = 10000
+    QUIET_READ_MS = 3000
+    RETRY_MS = 250
+    # the OCR may see a stray mark after the last digit
+    UID = re.compile(r"(?:^|\D)(\d{8,10})\W*$")
+    PICTURE = "uid_unreadable.png"
+
+    @classmethod
+    def Adapter(cls) -> AccountAdapter:
+        return AccountAdapter(cls.MODES, cls.CurrentUid, cls.LOGIN.SwitchForRun)
+
+    @classmethod
+    def CurrentUid(cls) -> str | None:
+        if cls.LAUNCHER.EnterGame():
+            # a mod can hide the UID, and a game this run opened loaded its mods after the macro turned them off
+            ModsToggle.Begin()
+            return cls.ReadUid(cls.READ_MS) or cls._ReadUidInQuietScreen()
+        return "" if cls.LOGIN.IsShown(cls.LOGIN.LoginBox(), 500) else None
+
+    # A game whose UID shows over a dark menu opens it here and returns True.
+    @classmethod
+    def OpenQuietScreen(cls) -> bool:
+        return False
+
+    @classmethod
+    def _ReadUidInQuietScreen(cls) -> str | None:
+        cls._KeepPicture()
+        if not cls.OpenQuietScreen():
+            return None
+        uid = cls.ReadUid(cls.QUIET_READ_MS)
+        Logger.Log(f"UID {'read' if uid else 'not read either'} in the quiet screen", LogLevel.INFO)
+        return uid if cls.LAUNCHER.EnterGame() else None
+
+    # What the reader could not read, next to the log.
+    @classmethod
+    def _KeepPicture(cls) -> None:
+        from PySide6.QtGui import QImage
+
+        area = cls.UID_AREA.Require()
+        frame = ScreenSnapshot.LiveArea(*area.GetTopLeftCoords(), *area.GetBottomRightCoords())
+        path = os.path.join(os.path.dirname(FileHelper.GetLogFileLocation()), cls.PICTURE)
+        QImage(frame.pixels.tobytes(), frame.width, frame.height, frame.width * 4, QImage.Format.Format_RGB32).save(path)
+        Logger.Log(f"No UID read in game, what it looked like: {path}", LogLevel.WARN)
+
+    @classmethod
+    def ReadUid(cls, readMs: int) -> str | None:
+        deadline = TickCount() + readMs
+        while True:
+            uid = cls._ReadOnce()
+            if (uid is not None) or (TickCount() >= deadline):
+                return uid
+            Sleep(cls.RETRY_MS)
+
+    # A misread digit would log a right account out, so two different reads have to agree.
+    @classmethod
+    def _ReadOnce(cls) -> str | None:
+        area = cls.UID_AREA.Require()
+        left, top = area.GetTopLeftCoords()
+        right, bottom = area.GetBottomRightCoords()
+        seen = set()
+        for transform in cls.TRANSFORMS:
+            result = LibOCR.Scan(left, top, right - left, bottom - top, "", (transform,))
+            match = cls.UID.search(re.sub(r"\s", "", result.text)) if result else None
+            if match is None:
+                continue
+            uid = match.group(1)
+            if uid in seen:
+                return uid
+            seen.add(uid)
+        return None

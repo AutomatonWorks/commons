@@ -36,7 +36,7 @@ from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.libs.Ocr import OCR
 from automaton_commons.remote import RemoteApi
-from automaton_commons.remote.RemoteRuns import RemoteRuns
+from automaton_commons.remote.RemoteRuns import HALTED_BY_USER, RemoteRuns
 from automaton_commons.screen.capture.LibScreen import (
     AssertSupportedResolution,
     CloseConsole,
@@ -55,6 +55,7 @@ from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel, levelNu
 from automaton_commons.utils.diagnostics.PerfTimer import PerfTimer
 from automaton_commons.utils.hotkeys.ReloadKeyFocus import ReloadKeyFocus
 from automaton_commons.utils.launch.ModsToggle import ModsToggle
+from automaton_commons.utils.lifecycle import EmergencyStop
 from automaton_commons.utils.lifecycle.GameWatcher import GameWatcher
 from automaton_commons.utils.macros.BasicAutoCore import BasicAutoCore
 from automaton_commons.utils.macros.MacroStack import MacroStack
@@ -68,7 +69,6 @@ from automaton_commons.utils.updates.AppVersion import AppVersion
 from automaton_commons.utils.updates.Manifest import Manifest
 from yorha import (
     ClearHotkeys,
-    ClearMacroTimers,
     HookDropped,
     IsAdmin,
     IsPaused,
@@ -94,8 +94,6 @@ from yorha import (
 
 # The reload hands its key press time (epoch ms) to the new process, so PerfMetrics can time the whole reload.
 EXIT_WATCHDOG_S = 2
-# how long the emergency stop waits for the macro to reach its next wait and end
-STOP_TIMEOUT_MS = 3000
 RELOAD_ENV = "AUTOMATON_RELOAD_AT_MS"
 
 # @host: the game's LaunchOption, MacroMenu and Lock classes, assigned by the game's main.
@@ -321,11 +319,17 @@ class AppBootstrap:
     # process and starts the app again with the same command line, so code changes are picked up.
     @classmethod
     def Reload(cls) -> None:
+        # the panic button stops everything: the manager's queue too, not only the step it is on
+        RemoteRuns.MarkHalted(HALTED_BY_USER)
         if not DevMode.FullReload():
-            threading.Thread(target=cls._EmergencyStop, name="emergency-stop", daemon=True).start()
+            cls._StopEverything()
             return
         Logger.Log("Reload: stopping everything and restarting", LogLevel.INFO)
         cls.Restart()
+
+    @classmethod
+    def _StopEverything(cls) -> None:
+        EmergencyStop.Start(lambda: cls.ToggleManualPause() if cls.manualPause else None)
 
     # Ends this process and starts the app again with the same command line (a full reload, a backup restore).
     @classmethod
@@ -375,27 +379,6 @@ class AppBootstrap:
     @classmethod
     def _Opt(cls, name: str, default):
         return cls.cfg.get(name, default)
-
-    # What ending the process used to do for a reload, without ending it: the macro and its timers stop,
-    # open windows close, keys still held go up and a manual pause ends. The models and windows stay loaded.
-    @classmethod
-    def _EmergencyStop(cls) -> None:
-        started = PerfTimer.Counter()
-        Logger.Log("Reload: stopping every macro", LogLevel.INFO)
-        RequestStop()
-        ClearMacroTimers()
-        GuiBridge.Send("close_windows")
-        stopped = MacroStack.WaitUntilStopped(STOP_TIMEOUT_MS)
-        released = ReleaseHeldInputs()
-        if cls.manualPause:
-            cls.ToggleManualPause()
-        StatusOverlay.FlashReloaded()
-        elapsed = PerfTimer.ToMs(PerfTimer.Counter() - started)
-        if stopped:
-            Logger.Log(f"Reload: stopped in {elapsed} ms, {released} held keys released", LogLevel.INFO)
-        else:
-            Logger.Log(f"Reload: {MacroStack.Label()} still running after {STOP_TIMEOUT_MS} ms, {released} held keys released",
-                       LogLevel.WARN)
 
     # A replacement copy waits for this one: called before anything the two would share.
     @classmethod
@@ -459,9 +442,10 @@ class AppBootstrap:
         from automaton_commons.utils.launch.LaunchFlow import LaunchFlow
 
         RemoteRuns.Configure(
-            launch=LaunchFlow.RunRemote, macro=LaunchFlow.RunRemoteMacro, modes=lambda: list(LaunchOption.BUTTONS),
-            macros=MacroMenu.ManifestJson, userMacro=MacroStack.Active,
+            launch=LaunchFlow.RunRemote, launchOnAccount=LaunchFlow.RunRemoteOnAccount,
+            macro=LaunchFlow.RunRemoteMacro, modes=lambda: list(LaunchOption.BUTTONS), macros=MacroMenu.ManifestJson, userMacro=MacroStack.Active,
             progress=lambda: (MacroStack.Label(), MacroStack.StepText()),
+            stopMacros=AppBootstrap._StopEverything,
         )
 
     # Rerun the app with administrator rights if required.

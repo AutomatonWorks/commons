@@ -29,6 +29,7 @@ class FakeRuns:
         self.userMacro = False
         # what RemoteRuns.TakePick gave the runs that asked for it
         self.picks: list[dict | None] = []
+        self.stops = 0
 
     def _Run(self, kind: str, target: str) -> None:
         self.started.append((kind, target))
@@ -37,6 +38,14 @@ class FakeRuns:
 
     def Launch(self, mode: str) -> None:
         self._Run("launch", mode)
+
+    def LaunchOnAccount(self, account: str, mode: str) -> None:
+        self._Run(f"launch on {account}", mode)
+
+    def StopMacros(self) -> None:
+        self.stops += 1
+        if self.release is not None:
+            self.release.set()
 
     def Macro(self, id_: str) -> None:
         self._Run("macro", id_)
@@ -52,8 +61,8 @@ class FakeRuns:
 def runs(host):  # host: the app identity the run log lines need
     fake = FakeRuns()
     RemoteRuns.Configure(
-        launch=fake.Launch, macro=fake.Macro, modes=lambda: MODES, macros=lambda: MACROS,
-        userMacro=lambda: fake.userMacro, progress=lambda: ("", ""),
+        launch=fake.Launch, launchOnAccount=fake.LaunchOnAccount, macro=fake.Macro, modes=lambda: MODES, macros=lambda: MACROS,
+        userMacro=lambda: fake.userMacro, progress=lambda: ("", ""), stopMacros=fake.StopMacros,
     )
     RemoteRuns.Reset()
     yield fake

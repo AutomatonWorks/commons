@@ -1,10 +1,13 @@
 import sys
+from types import SimpleNamespace
 
 import pytest
 
 if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
+from automaton_commons.i18n.LangCommons_en import LangCommons_en  # noqa: E402
+from automaton_commons.remote.RemoteProtocol import Refused  # noqa: E402
 from automaton_commons.remote.RemoteRuns import RemoteRuns  # noqa: E402
 from automaton_commons.types.LaunchOptionCore import LaunchOptionCore  # noqa: E402
 from automaton_commons.utils.config.IniFile import IniRead, IniWrite  # noqa: E402
@@ -53,6 +56,28 @@ def flow(host, monkeypatch):
     monkeypatch.setattr(LaunchFlow, "cfg", {"run": lambda mode, stageChosen: state["runs"].append((mode, stageChosen))})
     state["conf"] = conf
     return state
+
+
+@pytest.mark.parametrize("refusal", [None, "account_verification_failed"])
+def test_AnAccountRunStartsOnlyOnceItsAccountIsVerified(flow, runs, monkeypatch, refusal):
+    checked, errors = [], []
+
+    def _Ensure(account, mode):
+        checked.append((account, mode, list(flow["runs"])))
+        if refusal:
+            raise Refused(refusal, account)
+
+    monkeypatch.setattr(LaunchFlowModule.AccountLaunch, "Check", lambda account, mode: "123")
+    monkeypatch.setattr(LaunchFlowModule.AccountLaunch, "Ensure", _Ensure)
+    monkeypatch.setattr(LaunchFlowModule.StatusOverlay, "RunMacro", lambda label, fn: fn())
+    monkeypatch.setattr(LaunchFlowModule.Locale, "Get", staticmethod(lambda id_: LangCommons_en.STRINGS[id_]))
+    monkeypatch.setattr(LaunchFlowModule, "LauncherSuites", SimpleNamespace(EndRunWithError=errors.append))
+    monkeypatch.setattr(sys, "argv", ["app.exe", "--remote-launch", "dailies", "run-9", "--remote-account", "4"])
+    LaunchFlow.Decide()
+    assert checked == [("4", "dailies", [])]
+    assert flow["runs"] == ([] if refusal else [("dailies", True)])
+    assert errors == (["Could not log into the chosen account."] if refusal else [])
+    assert RemoteRuns.Status()["run"]["accountVerified"] is (refusal is None)
 
 
 def test_TheConfModeRuns(flow):
