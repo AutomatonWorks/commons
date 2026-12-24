@@ -7,7 +7,7 @@
               (5 buttons at cols 4 -> 3 + 2); replaces rows
   visible     function returning false to leave the button out of the menu (its row shrinks), still in the manifest
   portraits   function returning image paths the menu button shows in a row instead of its label
-  tooltip     hover text for the menu button
+  tooltip     function returning the hover text of the menu button
   gui         true when the macro opens an interactive GUI, so it can't run unattended
   stagePicker "combat" | "interactive" when Ultra has its own stage picker for it
   lock        the lock id the macro checks before it starts (the manager warns before running it, see RemoteLocks);
@@ -157,7 +157,7 @@ class MacroMenuCore:
                 if "portraits" in item:
                     entry["portraits"] = item["portraits"]()
                 if "tooltip" in item:
-                    entry["tooltip"] = item["tooltip"]
+                    entry["tooltip"] = item["tooltip"]()
                 items.append(entry)
             if section.get("balance", False):
                 rows = _BalancedRows(len(items), section["cols"])

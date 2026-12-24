@@ -50,6 +50,15 @@ class LangCommons_en:
         'gui.general_settings.overlay_enabled.label': 'Show status overlay',
         'gui.general_settings.overlay_enabled.help': 'Show the status strip over the game window.',
 
+        'gui.general_settings.team_hover.label': 'Team hover style',
+        'gui.general_settings.team_hover.help': 'How the macro menu highlights the team under the mouse.',
+        'gui.general_settings.team_hover.underline': 'Underline',
+        'gui.general_settings.team_hover.bars': 'One bar per portrait',
+        'gui.general_settings.team_hover.slashes': 'Side slashes',
+        'gui.general_settings.team_hover.spread': 'Portraits spread apart',
+        'gui.general_settings.team_hover.name_plate': 'Name plate',
+        'gui.general_settings.team_hover.corners': 'Two corners',
+
         'gui.tray.macro_menu': 'Macro menu',
 
         'gui.new_team.title': 'New team available',

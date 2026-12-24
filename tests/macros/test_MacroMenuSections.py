@@ -75,7 +75,7 @@ def test_PortraitsAndTooltipReachThePayload():
         def Sections(cls) -> list[dict]:
             return [{"title": "Combat team", "cols": 4, "items": [
                 {"id": "a_b", "label": "A-B", "run": lambda: None, "portraits": lambda: ["a.png", "b.png"],
-                 "tooltip": "A - B"},
+                 "tooltip": lambda: "A - B"},
             ]}]
 
     item = Menu._SectionsJson()[0]["items"][0]
