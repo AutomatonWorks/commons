@@ -251,8 +251,8 @@ def ShowPixelInfo() -> None:
 # Searches a specified area for an exclamation mark
 # startPixel - pixel to start looking for
 # apothem - the "radius" of a square
-# The mark's color is the game's App.exclamationColor.
-def FindExclamation(startPixel, delay: int = 200, apothem: int = 24):
+# The mark's color is the game's App.exclamationColor, unless a screen draws its marks in another `color`.
+def FindExclamation(startPixel, delay: int = 200, apothem: int = 24, color: str | None = None):
     from automaton_commons.types.PixelColorArea import PixelColorArea
     from automaton_commons.types.PixelDef import PixelDef
     Logger.Log(" ---> FindExclamation", LogLevel.DEBUG)
@@ -272,7 +272,8 @@ def FindExclamation(startPixel, delay: int = 200, apothem: int = 24):
         x2, y2 = (coords[0] + apothem), (coords[1] + apothem)
 
     # x1..y2 are already converted to the current screen, so Position.F keeps them from being converted twice
-    scanPixel = PixelColorArea(FileHelperModule.App.exclamationColor, x1, y1, x2, y2, LibScreen.Position.F, ratio, 0, name)
+    markColor = FileHelperModule.App.exclamationColor if (color is None) else color
+    scanPixel = PixelColorArea(markColor, x1, y1, x2, y2, LibScreen.Position.F, ratio, 0, name)
     found = scanPixel.Wait(delay, 0, LoggerModule.LOG_WAIT)
     if found:
         Logger.Log(f"Found exclamation mark at [{found[0]},{found[1]}]", LogLevel.VERBOSE)
