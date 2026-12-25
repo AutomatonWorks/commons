@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QApplication
 from automaton_commons.gui.overlay import OverlayAccountCell
 from automaton_commons.gui.overlay import StatusOverlay as StatusOverlayModule
 from automaton_commons.gui.overlay.OverlayDarken import OverlayDarken
+from automaton_commons.gui.overlay.OverlayMessage import OverlayMessage
 from automaton_commons.gui.overlay.OverlayWindow import OverlayWindow
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n import Locale
@@ -15,7 +16,7 @@ from automaton_commons.screen.resolution.ResolutionWatch import ResolutionWatch
 from automaton_commons.utils.audio.GameAudio import GameAudio
 from automaton_commons.utils.config.IniValidator import IniValidator
 from automaton_commons.utils.diagnostics.DevMode import DevMode
-from automaton_commons.utils.diagnostics.Logger import Logger
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.hotkeys.BossKey import BossKey
 from automaton_commons.utils.launch.ModsToggle import ModsToggle
 from automaton_commons.utils.login.AccountSettings import AccountSettings
@@ -94,6 +95,20 @@ def test_StripTextsAfterStepAndLock(overlay):
     assert overlay._cAccount.value == "Acc 1\n1920x1080 16:9"
     assert overlay._shown is overlay._main
     assert overlay._main.isVisible()
+
+
+def test_WaitingShowsOverLogMessagesUntilItEnds(overlay):
+    OverlayMessage.StartWaiting("Waiting for you")
+    try:
+        OverlayMessage.OnLog("something failed", LogLevel.ERROR)
+        overlay._RefreshNow()
+        assert (overlay._cState.value, overlay._stateColor) == ("WAITING", overlay.COLOR_WARNING)
+        assert overlay._cMessage.value == "Waiting for you"
+    finally:
+        OverlayMessage.StopWaiting()
+    OverlayMessage.ClearAttention()
+    overlay._RefreshNow()
+    assert (overlay._cState.value, overlay._cMessage.value) == ("RUNNING", "")
 
 
 def test_WorkerCallsAreAppliedOnTheQtThread(overlay, monkeypatch):

@@ -451,6 +451,8 @@ class StatusOverlay:
             if TickCount() < cls._reloadedUntil:
                 return [Locale.Get("overlay.state.reloaded"), cls.COLOR_RUNNING]
             return [Locale.Get("overlay.state.idle"), cls.COLOR_IDLE]
+        if OverlayMessage.IsWaiting():
+            return [Locale.Get("overlay.state.waiting"), cls.COLOR_WARNING]
         message = OverlayMessage.Current()
         if message:
             warning = [Locale.Get("overlay.state.warning"), cls.COLOR_WARNING]

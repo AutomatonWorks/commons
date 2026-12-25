@@ -197,6 +197,19 @@ class GuiBridge:
         cls.RequestWhileShown("show_alert", {"title": title, "message": message, "strings": cls.Strings()})
 
     @classmethod
+    def AgentNotice(cls, title: str, heading: str, message: str, image: str = "", suggestionsTitle: str = "",
+                    suggestions: list[dict] | None = None, timeoutMs: int = 0) -> bool:
+        """The rejected-character notice; blocks until it closes, true when timeoutMs (0 = none) closed it."""
+        reply = cls.RequestWhileShown("show_agent_notice", {
+            "title": title, "heading": heading, "message": message, "image": image,
+            "suggestions_title": suggestionsTitle, "suggestions": suggestions or [],
+            "timeout_ms": int(timeoutMs), "strings": cls.Strings(),
+        })
+        if reply == "":
+            return False
+        return int(reply.get("timed_out", 0)) != 0
+
+    @classmethod
     def Report(cls, payload: dict, plainText: str) -> None:
         """The structured end-of-macro report (payload built by ReportCore.payload). Waits until the window is
         open, never until it is closed, so an end action after it (sleep, shutdown) still runs and finds it on

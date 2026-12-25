@@ -3,6 +3,7 @@
   OnLog(message, level)   WARN/ERROR/FATAL logs show for 8 s; ERROR/FATAL also drop the notice card.
   attention(text)          red message that stays 10 minutes, for when a human has to step in.
   ClearAttention()        drops that message once the human is done.
+  StartWaiting(text)      amber message and WAITING state until StopWaiting(), over the logs' messages.
   current()                [text, level] to show now, or "" for none. An unsupported resolution wins over the rest.
 
 Logs come from any thread and the overlay reads on the Qt thread, so the message changes under a lock.
@@ -27,6 +28,7 @@ class OverlayMessage:
     _level = ""
     _tick = 0
     _ttl = 0
+    _waiting = ""
     _lock = threading.Lock()
 
     @classmethod
@@ -53,10 +55,27 @@ class OverlayMessage:
             cls._text = ""
 
     @classmethod
+    def StartWaiting(cls, text: str) -> None:
+        with cls._lock:
+            cls._waiting = text[:cls.MAX_CHARS]
+
+    @classmethod
+    def StopWaiting(cls) -> None:
+        with cls._lock:
+            cls._waiting = ""
+
+    @classmethod
+    def IsWaiting(cls) -> bool:
+        with cls._lock:
+            return cls._waiting != ""
+
+    @classmethod
     def Current(cls):
         if ResolutionWatch.Unsupported != "":
             return [ResolutionWatch.Message(), LogLevel.ERROR]
         with cls._lock:
+            if cls._waiting != "":
+                return [cls._waiting, LogLevel.WARN]
             if (cls._text != "") and ((TickCount() - cls._tick) < cls._ttl):
                 return [cls._text, cls._level]
         return ""

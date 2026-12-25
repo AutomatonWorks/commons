@@ -30,7 +30,7 @@ build-backend = "setuptools.build_meta"
 version = { file = "automaton_commons/VERSION" }
 
 [tool.setuptools.package-data]
-automaton_commons = ["VERSION"]
+automaton_commons = ["VERSION", "utils/audio/sounds/*.wav"]
 
 [dependency-groups]
 dev = [
