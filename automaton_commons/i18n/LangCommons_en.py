@@ -352,6 +352,8 @@ class LangCommons_en:
         'gui.keybinds.tab_controls': 'Automaton controls',
         'gui.keybinds.tab_game': 'Game',
         'gui.keybinds.tab_qol': 'QoL buttons',
+        'gui.keybinds.editing_for': 'Editing keybinds for',
+        'gui.keybinds.section_shared': 'Shared by all accounts',
         'gui.keybinds.section_qol_menus': 'Menus',
         'gui.keybinds.qol_up': 'Up',
         'gui.keybinds.qol_up_help': 'Moves the selection in item grids and side menus.',

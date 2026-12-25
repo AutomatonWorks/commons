@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from automaton_commons.utils.hotkeys.KeyCore import KeyCore
+from automaton_commons.utils.storage.FileHelper import FileHelper
 
 
 class _KeyProperty:
@@ -16,11 +17,9 @@ class _KeyProperty:
 
 
 class QoLKey(KeyCore):
-    cache: dict[str, str] = {}
-
     @staticmethod
-    def Section() -> str:
-        return "QoLKeys"
+    def Sources() -> tuple[tuple[str, str], ...]:
+        return ((FileHelper.GetConfFileLocation(), "QoLKeys"),)
 
     Up = _KeyProperty("qol_up", "w")
     Down = _KeyProperty("qol_down", "s")

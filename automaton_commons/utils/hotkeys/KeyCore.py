@@ -1,50 +1,39 @@
 from __future__ import annotations
 
-import threading
-
-from automaton_commons.utils.config.IniFile import IniRead, IniReadSection
+from automaton_commons.utils.config.IniFile import IniReadSection
 from automaton_commons.utils.config.IniValidator import IniValidator
+from automaton_commons.utils.config.SettingsCache import SettingsCache
+from automaton_commons.utils.login.AccountSettings import AccountSettings
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
 
 
 class KeyCore:
-    cache: dict[str, str] = {}
-    # The hotkey and macro threads both read keys.
-    _lock = threading.Lock()
+    """The game's own keys: the active account's where it changed them, else the ones every account shares."""
 
-    # KeyCore.conf / KeyCore.section were static fields read once the game's constants existed.
+    # The (file, section) pairs the keys are read from; a later one wins.
     @staticmethod
-    def Conf() -> str:
-        return FileHelper.GetConfFileLocation()
+    def Sources() -> tuple[tuple[str, str], ...]:
+        accountSection = FileHelperModule.Ini.Accounts.Section.ACCOUNT + str(AccountSettings.GetActive())
+        return (
+            (FileHelper.GetConfFileLocation(), FileHelperModule.Ini.Config.Section.GAME_KEYS),
+            (FileHelper.GetAccountFileLocation(), accountSection),
+        )
 
-    @staticmethod
-    def Section() -> str:
-        return FileHelperModule.Ini.Config.Section.GAME_KEYS
-
+    # Kept in SettingsCache, so a save or an account switch applies to the very next key sent.
     @classmethod
     def Get(cls, iniKey: str, default):
-        with cls._lock:
-            if iniKey in cls.cache:
-                return cls.cache[iniKey]
+        sources = cls.Sources()
+        saved = SettingsCache.Get(f"keys|{sources}", lambda: cls._Load(sources))
+        return saved.get(iniKey.casefold(), default)
 
-        val = IniValidator.ValidateKey(
-            IniRead(cls.Conf(), cls.Section(), iniKey, default),
-            default,
-        )
-        with cls._lock:
-            cls.cache[iniKey] = val
-        return val
-
-    # Invalid values stay out of the cache, so get applies its own default.
-    # A settings save runs it again, so a changed binding replaces the old one.
-    @classmethod
-    def LoadKeyMap(cls) -> None:
-        with cls._lock:
-            cls.cache.clear()
-        for rawKey, rawValue in IniReadSection(cls.Conf(), cls.Section()).items():
-            key = rawKey.strip()
-            value = rawValue.strip()
-            if IniValidator.ValidateKey(value, "") != "":
-                with cls._lock:
-                    cls.cache[key] = value
+    # Invalid values are left out, so the next source or the default applies.
+    @staticmethod
+    def _Load(sources: tuple[tuple[str, str], ...]) -> dict[str, str]:
+        keys = {}
+        for file, section in sources:
+            for iniKey, rawValue in IniReadSection(file, section).items():
+                value = rawValue.strip()
+                if IniValidator.ValidateKey(value, "") != "":
+                    keys[iniKey.casefold()] = value
+        return keys
