@@ -147,6 +147,10 @@ class LaunchFlow:
             LauncherCoreModule.GlobalReport.Clear()
             LauncherSuites.EndRunWithError(Locale.Get(f"login.account_check.{refused.error}"))
             return
+        except Exception as error:
+            LauncherCoreModule.GlobalReport.Clear()
+            LauncherSuites.EndRunWithException(error)
+            return
         RemoteRuns.MarkAccountVerified()
         cls.RunRemote(mode)
 

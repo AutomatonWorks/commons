@@ -80,6 +80,22 @@ def test_AnAccountRunStartsOnlyOnceItsAccountIsVerified(flow, runs, monkeypatch,
     assert RemoteRuns.Status()["run"]["accountVerified"] is (refusal is None)
 
 
+# An error window would leave the manager waiting for a run nobody ends.
+def test_AnErrorDuringTheAccountLoginEndsTheRun(flow, monkeypatch):
+    ended = []
+    error = RuntimeError("wrong password")
+
+    def _Ensure(account, mode):
+        raise error
+
+    monkeypatch.setattr(LaunchFlowModule.AccountLaunch, "Ensure", _Ensure)
+    monkeypatch.setattr(LaunchFlowModule, "LauncherSuites", SimpleNamespace(EndRunWithException=ended.append))
+    LaunchFlow._RunOnAccount("4", "dailies")
+    assert ended == [error]
+    assert flow["runs"] == []
+    assert flow["reportClears"] == 1
+
+
 def test_TheConfModeRuns(flow):
     IniWrite("dailies", flow["conf"], "General", "launchMode")
     LaunchFlow.Decide()

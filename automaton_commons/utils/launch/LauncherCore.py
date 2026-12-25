@@ -131,11 +131,7 @@ class LauncherCore:
             cls.EndRunWithError(str(limited))
             return False
         except Exception as e:
-            Logger.Log(str(e), LogLevel.ERROR)
-            Logger.Log(traceback.format_exc(), LogLevel.ERROR)
-            GlobalReport.AddError(e)
-            FileHelper.WriteEndStatus("error")
-            GlobalReport.EndReport()
+            cls.EndRunWithException(e)
             return False
         FileHelper.WriteEndStatus("error")
         return False
@@ -221,6 +217,14 @@ class LauncherCore:
     def EndRunWithError(reason: str) -> None:
         Logger.Log(reason, LogLevel.ERROR)
         GlobalReport.AddItem("failed", reason)
+        FileHelper.WriteEndStatus("error")
+        GlobalReport.EndReport()
+
+    @staticmethod
+    def EndRunWithException(error: Exception) -> None:
+        Logger.Log(str(error), LogLevel.ERROR)
+        Logger.Log(traceback.format_exc(), LogLevel.ERROR)
+        GlobalReport.AddError(error)
         FileHelper.WriteEndStatus("error")
         GlobalReport.EndReport()
 
