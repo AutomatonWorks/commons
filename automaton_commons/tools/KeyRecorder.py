@@ -13,12 +13,11 @@ from ctypes import wintypes
 from dataclasses import dataclass
 
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
-from yorha import GetKeyState, SetTimer, TickCount
-from yorha.windows import ToolTip
+from yorha import GetKeyState, SetTimer, TickCount, ToolTip
 
 _LRESULT = ctypes.c_ssize_t
 _WNDPROC = ctypes.WINFUNCTYPE(_LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM) if hasattr(ctypes, "WINFUNCTYPE") else None
-HWND_MESSAGE = -3
+HWND_MESSAGE = wintypes.HWND(-3)
 WM_CLOSE = 0x0010
 
 
