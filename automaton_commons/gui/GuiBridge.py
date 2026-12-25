@@ -198,10 +198,14 @@ class GuiBridge:
 
     @classmethod
     def AgentNotice(cls, title: str, heading: str, message: str, image: str = "", suggestionsTitle: str = "",
-                    suggestions: list[dict] | None = None, timeoutMs: int = 0) -> bool:
-        """The rejected-character notice; blocks until it closes, true when timeoutMs (0 = none) closed it."""
+                    suggestions: list[dict] | None = None, timeoutMs: int = 0, imageMuted: bool = True,
+                    selected: list[dict] | None = None) -> bool:
+        """The rejected-character notice; blocks until it closes, true when timeoutMs (0 = none) closed it.
+        imageMuted greys the portrait out: false when the character itself is fine. selected is for several chosen
+        characters: {name, image, muted} each."""
         reply = cls.RequestWhileShown("show_agent_notice", {
-            "title": title, "heading": heading, "message": message, "image": image,
+            "title": title, "heading": heading, "message": message, "image": image, "image_muted": imageMuted,
+            "selected": selected or [],
             "suggestions_title": suggestionsTitle, "suggestions": suggestions or [],
             "timeout_ms": int(timeoutMs), "strings": cls.Strings(),
         })
