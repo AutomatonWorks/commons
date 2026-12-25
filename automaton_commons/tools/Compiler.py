@@ -47,6 +47,10 @@ NON_WINDOWS_MODULES = ("automaton_commons.libs.OcrRapid", "rapidocr", "onnxrunti
 # Distributions whose import name is not the distribution name
 DISTRIBUTION_MODULES = {"opencv-python": "cv2", "opencv-python-headless": "cv2"}
 UNUSED_STDLIB = ("tkinter", "_tkinter")
+# What the libraries of the downloaded VisionPack import: PyInstaller never sees them, so it cannot find this out
+VISION_PACK_IMPORTS = ("numpy.core.multiarray", "numpy.typing", "argparse", "contextlib", "copy", "ctypes", "enum",
+                       "importlib.metadata", "importlib.util", "linecache", "platform", "socket", "subprocess", "warnings",
+                       "weakref")
 
 # Qt files the widgets never load (paths inside the exe). KeyNames loads the qtbase_*.qm translations, so they stay.
 UNUSED_QT_FILES = (
@@ -74,7 +78,8 @@ UNUSED_QT_FILES = (
 SPEC = """\
 from automaton_commons.tools.Compiler import ShippedOnly
 
-a = Analysis({scripts!r}, pathex={pathex!r}, datas={datas!r}, excludes={excludes!r})
+a = Analysis({scripts!r}, pathex={pathex!r}, datas={datas!r}, excludes={excludes!r},
+             hiddenimports={hiddenImports!r})
 a.binaries = ShippedOnly(a.binaries)
 a.datas = ShippedOnly(a.datas)
 pyz = PYZ(a.pure)
@@ -174,7 +179,7 @@ def _WriteSpec(options: argparse.Namespace, root: Path, game: dict) -> Path:
     spec = build / f"{game['name']}.spec"
     spec.write_text(SPEC.format(
         scripts=[str(launcher)], pathex=[], datas=_DataFiles(packages),
-        excludes=Excludes(root),
+        excludes=Excludes(root), hiddenImports=list(VISION_PACK_IMPORTS),
         name=game["name"], console=options.console, uacAdmin=(not options.noAdmin),
         icon=str(_PackageDir(game["package"]) / ".img" / "game.ico"),
         version=str(_VersionFile(root, build, game)),

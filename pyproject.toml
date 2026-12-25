@@ -87,8 +87,8 @@ good-names = ["_", "tmp_path", "tmp_path_factory", "monkeypatch", "capsys", "cap
     "_fields_", "_pack_", "_anonymous_",
     # package folders keep the AHK folder names
     "automaton_commons", "automaton_gui", "battle", "compendium_tabs", "dailies", "framework", "gui", "hollow_zero",
-    "i18n", "ipc", "keyhints", "login", "preview", "screen", "screens", "stage_select", "suites", "theme", "types",
-    "ui_navigation", "utils", "zzz_automaton",
+    "i18n", "ipc", "keyhints", "login", "pathfinding", "preview", "screen", "screens", "stage_select", "suites", "theme", "types",
+    "ui_navigation", "utils", "vision", "walk", "zzz_automaton",
     # methods that override a library one somewhere keep its name in every class
     "count", "paint", "event", "value", "data", "flags", "geometry",
     # AHK spellings
