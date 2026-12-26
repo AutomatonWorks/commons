@@ -9,6 +9,7 @@ from automaton_commons.screen.capture.LibOCR import LibOCR
 from automaton_commons.screen.capture.ScreenSnapshot import ScreenSnapshot
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.launch.ModsToggle import ModsToggle
+from automaton_commons.utils.login.LastLogin import SavedLogin
 from automaton_commons.utils.storage.FileHelper import FileHelper
 from yorha import Sleep, TickCount
 
@@ -32,7 +33,12 @@ class AccountCheckCore:
 
     @classmethod
     def Adapter(cls) -> AccountAdapter:
-        return AccountAdapter(cls.MODES, cls.CurrentUid, cls.LOGIN.SwitchForRun)
+        return AccountAdapter(cls.MODES, cls.CurrentUid, cls.LOGIN.SwitchForRun, cls.GameLogin)
+
+    # The last account by the files or registry of the closed game, None when they do not tell.
+    @classmethod
+    def GameLogin(cls) -> SavedLogin | None:
+        return None
 
     @classmethod
     def CurrentUid(cls) -> str | None:

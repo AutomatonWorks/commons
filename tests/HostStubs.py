@@ -35,6 +35,9 @@ class Ini:
     class Save:
         NAME = APP_NAME
 
+        class Section:
+            STATE = "State"
+
 
 class ResetRules:
     HOUR = 4

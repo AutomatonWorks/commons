@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from automaton_commons.remote.RemoteProtocol import Refused
+from automaton_commons.utils.login.LastLogin import LastLogin, SavedLogin
 
 
 @dataclass(frozen=True)
@@ -13,6 +14,8 @@ class AccountAdapter:
     # A matching saved login name can avoid reauthentication, but never substitutes for the in-game UID.
     currentUid: Callable[[], str | None]
     switch: Callable[[str], bool]
+    # The last account by the game's own files. Only asked while the game is closed.
+    gameLogin: Callable[[], SavedLogin | None] = lambda: None
 
 
 class AccountLaunch:
@@ -87,6 +90,14 @@ class AccountLaunch:
         cls._Verify(account, expected)
         return True
 
+    # For a closed game: true when it most likely opens on another account and this one can be logged in instead.
+    @classmethod
+    def OpensOnAnother(cls, account: str) -> bool:
+        if (cls.adapter is None) or (not cls.Ready(account)):
+            return False
+        likely = LastLogin.Likely(cls.adapter.gameLogin())
+        return likely not in ("", cls._BoundUid(account))
+
     @classmethod
     def _Verify(cls, account: str, expected: str) -> None:
         from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
@@ -105,4 +116,5 @@ class AccountLaunch:
         uid = cls.adapter.currentUid()
         if uid is None:
             raise Refused("account_unreadable", account)
+        LastLogin.Record(uid)
         return uid

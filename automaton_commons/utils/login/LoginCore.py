@@ -24,6 +24,7 @@ from automaton_commons.utils.config.IniFile import IniRead
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.login.AccountSettings import AccountSettings
 from automaton_commons.utils.login.HumanWait import HumanWait
+from automaton_commons.utils.login.LastLogin import LastLogin
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
 from automaton_gui.config import Secrets
@@ -145,13 +146,32 @@ class LoginCore:
         Sleep(150)
 
     @classmethod
-    def LogIntoGame(cls) -> bool:
+    def LogIntoGame(cls, leaveSaved: bool = False) -> bool:
         StatusOverlay.Step(Locale.Get("login.step.logging_into_game"))
         Logger.Log("+=+=+ LogIntoGame +=+=+", LogLevel.DEBUG)
         Logger.Log("Waiting for the logging screen", LogLevel.VERBOSE)
+        if leaveSaved:
+            cls.LeaveSavedLogin()
         if not cls.BeginLogin():
             return cls.LoginScreenMissing()
         return cls._ContinueLogin(False)
+
+    # Logs the saved account out at the title screen, before its world loads. When that fails the login goes on with
+    # it, and the UID check in game switches.
+    @classmethod
+    def LeaveSavedLogin(cls) -> None:
+        deadline = TickCount() + cls.LOGIN_SCREEN_MS
+        while TickCount() < deadline:
+            Checkpoint()
+            if cls.IsShown(cls.LoginBox(), 50) or (cls.WaitLoginProgress(50) != ""):
+                return
+            if cls.IsInLoginScreen(50):
+                try:
+                    cls.LogOutAccount()
+                except Exception as error:
+                    Logger.Log(f"Could not log out at the title screen: {error}", LogLevel.WARN)
+                return
+            cls.AcceptUpdateNotice()
 
     @classmethod
     def BeginLogin(cls) -> bool:
@@ -254,7 +274,10 @@ class LoginCore:
             return False
         StatusOverlay.Step(cls.SwitchLabel(num))
         _SetNumLockState(True)
-        return cls._ContinueLogin(True)
+        if not cls._ContinueLogin(True):
+            return False
+        LastLogin.Record(AccountSettings.Read("uid", "", num))
+        return True
 
     @classmethod
     def SwitchAccount(cls, num) -> None:

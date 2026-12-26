@@ -19,6 +19,7 @@ from automaton_commons.remote.RemoteProtocol import Refused
 from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.utils.config.IniFile import IniApply
 from automaton_commons.utils.login.AccountSettings import AccountSettings
+from automaton_commons.utils.login.LastLogin import LastLogin
 from automaton_commons.utils.login.LoginCore import LoginCore
 from automaton_commons.utils.storage.FileHelper import FileHelper
 
@@ -58,6 +59,18 @@ def test_LaunchOnlyCommitsTheSlotAfterVerification(remote, monkeypatch, before, 
     assert (refused.value.error if error else "") == error
     assert switches == ([] if before in (None, "123") else ["1"])
     assert committed == ([] if error else [1])
+
+
+@pytest.mark.parametrize("before,after,recorded", [("123", None, "123"), ("456", "123", "123"),
+                                                   ("456", None, "456"), ("", None, None)])
+def test_EveryUidReadInGameIsRecorded(remote, monkeypatch, before, after, recorded):
+    _SaveUids(Account0="456", Account1="123")
+    seen = iter([before, after])
+    _UseAdapter(monkeypatch, lambda: next(seen))
+    with pytest.raises(Refused) if (before != "123") and (after is None) else nullcontext():
+        AccountLaunch.Ensure("1", "dailies")
+    last = LastLogin.Recorded()
+    assert (last and last.uid) == recorded
 
 
 def test_ATargetedLaunchGoesToItsAccountAndIsUnverifiedUntilMarked(runs, remote, monkeypatch):
