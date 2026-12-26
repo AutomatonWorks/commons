@@ -27,6 +27,7 @@ from automaton_commons.utils.config.SettingsCache import SettingsCache
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.diagnostics.PerfTimer import PerfTimer
 from automaton_commons.utils.launch.ModsToggle import ModsToggle
+from automaton_commons.utils.login.LastUsed import LastUsed
 from automaton_commons.utils.reporting.ReportCore import ReportCore
 from yorha import ClearMacroTimers, ClearStop, IsMacroThread, MacroStopped, MarkMacroThread, TickCount
 
@@ -84,8 +85,11 @@ class MacroStack:
     def _RunOnMacroThread(cls, label: str, fn: Callable[[], object], queuedAt: int = 0):
         outerStep = cls._step
         outermost = len(cls._macros) == 0
+        # the account it starts on: a macro that switches accounts records the new one itself
+        usedSlot = None
         if outermost:
             SettingsCache.Invalidate()
+            usedSlot = LastUsed.SlotInGame()
             # a macro that shows no report leaves its items behind, maybe another account's
             GlobalReport.Clear()
         else:
@@ -113,6 +117,8 @@ class MacroStack:
                 cls._lockText = ""
                 OverlayNotice.Dismiss()
                 ModsToggle.End()
+                if usedSlot is not None:
+                    LastUsed.Record(usedSlot)
             else:
                 cls._step = entry.outerStep
         return None

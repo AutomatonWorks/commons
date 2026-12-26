@@ -8,6 +8,7 @@ from yorha.vision import PixelGroup
 
 @pytest.mark.parametrize("first", ["puzzle", "eula"])
 def test_switch_resumes_after_agreement(monkeypatch, first):
+    monkeypatch.setattr(login.LastUsed, "Record", Mock())
     screens = ["form", first, "eula", "title", "world"] if first == "puzzle" else ["form", first, "title", "world"]
     sleeps = []
 

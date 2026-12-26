@@ -25,6 +25,7 @@ from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.login.AccountSettings import AccountSettings
 from automaton_commons.utils.login.HumanWait import HumanWait
 from automaton_commons.utils.login.LastLogin import LastLogin
+from automaton_commons.utils.login.LastUsed import LastUsed
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
 from automaton_gui.config import Secrets
@@ -154,7 +155,12 @@ class LoginCore:
             cls.LeaveSavedLogin()
         if not cls.BeginLogin():
             return cls.LoginScreenMissing()
-        return cls._ContinueLogin(False)
+        if not cls._ContinueLogin(False):
+            return False
+        # a run on a chosen account may still be on another one: AccountLaunch records it once its UID is read
+        if cls.loginSlot is None:
+            LastUsed.Record(AccountSettings.GetActive())
+        return True
 
     # Logs the saved account out at the title screen, before its world loads. When that fails the login goes on with
     # it, and the UID check in game switches.
@@ -277,6 +283,7 @@ class LoginCore:
         if not cls._ContinueLogin(True):
             return False
         LastLogin.Record(AccountSettings.Read("uid", "", num))
+        LastUsed.Record(num)
         return True
 
     @classmethod

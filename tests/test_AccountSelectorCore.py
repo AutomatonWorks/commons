@@ -1,10 +1,13 @@
+from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.gui.menus import AccountSelectorCore as SelectorModule
+from automaton_commons.gui.menus import MacroMenuCore
 from automaton_commons.gui.menus.AccountSelectorCore import AccountSelectorCore, MaskMail
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.utils.config import IniValidator as IniValidatorModule
 from automaton_commons.utils.launch import LauncherCore
 from automaton_commons.utils.login.AccountSettings import AccountSettings
+from automaton_commons.utils.login.LastUsed import LastUsed
 
 SAVED = {
     0: {"mail": "nirvash@example.com", "AccountName": "Nirvash", "Server": "america"},
@@ -37,6 +40,7 @@ def _Setup(monkeypatch, details=None) -> None:
     monkeypatch.setattr(AccountSettings, "GetActive", staticmethod(lambda: 3))
     monkeypatch.setattr(Locale, "Get", staticmethod(lambda key: "account {n}" if (key == "login.account_n") else key))
     monkeypatch.setattr(IniValidatorModule, "ResetRules", _ResetRules)
+    monkeypatch.setattr(LastUsed, "Texts", classmethod(lambda cls, slot: (f"ago {slot}", f"at {slot}")))
     monkeypatch.setattr(SelectorModule, "AccountDetails", details)
 
 
@@ -50,6 +54,7 @@ def test_ListsOnlySavedAccountsAndMarksTheActiveOne(monkeypatch):
     assert accounts[1]["mail"] == "zle******ond@example.com"
     assert [account["server"] for account in accounts] == ["account_selector.server.america",
                                                            "account_selector.server.europe"]
+    assert (accounts[1]["lastUsed"], accounts[1]["lastUsedAt"]) == ("ago 3", "at 3")
     assert accounts[0]["details"] is None
 
 
@@ -71,3 +76,18 @@ def test_GameDetailsAreAddedPerAccount(monkeypatch):
     _Setup(monkeypatch, details=lambda slot: {"lines": [["Slot", str(slot)]]})
     accounts = AccountSelectorCore.Accounts()
     assert accounts[1]["details"] == {"lines": [["Slot", "3"]]}
+
+
+def test_TheSwitcherGetsTheSettingsDataAndTheAccountsAgainWhenItAsks(monkeypatch):
+    _Setup(monkeypatch)
+    asked, sent = [], []
+    monkeypatch.setattr(MacroMenuCore, "configBlock", lambda: {"conf_file": "x.conf"})
+    monkeypatch.setattr(GuiBridge, "OnNotify", {})
+    monkeypatch.setattr(GuiBridge, "IsConnected", staticmethod(lambda: True))
+    monkeypatch.setattr(GuiBridge, "WaitingOnWindow", staticmethod(lambda: False))
+    monkeypatch.setattr(GuiBridge, "RequestWhileShown", staticmethod(lambda kind, data: asked.append((kind, data)) or ""))
+    monkeypatch.setattr(GuiBridge, "Send", staticmethod(lambda kind, data: sent.append((kind, data))))
+    AccountSelectorCore.Show()
+    assert asked == [("show_accounts", {**AccountSelectorCore.Payload(), "config": {"conf_file": "x.conf"}})]
+    GuiBridge.OnNotify["macro_accounts"]({})
+    assert sent == [("macro_accounts", AccountSelectorCore.Payload())]

@@ -101,7 +101,7 @@ class MacroMenuCore:
                 GuiBridge.OnNotify["macro_refresh"] = lambda data: GuiBridge.Send(
                     "macro_sections", {"sections": cls._SectionsJson(), "config": configBlock()})
             if "macro_accounts" not in GuiBridge.OnNotify:
-                GuiBridge.OnNotify["macro_accounts"] = lambda data: cls._SendAccounts()
+                GuiBridge.OnNotify["macro_accounts"] = lambda data: cls._AccountSelector().SendAccounts()
             payload = cls._Payload()
             reply = GuiBridge.RequestWhileShown("show_macro", payload)
         finally:
@@ -124,11 +124,6 @@ class MacroMenuCore:
         # AccountSelectorCore reaches the menu through LauncherCore
         from automaton_commons.gui.menus.AccountSelectorCore import AccountSelectorCore
         return AccountSelectorCore
-
-    # The open menu shows the account switcher over itself
-    @classmethod
-    def _SendAccounts(cls) -> None:
-        GuiBridge.Send("macro_accounts", cls._AccountSelector().Payload())
 
     @classmethod
     def _Payload(cls) -> dict:

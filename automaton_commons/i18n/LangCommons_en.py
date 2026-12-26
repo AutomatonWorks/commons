@@ -3,6 +3,8 @@
 
 class LangCommons_en:
     STRINGS = {
+        'gui.common.on': 'ON',
+        'gui.common.off': 'OFF',
         'gui.about.system': 'System',
         'gui.about.windows': 'Windows',
         'gui.about.run_as': 'Run as',
@@ -123,6 +125,9 @@ class LangCommons_en:
         'account_selector.heading': 'Accounts',
         'account_selector.logged_in': 'Logged in',
         'account_selector.cancel': 'Cancel',
+        'account_selector.last_used': 'last used: {days}d ago',
+        'account_selector.last_used_today': 'last used: today',
+        'account_selector.last_used_at': 'Last used on {date} at {time}',
         'account_selector.server.america': 'NA',
         'account_selector.server.europe': 'EU',
         'account_selector.server.asia': 'Asia',

@@ -20,6 +20,7 @@ from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.utils.config.IniFile import IniApply
 from automaton_commons.utils.login.AccountSettings import AccountSettings
 from automaton_commons.utils.login.LastLogin import LastLogin
+from automaton_commons.utils.login.LastUsed import LastUsed
 from automaton_commons.utils.login.LoginCore import LoginCore
 from automaton_commons.utils.storage.FileHelper import FileHelper
 
@@ -59,6 +60,8 @@ def test_LaunchOnlyCommitsTheSlotAfterVerification(remote, monkeypatch, before, 
     assert (refused.value.error if error else "") == error
     assert switches == ([] if before in (None, "123") else ["1"])
     assert committed == ([] if error else [1])
+    assert (LastUsed.At(1) is not None) == (not error)
+    assert LastUsed.At(0) is None
 
 
 @pytest.mark.parametrize("before,after,recorded", [("123", None, "123"), ("456", "123", "123"),

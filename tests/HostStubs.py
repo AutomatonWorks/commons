@@ -49,9 +49,12 @@ class ResetRules:
 @pytest.fixture(autouse=True)
 def macroReport(monkeypatch):
     """The report every macro starts on, assigned like the game's main does."""
+    from automaton_commons.utils.login.LastUsed import LastUsed
     from automaton_commons.utils.macros import MacroStack
     from automaton_commons.utils.reporting.ReportCore import ReportCore
 
+    # no game is open in a test, whatever runs on this PC
+    monkeypatch.setattr(LastUsed, "SlotInGame", staticmethod(lambda: None))
     report = ReportCore()
     monkeypatch.setattr(MacroStack, "GlobalReport", report)
     return report

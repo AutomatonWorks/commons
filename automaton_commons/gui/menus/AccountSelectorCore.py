@@ -12,6 +12,7 @@ from __future__ import annotations
 import threading
 
 from automaton_commons.gui.GuiBridge import GuiBridge
+from automaton_commons.gui.menus import MacroMenuCore
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import ActivateGame
@@ -19,6 +20,7 @@ from automaton_commons.utils.config.IniValidator import IniValidator
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.launch import LauncherCore
 from automaton_commons.utils.login.AccountSettings import AccountSettings
+from automaton_commons.utils.login.LastUsed import LastUsed
 
 # @host: the game's account details fn (see the module docstring).
 AccountDetails = None
@@ -61,7 +63,9 @@ class AccountSelectorCore:
             GuiBridge.ActivateHostWindow()
             return
         try:
-            reply = GuiBridge.RequestWhileShown("show_accounts", cls.Payload())
+            # the switcher asks again once its Account settings are saved
+            GuiBridge.OnNotify.setdefault("macro_accounts", lambda data: cls.SendAccounts())
+            reply = GuiBridge.RequestWhileShown("show_accounts", {**cls.Payload(), "config": MacroMenuCore.configBlock()})
         finally:
             cls._showing = False
         if GuiBridge.JsonStr(reply, "type") != "account_chosen":
@@ -80,6 +84,10 @@ class AccountSelectorCore:
         StatusOverlay.RunMacro(login.SwitchLabel(slot), Switch)
 
     @classmethod
+    def SendAccounts(cls) -> None:
+        GuiBridge.Send("macro_accounts", cls.Payload())
+
+    @classmethod
     def Payload(cls) -> dict:
         return {"accounts": cls.Accounts(), "strings": {
             "heading": Locale.Get("account_selector.heading"),
@@ -95,11 +103,14 @@ class AccountSelectorCore:
         for slot in range(AccountSettings.MAX_COUNT):
             if not AccountSettings.IsDefined(slot):
                 continue
+            lastUsed, lastUsedAt = LastUsed.Texts(slot)
             accounts.append({
                 "slot": slot,
                 "name": AccountSettings.Read("AccountName", "", slot) or Locale.Get("login.account_n").replace("{n}", str(slot)),
                 "mail": MaskMail(AccountSettings.Read("mail", "", slot)),
                 "server": Locale.Get("account_selector.server." + IniValidator.ValidateServer(AccountSettings.Read("Server", "", slot))),
+                "lastUsed": lastUsed,
+                "lastUsedAt": lastUsedAt,
                 "current": slot == active,
                 "details": AccountDetails(slot) if AccountDetails else None,
             })

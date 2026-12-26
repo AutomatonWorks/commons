@@ -162,6 +162,8 @@ def test_OnlyATitleScreenIsLoggedOutAndAFailureGoesOn(monkeypatch, screen, logsO
     monkeypatch.setattr(LoginCoreModule.StatusOverlay, "Step", lambda _text: None)
     monkeypatch.setattr(LoginCoreModule.Locale, "Get", lambda key: key)
     monkeypatch.setattr(LoginCoreModule.Logger, "Log", lambda *_: None)
+    monkeypatch.setattr(LoginCoreModule.LastUsed, "Record", lambda _slot: None)
+    monkeypatch.setattr(LoginCoreModule.AccountSettings, "GetActive", lambda: 0)
     assert Login.LogIntoGame(True) is True
     assert calls == ((["log out"] if logsOut else []) + ["log in"])
 

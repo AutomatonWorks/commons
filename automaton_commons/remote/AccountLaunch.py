@@ -103,6 +103,7 @@ class AccountLaunch:
         from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
         from automaton_commons.i18n.Locale import Locale
         from automaton_commons.utils.login.AccountSettings import AccountSettings
+        from automaton_commons.utils.login.LastUsed import LastUsed
 
         StatusOverlay.Step(Locale.Get("login.step.checking_account"))
         adapter = cls.adapter
@@ -110,6 +111,7 @@ class AccountLaunch:
         if (current != expected) and ((not adapter.switch(account)) or (cls._ReadableUid(account) != expected)):
             raise Refused("account_verification_failed", account)
         AccountSettings.SetActive(int(account))
+        LastUsed.Record(account)
 
     @classmethod
     def _ReadableUid(cls, account: str) -> str:
