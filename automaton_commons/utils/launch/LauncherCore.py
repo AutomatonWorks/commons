@@ -13,12 +13,15 @@ import traceback
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import ActivateGame
+from automaton_commons.remote.AccountLaunch import AccountLaunch
+from automaton_commons.remote.RemoteProtocol import Refused
 from automaton_commons.screen.navigation.ScreenNav import BackToScreen, IsInScreen, ScreenNavError
 from automaton_commons.utils.config.IniFile import IniRead
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.launch.GameLaunch import GameLaunch
 from automaton_commons.utils.launch.LaunchDisplay import LaunchDisplay
 from automaton_commons.utils.launch.ModsToggle import ModsToggle
+from automaton_commons.utils.login.AccountSettings import AccountSettings
 from automaton_commons.utils.login.LoginCore import LoginLimited
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
@@ -44,6 +47,12 @@ def _LaunchFlow():
 def _Alert(message: str, title: str) -> None:
     from automaton_commons.gui.GuiBridge import GuiBridge
     GuiBridge.Alert(message, title)
+
+
+def _ToastTray(message: str) -> None:
+    tray = _AppBootstrap().tray
+    if tray is not None:
+        tray.messageRequested.emit(FileHelperModule.App.name, message)
 
 
 def _IsRemoteRun() -> bool:
@@ -126,15 +135,31 @@ class LauncherCore:
     def EnterGameOrEnd(cls) -> bool:
         try:
             if cls.EnterGame():
+                # a manager run checks its own account before it gets here
+                if not _IsRemoteRun():
+                    cls._CheckActiveAccount()
                 return True
         except LoginLimited as limited:
             cls.EndRunWithError(str(limited))
+            return False
+        except Refused as refused:
+            cls.EndRunWithError(Locale.Get(f"login.account_check.{refused.error}"))
             return False
         except Exception as e:
             cls.EndRunWithException(e)
             return False
         FileHelper.WriteEndStatus("error")
         return False
+
+    # The game goes on with its own saved session, whichever account the launch menu has selected.
+    @staticmethod
+    def _CheckActiveAccount() -> None:
+        if AccountLaunch.EnsureActive():
+            return
+        name = AccountSettings.DisplayName(AccountSettings.GetActive())
+        message = Locale.Get("login.account_check.not_checked").replace("{name}", name)
+        Logger.Log(message, LogLevel.WARN)
+        _ToastTray(message)
 
     # Returns true when the game is in the open world, false when the launch or the login did not get there.
     @classmethod

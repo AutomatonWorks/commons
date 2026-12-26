@@ -70,6 +70,23 @@ class AccountLaunch:
         finally:
             LoginCore.loginSlot = None
 
+    # For a run started at the PC: puts the active account in the game. False when it has no UID to compare with.
+    @classmethod
+    def EnsureActive(cls) -> bool:
+        from automaton_commons.utils.login.AccountSettings import AccountSettings
+
+        account = str(AccountSettings.GetActive())
+        if (cls.adapter is None) or (not AccountSettings.IsDefined(account)):
+            return True
+        try:
+            expected = cls._BoundUid(account)
+        except Refused as refused:
+            if refused.error != "missing_account_uid":
+                raise
+            return False
+        cls._Verify(account, expected)
+        return True
+
     @classmethod
     def _Verify(cls, account: str, expected: str) -> None:
         from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay

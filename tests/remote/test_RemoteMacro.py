@@ -10,6 +10,8 @@ from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.gui.menus import MacroMenuCore as MacroMenuCoreModule
 from automaton_commons.gui.menus.MacroMenuCore import MacroMenuCore
 from automaton_commons.i18n.Locale import Locale
+from automaton_commons.remote.AccountLaunch import AccountLaunch
+from automaton_commons.remote.RemoteProtocol import Refused
 from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.utils.config.SettingsCache import SettingsCache
 from automaton_commons.utils.diagnostics.DevMode import DevMode
@@ -181,3 +183,32 @@ def test_ALoginThatThrowsClosesTheRunAsAnError(events, monkeypatch):
     monkeypatch.setattr(FileHelper, "WriteEndStatus", classmethod(lambda cls, status="completed", action="": written.append(status)))
     assert LauncherCore.EnterGameOrEnd() is False
     assert written == ["error"]
+
+
+@pytest.mark.parametrize(("checked", "toasts"), [(True, []), (False, ["login.account_check.not_checked"])])
+def test_ALocalRunWarnsWhenItsAccountHasNoUid(events, monkeypatch, checked, toasts):
+    shown = []
+    monkeypatch.setattr(AccountLaunch, "EnsureActive", classmethod(lambda cls: checked))
+    monkeypatch.setattr(LauncherCoreModule, "_ToastTray", shown.append)
+    assert LauncherCore.EnterGameOrEnd() is True
+    assert shown == toasts
+
+
+def test_ALocalRunOnTheWrongAccountEndsAsAnError(events, monkeypatch):
+    def _Refuse(cls):
+        raise Refused("account_verification_failed", "1")
+
+    written, reasons = _Written(monkeypatch), []
+    monkeypatch.setattr(AccountLaunch, "EnsureActive", classmethod(_Refuse))
+    monkeypatch.setattr(LauncherCoreModule.GlobalReport, "AddItem", lambda status, name: reasons.append((status, name)))
+    assert LauncherCore.EnterGameOrEnd() is False
+    assert written == ["error"]
+    assert reasons == [("failed", "login.account_check.account_verification_failed")]
+
+
+def test_AManagerRunLeavesTheActiveAccountAlone(events, monkeypatch):
+    checks = []
+    _RemoteRun(monkeypatch)
+    monkeypatch.setattr(AccountLaunch, "EnsureActive", classmethod(lambda cls: checks.append("check")))
+    assert LauncherCore.EnterGameOrEnd() is True
+    assert checks == []

@@ -110,6 +110,7 @@ class LangCommons_en:
         'login.step.checking_account': 'Checking the account',
         'login.account_check.unknown_account': 'This account no longer exists.',
         'login.account_check.missing_account_uid': 'This account has no UID in its settings.',
+        'login.account_check.not_checked': 'The account in game was not checked: {name} has no UID in its settings.',
         'login.account_check.duplicate_account_uid': 'Another account has the same UID in its settings.',
         'login.account_check.account_unreadable': 'Could not read the UID in game.',
         'login.account_check.login_not_allowed': 'The manager could not prepare the connection for this account.',

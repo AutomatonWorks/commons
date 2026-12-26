@@ -113,3 +113,33 @@ def test_AnUntargetedRunSaysNothingAboutAccounts(runs):
     assert Launch("dailies")["ok"]
     runs.WaitIdle()
     assert "accountVerified" not in RemoteRuns.Status()["run"]
+
+
+@pytest.mark.parametrize("before,switches", [("123", []), ("456", ["1"])])
+def test_ALocalRunSwitchesOnlyWhenAnotherAccountIsInGame(remote, monkeypatch, before, switches):
+    _SaveUids(Account0="456", Account1="123")
+    seen = iter([before, "123"])
+    switched = []
+    _UseAdapter(monkeypatch, lambda: next(seen), lambda slot: switched.append(slot) is None)
+    AccountSettings.SetActive(1)
+    assert AccountLaunch.EnsureActive() is True
+    assert switched == switches
+
+
+@pytest.mark.parametrize("uids,active,checked", [({}, 1, False), ({"Account1": "12a"}, 1, False), ({}, 7, True)])
+def test_ALocalRunWithoutAUidIsNotChecked(remote, monkeypatch, uids, active, checked):
+    touched = []
+    _UseAdapter(monkeypatch, lambda: touched.append("read"))
+    _SaveUids(**uids)
+    AccountSettings.SetActive(active)
+    assert AccountLaunch.EnsureActive() is checked
+    assert not touched
+
+
+def test_ALocalRunIsRefusedWhenTwoSlotsShareTheUid(remote, monkeypatch):
+    _UseAdapter(monkeypatch, lambda: "123")
+    _SaveUids(Account0="123", Account1="123")
+    AccountSettings.SetActive(1)
+    with pytest.raises(Refused) as refused:
+        AccountLaunch.EnsureActive()
+    assert refused.value.error == "duplicate_account_uid"
