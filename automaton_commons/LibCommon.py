@@ -255,7 +255,7 @@ def ShowPixelInfo() -> None:
 def FindExclamation(startPixel, delay: int = 200, apothem: int = 24, color: str | None = None):
     from automaton_commons.types.PixelColorArea import PixelColorArea
     from automaton_commons.types.PixelDef import PixelDef
-    Logger.Log(" ---> FindExclamation", LogLevel.DEBUG)
+    Logger.Log(" ---> FindExclamation", LogLevel.VERBOSE)
 
     pixel = startPixel.Require() if isinstance(startPixel, PixelDef) else startPixel
     ratio = pixel.GetRatio()
@@ -278,7 +278,7 @@ def FindExclamation(startPixel, delay: int = 200, apothem: int = 24, color: str 
     if found:
         Logger.Log(f"Found exclamation mark at [{found[0]},{found[1]}]", LogLevel.VERBOSE)
         return found
-    Logger.Log(" <--- FindExclamation", LogLevel.DEBUG)
+    Logger.Log(" <--- FindExclamation", LogLevel.VERBOSE)
     return None
 
 

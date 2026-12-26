@@ -131,7 +131,7 @@ class ItemGrid:
             if learning:
                 self.wheelNotches = max(1, _Round(pitchY / abs(shift)))
                 Logger.Log(f"{self.name}: one wheel notch scrolls {abs(shift)} px, using {self.wheelNotches} notches per row",
-                           LogLevel.DEBUG)
+                           LogLevel.VERBOSE)
             targetY -= shift
             if self._IsClickable(targetY, first, last, pitchY):
                 return targetY

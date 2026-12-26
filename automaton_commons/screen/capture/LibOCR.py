@@ -160,13 +160,13 @@ class LibOCR:
     # Reads text from a screen rect, retrying across scales until a non-empty result is found.
     @staticmethod
     def ReadText(x, y, w, h, scales=DEFAULT_SCALES) -> str:
-        Logger.Log(f">>> OCR scanning: x={x} y={y} w={w} h={h}", LogLevel.DEBUG)
+        Logger.Log(f">>> OCR scanning: x={x} y={y} w={w} h={h}", LogLevel.VERBOSE)
         for scale in scales:
             result = OCR.FromRect(x, y, w, h, {"scale": scale, "lang": "en-us"})
             if result and (result.text.strip() != ""):
                 Logger.Log("-- Detected OCR text: " + result.text, LogLevel.VERBOSE)
                 return result.text
-            Logger.Log(f"-- OCR empty at scale {scale}, retrying...", LogLevel.DEBUG)
+            Logger.Log(f"-- OCR empty at scale {scale}, retrying...", LogLevel.VERBOSE)
         return ""
 
     # True when OCR text matches expectedName, exactly or fuzzily within threshold.
@@ -259,10 +259,10 @@ class LibOCR:
         for index in range(1, attempts + 1):
             line = cls.LocateLine(x, y, w, h, expectedName, threshold, scales)
             if line:
-                Logger.Log(f"Matched at [{line.x}, {line.y}]", LogLevel.DEBUG)
+                Logger.Log(f"Matched at [{line.x}, {line.y}]", LogLevel.VERBOSE)
                 return line
             if index < attempts:
-                Logger.Log("No match yet, retrying after a short settle.", LogLevel.DEBUG)
+                Logger.Log("No match yet, retrying after a short settle.", LogLevel.VERBOSE)
                 Sleep(500)
         return False
 
@@ -338,10 +338,10 @@ class LibOCR:
         for index in range(1, attempts + 1):
             block = cls.LocateCardBlock(x, y, w, h, expectedName, threshold, scales)
             if block:
-                Logger.Log(f"Matched at [{block.x}, {block.y}]", LogLevel.DEBUG)
+                Logger.Log(f"Matched at [{block.x}, {block.y}]", LogLevel.VERBOSE)
                 return block
             if index < attempts:
-                Logger.Log("No match yet, retrying after a short settle.", LogLevel.DEBUG)
+                Logger.Log("No match yet, retrying after a short settle.", LogLevel.VERBOSE)
                 Sleep(500)
         return False
 
@@ -353,16 +353,16 @@ class LibOCR:
         origin = GetGameClientOrigin()
         absX = origin[0] + x
         absY = origin[1] + y
-        Logger.Log(f">>> LibOCR.Scan: x={absX} y={absY} w={w} h={h}", LogLevel.DEBUG)
+        Logger.Log(f">>> LibOCR.Scan: x={absX} y={absY} w={w} h={h}", LogLevel.VERBOSE)
         fallback = None
         for index, transform in enumerate(transforms, start=1):
             attempt = OCR.FromRect(absX, absY, w, h, transform)
             if (not attempt) or (attempt.text.strip() == ""):
-                Logger.Log(f">>> OCR empty for transform {index}, retrying...", LogLevel.DEBUG)
+                Logger.Log(f">>> OCR empty for transform {index}, retrying...", LogLevel.VERBOSE)
                 continue
             if (pattern == "") or re.search(pattern, attempt.text):
                 return attempt
-            Logger.Log(f">>> OCR transform {index} text '{attempt.text}' didn't match, retrying...", LogLevel.DEBUG)
+            Logger.Log(f">>> OCR transform {index} text '{attempt.text}' didn't match, retrying...", LogLevel.VERBOSE)
             if not fallback:
                 fallback = attempt
         return fallback if fallback else ""
