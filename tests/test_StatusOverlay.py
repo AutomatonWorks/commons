@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QApplication
 from automaton_commons.gui.overlay import OverlayAccountCell
 from automaton_commons.gui.overlay import StatusOverlay as StatusOverlayModule
 from automaton_commons.gui.overlay.OverlayDarken import OverlayDarken
+from automaton_commons.gui.overlay.OverlayWindow import OverlayWindow
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n import Locale
 from automaton_commons.i18n.LangCommons_en import LangCommons_en
@@ -47,6 +48,8 @@ def overlay(qapp, monkeypatch):
     monkeypatch.setattr(DevMode, "IsEnabledCached", staticmethod(lambda: False))
     monkeypatch.setattr(IniValidator, "MakeHotkey", staticmethod(lambda hotkeys, section=None: None))
     monkeypatch.setattr(ResolutionWatch, "Start", staticmethod(lambda: None))
+    # Windows refuses the offscreen windows, and that warning would take the strip's state
+    monkeypatch.setattr(OverlayWindow, "SetDisplayAffinity", staticmethod(lambda window, affinity: None))
     monkeypatch.setattr(Logger, "OnLog", None)
     StatusOverlay.ApplySettings()
     StatusOverlay.Start()
