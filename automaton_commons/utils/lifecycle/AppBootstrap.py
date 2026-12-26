@@ -57,6 +57,7 @@ from automaton_commons.utils.hotkeys.ReloadKeyFocus import ReloadKeyFocus
 from automaton_commons.utils.launch.ModsToggle import ModsToggle
 from automaton_commons.utils.lifecycle import EmergencyStop
 from automaton_commons.utils.lifecycle.GameWatcher import GameWatcher
+from automaton_commons.utils.login.LastUsed import LastUsed
 from automaton_commons.utils.macros.BasicAutoCore import BasicAutoCore
 from automaton_commons.utils.macros.MacroStack import MacroStack
 from automaton_commons.utils.reporting.ReportCore import ReportCore
@@ -187,6 +188,7 @@ class AppBootstrap:
         cls._PrepareConsoleAndImages()
         cls._StartLog()
         cls._UpdateSettings()
+        LastUsed.StartCounting()
         cls._ConfigureRemoteRuns()
         RemoteApi.Serve(MacroStack.Running)
         cls._StartTimers()

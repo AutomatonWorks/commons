@@ -40,6 +40,7 @@ def _Setup(monkeypatch, details=None) -> None:
     monkeypatch.setattr(AccountSettings, "GetActive", staticmethod(lambda: 3))
     monkeypatch.setattr(Locale, "Get", staticmethod(lambda key: "account {n}" if (key == "login.account_n") else key))
     monkeypatch.setattr(IniValidatorModule, "ResetRules", _ResetRules)
+    monkeypatch.setattr(LastUsed, "StartCounting", classmethod(lambda cls: None))
     monkeypatch.setattr(LastUsed, "Texts", classmethod(lambda cls, slot: (f"ago {slot}", f"at {slot}")))
     monkeypatch.setattr(SelectorModule, "AccountDetails", details)
 

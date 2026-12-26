@@ -28,13 +28,20 @@ class LastUsed:
         except OSError as error:
             Logger.Log(f"Last use of account {slot} not saved: {error}", LogLevel.WARN)
 
+    # An account with no date counts from now, so the switcher has days to show for every one.
+    @classmethod
+    def StartCounting(cls) -> None:
+        for slot in range(AccountSettings.MAX_COUNT):
+            if AccountSettings.IsDefined(slot) and (cls.At(slot) is None):
+                cls.Record(slot)
+
     # The active account while the game is open, None while it is closed.
     @staticmethod
     def SlotInGame() -> int | None:
         pid = FileHelper.GetGamePID()
         return AccountSettings.GetActive() if (pid and WinExist(f"ahk_pid {pid}")) else None
 
-    # In local time, None for an account not used since this is recorded.
+    # In local time, None for an account with no date yet.
     @classmethod
     def At(cls, slot) -> datetime.datetime | None:
         saved = IniRead(FileHelper.GetSavFileLocation(), cls._Section(slot), cls.KEY, "")

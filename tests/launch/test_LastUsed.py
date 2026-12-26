@@ -54,6 +54,19 @@ def test_AnAccountNeverUsedSaysNothing(host, monkeypatch):
     assert LastUsed.Texts(2) == ("", "")
 
 
+def test_OnlySavedAccountsWithoutADateStartCountingNow(host, monkeypatch):
+    for slot in (1, 3):
+        IniWrite(f"{slot}@example.com", FileHelper.GetAccountFileLocation(), f"Account{slot}", "mail")
+    _At(monkeypatch, USED)
+    LastUsed.Record(3)
+    _At(monkeypatch, USED + datetime.timedelta(days=2))
+    LastUsed.StartCounting()
+    assert [LastUsed.Texts(slot)[0] for slot in (1, 2, 3)] == ["last used: today", "", "last used: 2d ago"]
+    _At(monkeypatch, USED + datetime.timedelta(days=5))
+    LastUsed.StartCounting()
+    assert LastUsed.Texts(1)[0] == "last used: 3d ago"
+
+
 class Login(LoginCore):
     entered = True
     BeginLogin = classmethod(lambda cls: True)

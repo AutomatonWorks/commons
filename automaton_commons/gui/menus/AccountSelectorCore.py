@@ -98,6 +98,8 @@ class AccountSelectorCore:
     # Every slot with an account saved, in slot order.
     @classmethod
     def Accounts(cls) -> list[dict]:
+        # for the accounts added since the start
+        LastUsed.StartCounting()
         active = AccountSettings.GetActive()
         accounts = []
         for slot in range(AccountSettings.MAX_COUNT):
