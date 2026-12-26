@@ -91,6 +91,7 @@ from yorha import (
     WinExist,
     WinGetTitle,
 )
+from yorha import Win32Api as api
 
 # The reload hands its key press time (epoch ms) to the new process, so PerfMetrics can time the whole reload.
 EXIT_WATCHDOG_S = 2
@@ -398,8 +399,8 @@ class AppBootstrap:
             return
         faulthandler.dump_traceback_later(EXIT_WATCHDOG_S, file=cls._exitWatchdogFile, exit=kill)
 
-    # Runs after the other exit handlers (registered later, run first). Ends with os._exit: Python's own
-    # shutdown after this point once hung for 4 s with macro threads still inside native code.
+    # Runs after the other exit handlers (registered later, run first). Ends with TerminateProcess: Python's own
+    # shutdown once hung for 4 s with macro threads still inside native code, and os._exit crashes in PySide's DLL detach.
     @classmethod
     def _OnExit(cls) -> None:
         cls._ArmExitWatchdog()
@@ -415,7 +416,7 @@ class AppBootstrap:
         for stream in (sys.stdout, sys.stderr):
             if stream is not None:
                 stream.flush()
-        os._exit(cls.exitCode)
+        api.TerminateProcess(api.GetCurrentProcess(), cls.exitCode)
 
     @staticmethod
     def _ReadLogLevel() -> None:

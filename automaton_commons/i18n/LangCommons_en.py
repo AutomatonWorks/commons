@@ -49,6 +49,10 @@ class LangCommons_en:
         'gui.general_settings.launch_borderless.help': 'Start the game as a window without borders instead of fullscreen.',
         'gui.general_settings.overlay_enabled.label': 'Show status overlay',
         'gui.general_settings.overlay_enabled.help': 'Show the status strip over the game window.',
+        'gui.general_settings.capture_overlay.label': 'Capture overlay',
+        'gui.general_settings.capture_overlay.help': 'Let screenshots and screen recordings capture the status overlay and the key hints. Pixel and OCR reads can then see them.',
+        'gui.general_settings.capture_overlay_hk.label': 'Toggle capture overlay',
+        'gui.general_settings.capture_overlay_hk.help': 'Switches Capture overlay on and off. The status bar shows a red crossed eye while it is on, because pixel and OCR reads then hit the overlay.',
 
         'gui.general_settings.team_hover.label': 'Team hover style',
         'gui.general_settings.team_hover.help': 'How the macro menu highlights the team under the mouse.',
@@ -346,10 +350,6 @@ class LangCommons_en:
         'gui.dev.perf_metrics_help': 'Log how long the startup, the tray menu and the launch menu take. Only while Dev mode is on.',
         'gui.dev.compile_skip_prompt_help': 'Skip the dialog AppCompiler shows after a successful build.',
         'gui.dev.full_reload_help': 'Reload restarts the whole app, so code changes are picked up. Off, it only stops every macro.',
-        'gui.dev.capture_overlay': 'Capture overlay',
-        'gui.dev.capture_overlay_help': 'Let screenshots and screen recordings capture the status overlay and the key hints. Pixel and OCR reads can then see them.',
-        'gui.dev.capture_overlay_hk': 'Toggle capture overlay',
-        'gui.dev.capture_overlay_hk_help': 'Switches Capture overlay on and off. The status bar shows a green eye while pixel and OCR reads see through the overlay, a red crossed one while they hit it.',
 
         'gui.keybinds.tab_macros': 'Macros',
         'gui.keybinds.tab_controls': 'Automaton controls',

@@ -9,6 +9,7 @@ from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.gui.menus import MacroMenuCore as MacroMenuCoreModule
 from automaton_commons.gui.menus.AccountSelectorCore import AccountSelectorCore
 from automaton_commons.gui.menus.MacroMenuCore import MacroMenuCore
+from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 
 
 def _Menu(shown: int, total: int):
@@ -58,6 +59,19 @@ def test_AnAccountPickedOverTheMenuIsSwitchedTo(monkeypatch):
 
 def test_ClosingTheMenuSwitchesNothing(monkeypatch):
     assert _ShowReplying(monkeypatch, {"type": "gui_closed", "which": "macro"}) == []
+
+
+def _RecordStart(monkeypatch) -> list[str]:
+    steps = []
+    monkeypatch.setattr(MacroMenuCoreModule, "ActivateGame", lambda: steps.append("activate"))
+    monkeypatch.setattr(StatusOverlay, "RunMacro", lambda label, action: steps.append(label))
+    return steps
+
+
+def test_AMacroPickedInTheMenuStartsWithTheGameInFront(monkeypatch):
+    steps = _RecordStart(monkeypatch)
+    _ShowReplying(monkeypatch, {"type": "macro_chosen", "id": "team0"})
+    assert steps == ["activate", "team0"]
 
 
 def test_TheOpenMenuGetsTheAccountsItAsksFor(monkeypatch):

@@ -209,7 +209,7 @@ class StatusOverlay:
     def Refresh(cls) -> None:
         cls._Post(cls._RefreshNow)
 
-    # Off while Dev's CaptureOverlay is on, and while the overlay is switched off, because NVIDIA
+    # Off while CaptureOverlay is on, and while the overlay is switched off, because NVIDIA
     # refuses to record while a capture-excluded window exists.
     # The bar or pill on screen; other overlays go below it.
     @classmethod

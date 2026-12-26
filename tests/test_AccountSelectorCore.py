@@ -1,6 +1,8 @@
 from automaton_commons.gui.menus import AccountSelectorCore as SelectorModule
 from automaton_commons.gui.menus.AccountSelectorCore import AccountSelectorCore, MaskMail
+from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
+from automaton_commons.utils.launch import LauncherCore
 from automaton_commons.utils.login.AccountSettings import AccountSettings
 
 SAVED = {
@@ -41,6 +43,20 @@ def test_ListsOnlySavedAccountsAndMarksTheActiveOne(monkeypatch):
     assert accounts[1]["name"] == "account 3"
     assert accounts[1]["mail"] == "zle******ond@example.com"
     assert accounts[0]["details"] is None
+
+
+def test_APickedAccountIsSwitchedToWithTheGameInFront(monkeypatch):
+    steps = []
+
+    class Login:
+        SwitchLabel = staticmethod(str)
+        SwitchToAccount = staticmethod(steps.append)
+
+    monkeypatch.setattr(LauncherCore, "LoginManager", Login)
+    monkeypatch.setattr(SelectorModule, "ActivateGame", lambda: steps.append("activate"))
+    monkeypatch.setattr(StatusOverlay, "RunMacro", lambda label, action: action())
+    AccountSelectorCore.SwitchTo(3)
+    assert steps == ["activate", 3]
 
 
 def test_GameDetailsAreAddedPerAccount(monkeypatch):

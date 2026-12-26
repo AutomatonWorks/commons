@@ -8,7 +8,8 @@ A cell with no text takes no room, so the ones after it move left.
 
 Cells: XXMI mods, the SetToggle one, and the game's mute state as the volume mixer shows it
 (green speaker, red crossed speaker, nothing while the game has no entry in the mixer). Last, only while
-Dev is 1, whether pixel reads and OCR see through the overlay (green eye) or hit it (the same eye in red under a blocked sign).
+Dev or capture_overlay is 1, whether pixel reads and OCR see through the overlay
+(green eye) or hit it (the same eye in red under a blocked sign).
 """
 
 from __future__ import annotations
@@ -153,7 +154,7 @@ class OverlayIndicators:
     @classmethod
     def _Capture(cls) -> dict:
         from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
-        if not DevMode.IsEnabledCached():
+        if not (DevMode.IsEnabledCached() or DevMode.CaptureOverlay()):
             return {"text": "", "color": StatusOverlay.COLOR_DIM, "badge": ""}
         if StatusOverlay.CaptureAllowed() or OverlayWindow.ExcludeFailed(StatusOverlay.ShownWindow()):
             return {"text": cls.GLYPH_EYE, "color": StatusOverlay.COLOR_ERROR, "badge": cls.GLYPH_BLOCKED}

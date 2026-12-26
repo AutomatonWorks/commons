@@ -55,7 +55,7 @@ class _HintWindow(QWidget):
 
 
 # Excluded from capture, like StatusOverlay, so pixel and OCR reads never see it,
-# unless Dev's CaptureOverlay is on (screenshots for documentation).
+# unless CaptureOverlay is on (screenshots for documentation).
 # A hint with `revealKey` (e.g. "Alt") only shows while that key is held, like Windows' menu access keys.
 # show/hide/press may come from any thread; the windows and timers live on the Qt thread.
 class KeyHints:

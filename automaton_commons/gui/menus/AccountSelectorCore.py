@@ -15,6 +15,7 @@ from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.gui.overlay.OverlayLegend import OverlayLegend
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
+from automaton_commons.LibCommon import ActivateGame
 from automaton_commons.utils.config.IniFile import IniRead
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.launch import LauncherCore
@@ -79,7 +80,12 @@ class AccountSelectorCore:
     def SwitchTo(cls, slot: int) -> None:
         Logger.Log(f"Account chosen in the selector: {slot}", LogLevel.DEBUG)
         login = LauncherCore.LoginManager
-        StatusOverlay.RunMacro(login.SwitchLabel(slot), lambda: login.SwitchToAccount(slot))
+
+        def Switch() -> None:
+            ActivateGame()
+            login.SwitchToAccount(slot)
+
+        StatusOverlay.RunMacro(login.SwitchLabel(slot), Switch)
 
     @classmethod
     def Payload(cls) -> dict:
