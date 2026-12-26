@@ -3,8 +3,95 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-import yorha
 from automaton_commons.utils.login import SlidePuzzle as puzzle
+
+RNG = np.random.default_rng(1)
+PATTERN = RNG.integers(0, 200, (360, 540, 3), dtype=np.uint8)
+SOLVABLE = PATTERN.copy()
+SOLVABLE[100:200, 300:400] = SOLVABLE[100:200, 20:120]
+FLAT = np.full((360, 540, 3), 85, dtype=np.uint8)
+
+
+class FakePopup:
+    """Shows one picture per refresh; a drag passes it."""
+
+    def __init__(self, *pictures):
+        self.pictures = list(pictures)
+        self.polls = self.refreshes = 0
+        self.dragged = False
+        self.kept = []
+
+    def Grab(self, *area):
+        if area == puzzle.DEFAULT_GEOMETRY.accentStrip:
+            return np.full((3, 40, 3), puzzle.ACCENT_GREEN if self.dragged else puzzle.ACCENT_BLUE, dtype=np.uint8)
+        picture = self.pictures[self.refreshes]
+        return picture(self.polls) if callable(picture) else picture
+
+    def Drag(self, x0, y0, x1, y1, seconds):
+        if (x0, y0) == puzzle.DEFAULT_GEOMETRY.refreshIcon:
+            self.refreshes += 1
+        else:
+            self.dragged = True
+
+    def Wait(self, seconds):
+        self.polls += 1
+
+    def Solve(self):
+        return puzzle.SolveSlidePuzzle(self.Grab, self.Drag, wait=self.Wait,
+                                       keepWeakMatch=lambda art, score: self.kept.append(score))
+
+
+def test_AWeakMatchGetsAFreshPuzzle():
+    popup = FakePopup(PATTERN, SOLVABLE)
+
+    assert popup.Solve().state == "passed"
+    assert popup.refreshes == 1
+    assert len(popup.kept) == 1
+
+
+@pytest.mark.parametrize("picture", [PATTERN, FLAT])
+def test_WeakMatchesEndAfterThreeAttemptsWithoutADrag(picture):
+    popup = FakePopup(picture, picture, picture)
+
+    assert popup.Solve().state == "unknown"
+    assert not popup.dragged
+    assert popup.refreshes == 2
+    assert len(popup.kept) == 3
+
+
+@pytest.mark.parametrize(("distance", "errors"), [(200, {-4, -3, -2, 2, 3, 4}), (396, {-4, -3, -2})])
+def test_TheDragEndsNearTheGapButNeverOnIt(distance, errors):
+    start = puzzle.DEFAULT_GEOMETRY.thumbTravel[0]
+    rng = np.random.default_rng(1)
+
+    spots = {puzzle._LandingSpot(distance, puzzle.DEFAULT_GEOMETRY, rng) - (start + distance) for _ in range(300)}
+
+    assert spots == errors
+
+
+def test_APictureStillLoadingIsWaitedFor():
+    popup = FakePopup(lambda polls: FLAT if polls < 20 else SOLVABLE)
+
+    assert popup.Solve().state == "passed"
+    assert popup.refreshes == 0
+    assert not popup.kept
+
+
+def test_TheWeakPictureIsSavedInTheLogArchive(monkeypatch, tmp_path):
+    from PySide6.QtGui import QImage
+
+    from automaton_commons.utils.diagnostics.Logger import Logger
+    from automaton_commons.utils.storage.FileHelper import FileHelper
+
+    monkeypatch.setattr(FileHelper, "GetLogZipLocation", classmethod(lambda cls, nr: str(tmp_path / "Game_log-1.zip")))
+    monkeypatch.setattr(Logger, "Log", lambda *_: None)
+    art = np.zeros((2, 3, 3), dtype=np.uint8)
+    art[1, 2] = (10, 20, 30)
+
+    puzzle._KeepWeakMatch(art, 0.838)
+
+    saved, = tmp_path.glob("slide_puzzle_*_0.838.png")
+    assert QImage(str(saved)).pixelColor(2, 1).getRgb()[:3] == (10, 20, 30)
 
 
 def test_WaitsForPopupAndStableArtwork(monkeypatch):
@@ -21,12 +108,11 @@ def test_WaitsForPopupAndStableArtwork(monkeypatch):
             if clock[0] < 3:
                 color = (0, 0, 0)
             return np.full((3, 40, 3), color, dtype=np.uint8)
-        value = min(clock[0], 5)
-        return np.full((360, 540, 3), value, dtype=np.uint8)
+        return PATTERN + np.uint8(min(clock[0], 5))
 
     def Measure(art):
         assert clock[0] >= 7
-        assert np.all(art == 5)
+        assert np.array_equal(art, PATTERN + 5)
         return puzzle.SlidePuzzleResult(30, 230, 200, 1522, 1522, 0.95, "unknown")
 
     monkeypatch.setattr(puzzle, "MeasureSlidePuzzle", Measure)
@@ -34,7 +120,7 @@ def test_WaitsForPopupAndStableArtwork(monkeypatch):
 
     assert result.state == "passed"
     assert len(dragged) == 1
-    assert result.thumbTo == 1722
+    assert 2 <= abs(result.thumbTo - 1722) <= 4
 
 
 def test_EveryDragTakesARandomTimeWithinItsRange():
@@ -46,27 +132,6 @@ def test_EveryDragTakesARandomTimeWithinItsRange():
     assert min(seconds) >= 0.5
     assert max(seconds) <= 1.5
     assert (max(seconds) - min(seconds)) > 0.8
-
-
-@pytest.mark.parametrize("seconds", [0.5, 1.5])
-def test_TheDragEasesInAndOutAndReleasesOnTime(monkeypatch, seconds):
-    clock = [0.0]
-    moves = []
-    buttons = []
-    monkeypatch.setattr(puzzle.time, "perf_counter", lambda: clock[0])
-    monkeypatch.setattr(yorha, "Sleep", lambda ms: clock.__setitem__(0, clock[0] + (ms / 1000)))
-    monkeypatch.setattr(yorha, "MouseMove", lambda x, y, speed: moves.append(x))
-    monkeypatch.setattr(yorha, "MouseClick", lambda button, downOrUp: buttons.append((downOrUp, clock[0])))
-
-    puzzle._DragMouse(1500, 900, 1900, 900, seconds)
-
-    steps = np.diff(moves)
-    middle = len(steps) // 2
-    assert (moves[0], moves[-1]) == (1500, 1900)
-    assert np.all(steps >= 0)
-    assert steps[middle] > (3 * max(steps[2], steps[-3]))
-    assert [kind for kind, _ in buttons] == ["D", "U"]
-    assert buttons[1][1] == pytest.approx(seconds, abs=0.01)
 
 
 def test_FindsTheGapThatRepeatsThePiece():
@@ -102,7 +167,7 @@ def test_FailedVerificationDoesNotReportSuccess(monkeypatch):
         if area == puzzle.DEFAULT_GEOMETRY.accentStrip:
             color = puzzle.ACCENT_RED if dragged else puzzle.ACCENT_BLUE
             return np.full((3, 40, 3), color, dtype=np.uint8)
-        return np.zeros((360, 540, 3), dtype=np.uint8)
+        return PATTERN
 
     monkeypatch.setattr(puzzle, "MeasureSlidePuzzle", Mock(return_value=
                        puzzle.SlidePuzzleResult(30, 230, 200, 1522, 1522, 0.95, "unknown")))

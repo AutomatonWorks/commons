@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-import math
+import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 
 import numpy as np
+
+from automaton_commons.utils.login.SliderMotion import DragMouse
 
 # --- geometry, native 3440x1440 -------------------------------------------------
 REFERENCE_SCREEN = (3440, 1440)
@@ -15,10 +17,16 @@ DEFAULT_THUMB_TRAVEL = (1522, 1918)
 DEFAULT_REFRESH_ICON = (1536, 1008)
 DEFAULT_ACCENT_STRIP = (1700, 377, 40, 3)
 PICTURE_TO_THUMB_RATIO = 1.0
+PIECE_WIDTH = 88
+# how far from the exact gap a drag may end, as a part of the piece's width
+LANDING_ERROR = 0.05
+# never 0 or 1: the match can be 1 px off and cancel it out
+MIN_LANDING_ERROR_PX = 2
 ACCENT_GREEN = (0x4C, 0xC0, 0x2A)
 ACCENT_RED = (0xF0, 0x4B, 0x32)
 ACCENT_BLUE = (0x53, 0x81, 0xFD)
 MIN_MATCH_SCORE = 0.85
+MIN_EDGES = 5
 FLAT_PATCH_NORM = 1.0
 RESULT_POLLS = 25
 RESULT_POLL_SECONDS = 0.1
@@ -27,9 +35,7 @@ STABLE_FRAMES = 3
 # press to release, picked at random for each drag
 DRAG_SECONDS = (0.5, 1.5)
 REFRESH_CLICK_SECONDS = 0.2
-# still time after the press and before the release, inside the drag's total
-DRAG_HOLD_SECONDS = 0.1
-DRAG_FRAME_MS = 8
+REFRESH_SETTLE_SECONDS = 1.0
 
 
 @dataclass
@@ -78,6 +84,7 @@ DEFAULT_GEOMETRY = SlidePuzzleGeometry()
 # --- capture / input injection --------------------------------------------------
 Grab = Callable[[int, int, int, int], np.ndarray]   # x, y, w, h -> HxWx3 uint8
 DragTo = Callable[[int, int, int, int, float], None]   # x0, y0, x1, y1, seconds from press to release
+KeepPicture = Callable[[np.ndarray, float], None]   # the puzzle picture, its score
 
 
 # --- image helpers --------------------------------------------------------------
@@ -106,21 +113,30 @@ def _PatchScores(strip: np.ndarray, pieceXs: list[int], size: int) -> np.ndarray
     return patches[pieceXs] @ patches.T
 
 
+def _PieceRows(gradient: np.ndarray) -> Iterator[tuple[int, list[int]]]:
+    """Each y with the xs where the piece may be. Flat patches correlate ambiguously: they need some internal edges."""
+    scale = gradient.shape[1] / 540
+    size = max(8, round(48 * scale))
+    step = max(1, round(4 * scale))
+    for y in range(round(10 * scale), gradient.shape[0] - size, step):
+        pieceXs = [x for x in range(round(20 * scale), round(65 * scale), step)
+                   if gradient[y:y + size, x:x + size].mean() >= MIN_EDGES]
+        if pieceXs:
+            yield y, pieceXs
+
+
+def _HasPieceEdges(rgb: np.ndarray) -> bool:
+    return any(True for _ in _PieceRows(_Gradient(_Gray(rgb))))
+
+
 def _MatchPiece(rgb: np.ndarray) -> tuple[int, int, float]:
     """Match tile interiors without depending on the changing outline shape."""
     gray = _Gray(rgb)
-    gradient = _Gradient(gray)
     scale = gray.shape[1] / 540
     size = max(8, round(48 * scale))
-    step = max(1, round(4 * scale))
     separation = round(100 * scale)
     bestScore, pieceX, gapX = 0.0, 0, 0
-    for y in range(round(10 * scale), gray.shape[0] - size, step):
-        # Flat patches correlate ambiguously; require some internal edges.
-        pieceXs = [x for x in range(round(20 * scale), round(65 * scale), step)
-                   if gradient[y:y + size, x:x + size].mean() >= 5]
-        if not pieceXs:
-            continue
+    for y, pieceXs in _PieceRows(_Gradient(gray)):
         for x, scores in zip(pieceXs, _PatchScores(gray[y:y + size], pieceXs, size)):
             firstGap = x + separation
             offset = int(np.argmax(scores[firstGap:]))
@@ -163,12 +179,14 @@ def MeasureSlidePuzzle(puzzleRgb: np.ndarray) -> SlidePuzzleResult:
 
 
 def _WaitForArtwork(grab: Grab, wait: Callable[[float], None], geometry: SlidePuzzleGeometry) -> np.ndarray | None:
+    """The still picture once a piece can be seen in it, else the last still one. None without a still picture."""
     previous = None
+    stillArt = None
     stableFrames = 0
     for _ in range(READY_POLLS):
         wait(RESULT_POLL_SECONDS)
         if _AccentState(grab(*geometry.accentStrip)) != "idle":
-            previous, stableFrames = None, 0
+            previous, stillArt, stableFrames = None, None, 0
             continue
         art = grab(*geometry.puzzleRect)
         sample = art[::4, ::4, :3]
@@ -177,9 +195,11 @@ def _WaitForArtwork(grab: Grab, wait: Callable[[float], None], geometry: SlidePu
         else:
             stableFrames = 1
         if stableFrames >= STABLE_FRAMES:
-            return art
+            if _HasPieceEdges(art):
+                return art
+            stillArt = art
         previous = sample.copy()
-    return None
+    return stillArt
 
 
 def SolveSlidePuzzle(
@@ -190,42 +210,60 @@ def SolveSlidePuzzle(
     rng: np.random.Generator | None = None,
     geometry: SlidePuzzleGeometry = DEFAULT_GEOMETRY,
     wait: Callable[[float], None] = time.sleep,
+    keepWeakMatch: KeepPicture = lambda art, score: None,
 ) -> SlidePuzzleResult:
     """Locate the notch, drag the thumb onto it, verify via the accent strip."""
     rng = rng or np.random.default_rng()
     result = SlidePuzzleResult(0, 0, 0, geometry.thumbTravel[0], geometry.thumbTravel[0], 0.0, "unknown")
 
     for attempt in range(attempts):
+        if attempt > 0:
+            _RequestFreshPuzzle(drag, wait, geometry)
         art = _WaitForArtwork(grab, wait, geometry)
         if art is None:
             return result
         result = MeasureSlidePuzzle(art)
-        if (result.score < MIN_MATCH_SCORE) or (result.deltaImage <= 0):
-            return result
+        if result.score < MIN_MATCH_SCORE:
+            keepWeakMatch(art, result.score)
+            continue
 
-        thumbTo = geometry.thumbTravel[0] + result.deltaImage / PICTURE_TO_THUMB_RATIO
-        thumbTo = int(max(geometry.thumbTravel[0], min(geometry.thumbTravel[1], round(thumbTo))))
+        thumbTo = _LandingSpot(result.deltaImage, geometry, rng)
         result.thumbFrom = geometry.thumbTravel[0]
         result.thumbTo = thumbTo
 
         _HumanDrag(drag, geometry.trackY, geometry.thumbTravel[0], thumbTo, rng)
-
-        # Give the dialog a moment to resolve, then read the accent strip.
-        for _ in range(RESULT_POLLS):
-            wait(RESULT_POLL_SECONDS)
-            result.state = _AccentState(grab(*geometry.accentStrip))
-            if result.state == "passed":
-                return result
-            if result.state == "failed":
-                break
-
-        if attempt + 1 < attempts:
-            wait(1.0)
-            # Request a fresh puzzle.
-            drag(*geometry.refreshIcon, *geometry.refreshIcon, REFRESH_CLICK_SECONDS)
-            wait(1.0)
+        result.state = _WaitForVerdict(grab, wait, geometry)
+        if result.state == "passed":
+            return result
 
     return result
+
+
+def _LandingSpot(deltaImage: int, geometry: SlidePuzzleGeometry, rng: np.random.Generator) -> int:
+    """Where to release the thumb: near the gap, never exactly on it."""
+    trackStart, trackEnd = geometry.thumbTravel
+    exact = min(trackEnd, round(trackStart + (deltaImage / PICTURE_TO_THUMB_RATIO)))
+    pieceWidth = PIECE_WIDTH * (geometry.puzzleRect[2] / DEFAULT_PUZZLE_RECT[2])
+    largest = max(MIN_LANDING_ERROR_PX, round(pieceWidth * LANDING_ERROR))
+    error = int(rng.integers(MIN_LANDING_ERROR_PX, largest + 1))
+    canOvershoot = (exact + error) <= trackEnd
+    return (exact + error) if (canOvershoot and (rng.random() < 0.5)) else (exact - error)
+
+
+def _WaitForVerdict(grab: Grab, wait: Callable[[float], None], geometry: SlidePuzzleGeometry) -> str:
+    state = "unknown"
+    for _ in range(RESULT_POLLS):
+        wait(RESULT_POLL_SECONDS)
+        state = _AccentState(grab(*geometry.accentStrip))
+        if state in ("passed", "failed"):
+            break
+    return state
+
+
+def _RequestFreshPuzzle(drag: DragTo, wait: Callable[[float], None], geometry: SlidePuzzleGeometry) -> None:
+    wait(REFRESH_SETTLE_SECONDS)
+    drag(*geometry.refreshIcon, *geometry.refreshIcon, REFRESH_CLICK_SECONDS)
+    wait(REFRESH_SETTLE_SECONDS)
 
 
 def _HumanDrag(drag: DragTo, trackY: int, x0: int, x1: int, rng: np.random.Generator) -> None:
@@ -236,35 +274,41 @@ def _HumanDrag(drag: DragTo, trackY: int, x0: int, x1: int, rng: np.random.Gener
     drag(x0, jitteredY, x1, jitteredY, float(rng.uniform(*DRAG_SECONDS)))
 
 
-def _EaseInOut(progress: float) -> float:
-    return (1 - math.cos(math.pi * min(1.0, max(0.0, progress)))) / 2
+def _KeepWeakMatch(art: np.ndarray, score: float) -> None:
+    from PySide6.QtGui import QImage
+
+    from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
+    from automaton_commons.utils.storage.FileHelper import FileHelper
+
+    height, width = art.shape[:2]
+    # the archive folder, unlike the log's own, is ignored by git when running from source
+    folder = os.path.dirname(FileHelper.GetLogZipLocation(1))
+    path = os.path.join(folder, f"slide_puzzle_{time.strftime('%Y%m%d-%H%M%S')}_{score:.3f}.png")
+    saved = QImage(art.tobytes(), width, height, width * 3, QImage.Format.Format_RGB888).save(path)
+    Logger.Log(f"Slide puzzle: weak match, score={score:.3f}, picture {path if saved else 'not saved'}", LogLevel.WARN)
 
 
-def _DragMouse(x0: int, y0: int, x1: int, y1: int, seconds: float) -> None:
-    from yorha import MouseClick, MouseMove, Sleep
+def _Capture(x: int, y: int, width: int, height: int) -> np.ndarray:
+    from automaton_commons.screen.capture.ScreenSnapshot import ScreenSnapshot
 
-    MouseMove(x0, y0, 0)
-    MouseClick("left", downOrUp="D")
-    try:
-        pressed = time.perf_counter()
-        Sleep(round(DRAG_HOLD_SECONDS * 1000))
-        glideStart = time.perf_counter()
-        glideSeconds = (pressed + seconds - DRAG_HOLD_SECONDS) - glideStart
-        # Placed by the clock, so a late Sleep does not stretch the drag
-        while (elapsed := time.perf_counter() - glideStart) < glideSeconds:
-            eased = _EaseInOut(elapsed / glideSeconds)
-            MouseMove(round(x0 + ((x1 - x0) * eased)), round(y0 + ((y1 - y0) * eased)), 0)
-            Sleep(DRAG_FRAME_MS)
-        MouseMove(x1, y1, 0)
-        Sleep(max(0, round((pressed + seconds - time.perf_counter()) * 1000)))
-    finally:
-        MouseClick("left", downOrUp="U")
+    return ScreenSnapshot.AreaPixels(x, y, width, height)[:, :, 2::-1]
+
+
+def IsCurrentPuzzleRejected() -> bool:
+    """The popup is still open, red after a wrong drag."""
+    from automaton_commons.screen.window.GameFocus import GameWindow
+    from yorha import WinGetClientPos
+
+    window = GameWindow()
+    if not window:
+        return False
+    _, _, width, height = WinGetClientPos(window)
+    return _AccentState(_Capture(*DEFAULT_GEOMETRY.ForScreen(width, height).accentStrip)) == "failed"
 
 
 def SolveCurrentSlidePuzzle(*, attempts: int = 3,
                             rng: np.random.Generator | None = None) -> SlidePuzzleResult:
     """Solve the puzzle using the active game window and native input helpers."""
-    from automaton_commons.screen.capture.ScreenSnapshot import ScreenSnapshot
     from automaton_commons.screen.window.GameFocus import GameWindow, KeepGameInFront
     from yorha import Sleep, WinActive, WinGetClientPos
 
@@ -274,15 +318,13 @@ def SolveCurrentSlidePuzzle(*, attempts: int = 3,
     KeepGameInFront()
     _, _, width, height = WinGetClientPos(window)
     geometry = DEFAULT_GEOMETRY.ForScreen(width, height)
-
-    def Capture(x: int, y: int, width: int, height: int) -> np.ndarray:
-        return ScreenSnapshot.AreaPixels(x, y, width, height)[:, :, 2::-1]
+    rng = rng or np.random.default_rng()
 
     def Drag(x0: int, y0: int, x1: int, y1: int, seconds: float) -> None:
         KeepGameInFront()
         if not WinActive(window):
             raise OSError("Game must be active before dragging the puzzle")
-        _DragMouse(x0, y0, x1, y1, seconds)
+        DragMouse(x0, y0, x1, y1, seconds, rng)
 
-    return SolveSlidePuzzle(Capture, Drag, attempts=attempts, rng=rng, geometry=geometry,
-                            wait=lambda seconds: Sleep(round(seconds * 1000)))
+    return SolveSlidePuzzle(_Capture, Drag, attempts=attempts, rng=rng, geometry=geometry,
+                            wait=lambda seconds: Sleep(round(seconds * 1000)), keepWeakMatch=_KeepWeakMatch)

@@ -318,10 +318,16 @@ class LoginCore:
                 Logger.Log("Solved the slide puzzle", LogLevel.INFO)
                 return ""
             Logger.Log("Found a puzzle popup, waiting!", LogLevel.WARN)
-            if HumanWait.ForPopup(popup, Locale.Get("login.human.puzzle")):
+            if HumanWait.ForPopup(popup, Locale.Get("login.human.puzzle"), cls.IsPuzzleRejected):
                 Logger.Log("The puzzle was never solved, giving up", LogLevel.ERROR)
                 return True
         return ""
+
+    @staticmethod
+    def IsPuzzleRejected() -> bool:
+        from automaton_commons.utils.login.SlidePuzzle import IsCurrentPuzzleRejected
+
+        return IsCurrentPuzzleRejected()
 
     @classmethod
     def SolveLoginPuzzle(cls) -> bool:
