@@ -9,7 +9,7 @@ from automaton_gui.runtime import Game
 
 Game.Register(GameConf)
 
-from HostStubs import host  # noqa: F401
+from HostStubs import host, macroReport  # noqa: F401
 from RemoteFixtures import remote  # noqa: F401
 from RemoteRunFixtures import runs  # noqa: F401
 

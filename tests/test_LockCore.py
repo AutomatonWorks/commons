@@ -261,3 +261,15 @@ def test_IgnoreLocksInTheConfUnlocksEverything(locks):
     locks.UpdateLock("Daily")
     IniWrite(1, FileHelper.GetConfFileLocation(), Ini.Config.Section.DEV, "ignore_locks")
     assert locks.IsUnlocked("Daily")
+
+
+def test_IgnoreLocksInTheConfLeavesALockThatIsNotDevIgnorable(locks):
+    locks.DEFINITIONS.append(LockDef("Popups", LockDef.DAILY, {"devIgnorable": False}))
+    IniWrite(1, FileHelper.GetConfFileLocation(), Ini.Config.Section.DEV, "ignore_locks")
+    assert locks.IsUnlocked("Popups")
+    locks.UpdateLock("Popups")
+    locks.UpdateLock("Daily")
+    assert locks.IsLocked("Popups")
+    blocks = {state["id"]: state["blocks"] for state in locks.StateJson("0")}
+    assert blocks["Popups"]
+    assert not blocks["Daily"]

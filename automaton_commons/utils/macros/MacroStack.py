@@ -86,6 +86,8 @@ class MacroStack:
         outermost = len(cls._macros) == 0
         if outermost:
             SettingsCache.Invalidate()
+            # a macro that shows no report leaves its items behind, maybe another account's
+            GlobalReport.Clear()
         else:
             cls._step = label
         cls._macros.append(_Entry(label, TickCount(), outerStep))

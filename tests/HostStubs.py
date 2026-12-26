@@ -43,6 +43,17 @@ class ResetRules:
     REGION_UTC_OFFSETS = {"america": -5, "europe": 1, "asia": 8}
 
 
+@pytest.fixture(autouse=True)
+def macroReport(monkeypatch):
+    """The report every macro starts on, assigned like the game's main does."""
+    from automaton_commons.utils.macros import MacroStack
+    from automaton_commons.utils.reporting.ReportCore import ReportCore
+
+    report = ReportCore()
+    monkeypatch.setattr(MacroStack, "GlobalReport", report)
+    return report
+
+
 @pytest.fixture
 def host(tmp_path, monkeypatch):
     """The data folder in tmp_path and the game's constants assigned, like the game's main does."""

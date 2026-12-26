@@ -33,7 +33,8 @@ def _ServerTime():
 # What a lock is. `reset` decides when a lock taken now frees itself:
 #   LockDef.DAILY / LockDef.WEEKLY: at the account's next server reset.
 #   LockDef.COOLDOWN: after {"hours": N}.
-# options (all optional): {"hours": N}, {"quota": N, "quotaPeriod": LockDef.WEEKLY}, {"internal": True}, {"group": "Name"}, {"parent": "OtherLock"}.
+# options (all optional): {"hours": N}, {"quota": N, "quotaPeriod": LockDef.WEEKLY}, {"internal": True}, {"group": "Name"}, {"parent": "OtherLock"},
+# {"devIgnorable": False} for a lock that [Dev] ignore_locks does not open.
 # With a quota every lock taken counts +1; the lock that reaches N holds until the quota period
 # resets, and the count goes back to 0 then. `internal` tucks the lock away in the menu, `group` puts it
 # under a submenu of that name, `parent` hangs it in the submenu of another lock of the same group.
@@ -51,6 +52,7 @@ class LockDef:
         self.internal = False
         self.group = ""
         self.parent = ""
+        self.devIgnorable = True
         if not isinstance(options, dict):
             return
         if "hours" in options:
@@ -65,6 +67,8 @@ class LockDef:
             self.group = options["group"]
         if "parent" in options:
             self.parent = options["parent"]
+        if "devIgnorable" in options:
+            self.devIgnorable = options["devIgnorable"]
 
     def HasQuota(self) -> bool:
         return self.quotaMax > 0
@@ -312,7 +316,7 @@ class LockCore:
             ignored = (node is not None) and bool(node["ignore_enabled"])
             states.append({
                 "id": lockDef.id, "held": held, "ignored": ignored,
-                "blocks": held and (not ignored) and (not locksIgnored),
+                "blocks": held and (not ignored) and (not (locksIgnored and lockDef.devIgnorable)),
                 "unlocksAt": ParseTimestamp(node["unlocks_at"]).timestamp() if held else None,
                 "count": cls._CurrentCount(node, now), "countMax": lockDef.quotaMax,
             })
@@ -327,7 +331,7 @@ class LockCore:
     def IsUnlocked(cls, id_: str) -> bool:
         Logger.Log("|+|+| IsUnlocked: " + id_, LogLevel.VERBOSE)
 
-        if cls._DevIgnoresLocks():
+        if cls._DevIgnoresLocks() and cls.Def_(id_).devIgnorable:
             Logger.Log(f"|+|+| ignore_locks=1, treating {id_} as unlocked", LogLevel.DEBUG)
             return True
         if DryRun.active:

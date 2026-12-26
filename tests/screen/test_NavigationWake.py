@@ -53,6 +53,18 @@ def test_AFewScreensOnTheWayBackAreNotADeafGame(play):
     assert game.wakes == 0
 
 
+def test_AScreenThatShowsUpDuringTheWakeGetsNoMoreKeys(play, monkeypatch):
+    game = play(isDeaf=False, keysNeeded=ScreenNav.ESC_PRESSES_BEFORE_WAKE + 1)
+
+    def WakeWhileTheScreenLoads() -> bool:
+        game.keysNeeded = game.heard
+        return True
+
+    monkeypatch.setattr(ScreenNav.GameWake, "Wake", WakeWhileTheScreenLoads)
+    assert ScreenNav.BackToScreen("world")
+    assert game.heard == ScreenNav.ESC_PRESSES_BEFORE_WAKE
+
+
 def test_AMenuKeyThatDidNothingWakesTheGameBeforeTheNextTry(play):
     game = play(isDeaf=True)
     assert ScreenNav.OpenByKey("m", "world", "menu")
