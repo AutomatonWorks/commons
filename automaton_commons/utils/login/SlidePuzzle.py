@@ -19,7 +19,7 @@ DEFAULT_ACCENT_STRIP = (1700, 377, 40, 3)
 PICTURE_TO_THUMB_RATIO = 1.0
 PIECE_WIDTH = 88
 # how far from the exact gap a drag may end, as a part of the piece's width
-LANDING_ERROR = 0.05
+LANDING_ERROR = 0.07
 # never 0 or 1: the match can be 1 px off and cancel it out
 MIN_LANDING_ERROR_PX = 2
 ACCENT_GREEN = (0x4C, 0xC0, 0x2A)

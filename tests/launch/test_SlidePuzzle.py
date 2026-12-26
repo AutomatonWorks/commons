@@ -59,7 +59,8 @@ def test_WeakMatchesEndAfterThreeAttemptsWithoutADrag(picture):
     assert len(popup.kept) == 3
 
 
-@pytest.mark.parametrize(("distance", "errors"), [(200, {-4, -3, -2, 2, 3, 4}), (396, {-4, -3, -2})])
+@pytest.mark.parametrize(("distance", "errors"), [
+    (200, {*range(-6, -1), *range(2, 7)}), (396, {*range(-6, -1)})])
 def test_TheDragEndsNearTheGapButNeverOnIt(distance, errors):
     start = puzzle.DEFAULT_GEOMETRY.thumbTravel[0]
     rng = np.random.default_rng(1)
@@ -120,7 +121,7 @@ def test_WaitsForPopupAndStableArtwork(monkeypatch):
 
     assert result.state == "passed"
     assert len(dragged) == 1
-    assert 2 <= abs(result.thumbTo - 1722) <= 4
+    assert 2 <= abs(result.thumbTo - 1722) <= 6
 
 
 def test_EveryDragTakesARandomTimeWithinItsRange():
