@@ -2,11 +2,12 @@ from automaton_commons.gui.menus import AccountSelectorCore as SelectorModule
 from automaton_commons.gui.menus.AccountSelectorCore import AccountSelectorCore, MaskMail
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
+from automaton_commons.utils.config import IniValidator as IniValidatorModule
 from automaton_commons.utils.launch import LauncherCore
 from automaton_commons.utils.login.AccountSettings import AccountSettings
 
 SAVED = {
-    0: {"mail": "nirvash@example.com", "AccountName": "Nirvash"},
+    0: {"mail": "nirvash@example.com", "AccountName": "Nirvash", "Server": "america"},
     3: {"mail": "zleda.second@example.com", "AccountName": ""},
 }
 
@@ -23,6 +24,11 @@ def test_NamesWithNothingToHideStayAsTheyAre():
     assert MaskMail("abc@example.com") == "abc@example.com"
 
 
+class _ResetRules:
+    DEFAULT_REGION = "europe"
+    REGION_UTC_OFFSETS = {"america": -5, "europe": 1, "asia": 8}
+
+
 def _Setup(monkeypatch, details=None) -> None:
     def Read(key, default="", account=""):
         return SAVED.get(account, {}).get(key, default)
@@ -30,7 +36,7 @@ def _Setup(monkeypatch, details=None) -> None:
     monkeypatch.setattr(AccountSettings, "Read", staticmethod(Read))
     monkeypatch.setattr(AccountSettings, "GetActive", staticmethod(lambda: 3))
     monkeypatch.setattr(Locale, "Get", staticmethod(lambda key: "account {n}" if (key == "login.account_n") else key))
-    monkeypatch.setattr(AccountSelectorCore, "_KeyLabel", staticmethod(lambda slot: f"Num {slot}"))
+    monkeypatch.setattr(IniValidatorModule, "ResetRules", _ResetRules)
     monkeypatch.setattr(SelectorModule, "AccountDetails", details)
 
 
@@ -42,6 +48,8 @@ def test_ListsOnlySavedAccountsAndMarksTheActiveOne(monkeypatch):
     assert accounts[0]["name"] == "Nirvash"
     assert accounts[1]["name"] == "account 3"
     assert accounts[1]["mail"] == "zle******ond@example.com"
+    assert [account["server"] for account in accounts] == ["account_selector.server.america",
+                                                           "account_selector.server.europe"]
     assert accounts[0]["details"] is None
 
 

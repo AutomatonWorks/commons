@@ -12,17 +12,13 @@ from __future__ import annotations
 import threading
 
 from automaton_commons.gui.GuiBridge import GuiBridge
-from automaton_commons.gui.overlay.OverlayLegend import OverlayLegend
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import ActivateGame
-from automaton_commons.utils.config.IniFile import IniRead
+from automaton_commons.utils.config.IniValidator import IniValidator
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.launch import LauncherCore
-from automaton_commons.utils.login.AccountHotkeys import AccountHotkeys
 from automaton_commons.utils.login.AccountSettings import AccountSettings
-from automaton_commons.utils.storage import FileHelper as FileHelperModule
-from automaton_commons.utils.storage.FileHelper import FileHelper
 
 # @host: the game's account details fn (see the module docstring).
 AccountDetails = None
@@ -30,10 +26,6 @@ AccountDetails = None
 MAIL_SHOWN_CHARS = 3
 # shorter names than this keep only their first MAIL_SHOWN_CHARS: their end would give the rest away
 MAIL_MIN_FOR_ENDS = 10
-NUMPAD_NAMES = {
-    "NumpadIns": "Num 0", "NumpadEnd": "Num 1", "NumpadDown": "Num 2", "NumpadPgDn": "Num 3", "NumpadLeft": "Num 4",
-    "NumpadClear": "Num 5", "NumpadRight": "Num 6", "NumpadHome": "Num 7", "NumpadUp": "Num 8", "NumpadPgUp": "Num 9",
-}
 
 
 # The part before the @ keeps its first and last 3 characters (only the first 3 when it is short); the domain shows.
@@ -107,17 +99,8 @@ class AccountSelectorCore:
                 "slot": slot,
                 "name": AccountSettings.Read("AccountName", "", slot) or Locale.Get("login.account_n").replace("{n}", str(slot)),
                 "mail": MaskMail(AccountSettings.Read("mail", "", slot)),
-                "key": cls._KeyLabel(slot),
+                "server": Locale.Get("account_selector.server." + IniValidator.ValidateServer(AccountSettings.Read("Server", "", slot))),
                 "current": slot == active,
                 "details": AccountDetails(slot) if AccountDetails else None,
             })
         return accounts
-
-    @staticmethod
-    def _KeyLabel(slot: int) -> str:
-        raw = str(IniRead(FileHelper.GetConfFileLocation(), FileHelperModule.Ini.Config.Section.HOTKEYS,
-                          f"Account{slot}HK", AccountHotkeys.KEYS[slot]))
-        if (raw == "") or (raw.lower() == "unassigned"):
-            return ""
-        key = OverlayLegend.FormatKey(raw)
-        return NUMPAD_NAMES.get(key, key)
