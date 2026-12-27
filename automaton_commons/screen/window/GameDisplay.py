@@ -172,8 +172,7 @@ class GameDisplay:
     @staticmethod
     def _LargestSize(monitor: int) -> tuple[int, int] | None:
         left, top, right, bottom = MonitorGet(monitor)
-        fitting = [(w, h) for w, h in SupportedResolutions.GetAll() if (w <= (right - left)) and (h <= (bottom - top))]
-        return max(fitting, key=lambda size: size[0] * size[1], default=None)
+        return SupportedResolutions.LargestFitting(right - left, bottom - top)
 
     @staticmethod
     def _FillsMonitor(placement: Placement) -> bool:

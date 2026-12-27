@@ -4,7 +4,8 @@ launch_display holds the monitor's device interface path (automaton_gui/displays
 survives Windows renumbering the screens.
 
   args()          args for the game exe, "" when nothing is set; arms PlaceWindow() when a display is set
-  resolution()    (width, height) or None
+  resolution()    (width, height) to start at, never bigger than the monitor; None leaves it to the game
+  Fitting(size)   size, or the largest supported one when the monitor is smaller
   TargetMonitor() the display's -monitor index or 0; arms PlaceWindow() like args()
   borderless()    launch_borderless is on
   PlaceWindow()  once the game runs, moves its window onto the launch display if it opened on another one
@@ -16,15 +17,18 @@ from __future__ import annotations
 
 import re
 
-from automaton_commons.screen.capture.LibScreen import IsGameMinimized, _GameWinTitle
+from automaton_commons.screen.capture.LibScreen import IsGameMinimized, SupportedResolutions, _GameWinTitle
 from automaton_commons.utils.config.IniValidator import IniValidator
 from automaton_commons.utils.config.SettingsCache import SettingsCache
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
+from automaton_commons.utils.launch.RememberedSize import RememberedSize
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
-from yorha import MonitorGet, MonitorGetCount, SetTimer, TickCount, WinExist, WinGetPos, WinMove
+from yorha import MonitorGet, MonitorGetCount, MonitorGetPrimary, SetTimer, TickCount, WinExist, WinGetPos, WinMove
 
 EDD_GET_DEVICE_INTERFACE_NAME = 1
+# launch_resolution's value for the monitor's own size
+NATIVE = "native"
 
 
 class LaunchDisplay:
@@ -51,13 +55,43 @@ class LaunchDisplay:
             args += f" -monitor {monitor}"
         return args.strip()
 
-    # (width, height) of launch_resolution, None when it is not set.
+    # With no size sent the game opens at the one it remembers, which may not fit the monitor any more.
     @classmethod
     def Resolution(cls) -> tuple[int, int] | None:
-        size = re.match(r"^(\d+)x(\d+)$", str(cls._Conf("launch_resolution", "")))
+        saved = cls._SavedResolution()
+        if (saved is not None) and (cls.Fitting(saved) == saved):
+            return saved
+        remembered = RememberedSize()
+        if (saved is None) and ((remembered is None) or (cls.Fitting(remembered) == remembered)):
+            return None
+        size = cls.Fitting(remembered or saved)
+        Logger.Log(f"Launch resolution: saved {saved}, remembered by the game {remembered}, starting at {size}", LogLevel.INFO)
+        return size
+
+    @classmethod
+    def _SavedResolution(cls) -> tuple[int, int] | None:
+        saved = str(cls._Conf("launch_resolution", ""))
+        if saved == NATIVE:
+            return cls._MonitorSize()
+        size = re.match(r"^(\d+)x(\d+)$", saved)
         if not size:
             return None
         return int(size[1]), int(size[2])
+
+    # The launch display's size, or the primary monitor's without one: the game opens there.
+    @classmethod
+    def _MonitorSize(cls) -> tuple[int, int]:
+        path = str(cls._Conf("launch_display", ""))
+        monitor = (cls.MonitorAt(path) if path else 0) or MonitorGetPrimary()
+        left, top, right, bottom = MonitorGet(monitor)
+        return right - left, bottom - top
+
+    @classmethod
+    def Fitting(cls, size: tuple[int, int]) -> tuple[int, int]:
+        width, height = cls._MonitorSize()
+        if (size[0] <= width) and (size[1] <= height):
+            return size
+        return SupportedResolutions.LargestFitting(width, height) or (width, height)
 
     # The launch display's 1-based MonitorGet index (Unity's -monitor), 0 when none is set or connected.
     # A display that is set arms PlaceWindow(), so the game launch checks where the window opened.

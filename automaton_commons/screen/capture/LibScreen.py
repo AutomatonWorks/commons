@@ -56,6 +56,12 @@ class SupportedResolutions:
                 return True
         return False
 
+    # The one with the most pixels that is not bigger than width x height, None when all are.
+    @classmethod
+    def LargestFitting(cls, width: int, height: int) -> tuple[int, int] | None:
+        fitting = [(w, h) for w, h in cls.GetAll() if (w <= width) and (h <= height)]
+        return max(fitting, key=lambda size: size[0] * size[1], default=None)
+
     @classmethod
     def List(cls) -> str:
         return ", ".join(f"{res[0]}x{res[1]}" for res in cls.GetAll())
