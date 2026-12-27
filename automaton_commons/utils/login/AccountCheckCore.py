@@ -7,6 +7,7 @@ import re
 from automaton_commons.remote.AccountLaunch import AccountAdapter
 from automaton_commons.screen.capture.LibOCR import LibOCR
 from automaton_commons.screen.capture.ScreenSnapshot import ScreenSnapshot
+from automaton_commons.screen.navigation.ScreenNav import IsInScreen
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.launch.ModsToggle import ModsToggle
 from automaton_commons.utils.login.LastLogin import SavedLogin
@@ -48,9 +49,10 @@ class AccountCheckCore:
             return cls.ReadUid(cls.READ_MS) or cls._ReadUidInQuietScreen()
         return "" if cls.LOGIN.IsShown(cls.LOGIN.LoginBox(), 500) else None
 
+    # One look, not LOGIN.IsInGame: HSR waits a second in it, and the switcher opens only after this.
     @classmethod
     def SeenUid(cls) -> str | None:
-        return cls._ReadOnce() if cls.LOGIN.IsInGame(1) else None
+        return cls._ReadOnce() if IsInScreen(cls.LOGIN.InGameScreen(), 1) else None
 
     # A game whose UID shows over a dark menu opens it here and returns True.
     @classmethod

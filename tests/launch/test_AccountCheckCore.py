@@ -48,6 +48,16 @@ def test_OnlyARecognizedLoginFormCountsAsLoggedOut(monkeypatch, entered, formSho
     assert calls == (["mods off", "read"] if entered else [])
 
 
+@pytest.mark.parametrize("inWorld,uid", [(True, "1234567890"), (False, None)])
+def test_TheSwitcherLooksForTheWorldOnce(monkeypatch, inWorld, uid):
+    looks = []
+    monkeypatch.setattr(Check, "LOGIN", SimpleNamespace(InGameScreen=lambda: "world"))
+    monkeypatch.setattr(module, "IsInScreen", lambda *look: looks.append(look) or inWorld)
+    monkeypatch.setattr(Check, "_ReadOnce", classmethod(lambda cls: "1234567890"))
+    assert Check.SeenUid() == uid
+    assert looks == [("world", 1)]
+
+
 @pytest.mark.parametrize("hasQuietScreen,quietRead,uid,steps", [
     (True, "1234567890", "1234567890", ["enter", "read", "picture", "menu", "read", "enter"]),
     (True, None, None, ["enter", "read", "picture", "menu", "read", "enter"]),
