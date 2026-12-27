@@ -16,6 +16,7 @@ from automaton_commons.gui.menus import MacroMenuCore
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import ActivateGame
+from automaton_commons.remote.AccountLaunch import AccountLaunch
 from automaton_commons.utils.config.IniValidator import IniValidator
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.launch import LauncherCore
@@ -95,12 +96,23 @@ class AccountSelectorCore:
             "cancel": Locale.Get("account_selector.cancel"),
         }}
 
+    # The active account when its UID is on screen: there is nothing to switch to.
+    @staticmethod
+    def _ConfirmedSlot() -> int | None:
+        slot = LastUsed.SlotInGame()
+        try:
+            return slot if ((slot is not None) and AccountLaunch.IsSeenInGame(str(slot))) else None
+        except Exception as error:
+            Logger.Log(f"Account in game not checked for the selector: {error!r}", LogLevel.WARN)
+            return None
+
     # Every slot with an account saved, in slot order.
     @classmethod
     def Accounts(cls) -> list[dict]:
         # for the accounts added since the start
         LastUsed.StartCounting()
         active = AccountSettings.GetActive()
+        confirmed = cls._ConfirmedSlot()
         accounts = []
         for slot in range(AccountSettings.MAX_COUNT):
             if not AccountSettings.IsDefined(slot):
@@ -114,6 +126,7 @@ class AccountSelectorCore:
                 "lastUsed": lastUsed,
                 "lastUsedAt": lastUsedAt,
                 "current": slot == active,
+                "locked": slot == confirmed,
                 "details": AccountDetails(slot) if AccountDetails else None,
             })
         return accounts

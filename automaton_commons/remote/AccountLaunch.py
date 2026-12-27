@@ -16,6 +16,8 @@ class AccountAdapter:
     switch: Callable[[str], bool]
     # The last account by the game's own files. Only asked while the game is closed.
     gameLogin: Callable[[], SavedLogin | None] = lambda: None
+    # The UID on screen right now, None when there is none to read. Never touches the game.
+    seenUid: Callable[[], str | None] = lambda: None
 
 
 class AccountLaunch:
@@ -97,6 +99,28 @@ class AccountLaunch:
             return False
         likely = LastLogin.Likely(cls.adapter.gameLogin())
         return likely not in ("", cls._BoundUid(account))
+
+    # One look at the screen: safe while a window is open or a person plays.
+    @classmethod
+    def IsSeenInGame(cls, account: str) -> bool:
+        if cls.adapter is None:
+            return False
+        try:
+            expected = cls._BoundUid(account)
+        except Refused:
+            return False
+        return cls.adapter.seenUid() == expected
+
+    # Only asked with the world on screen. False when the UID in game cannot be told or compared.
+    @classmethod
+    def AlreadyOn(cls, account: str) -> bool:
+        if cls.adapter is None:
+            return False
+        try:
+            expected = cls._BoundUid(account)
+            return cls._ReadableUid(account) == expected
+        except Refused:
+            return False
 
     @classmethod
     def _Verify(cls, account: str, expected: str) -> None:

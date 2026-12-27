@@ -1,9 +1,12 @@
+import pytest
+
 from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.gui.menus import AccountSelectorCore as SelectorModule
 from automaton_commons.gui.menus import MacroMenuCore
 from automaton_commons.gui.menus.AccountSelectorCore import AccountSelectorCore, MaskMail
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
+from automaton_commons.remote.AccountLaunch import AccountLaunch
 from automaton_commons.utils.config import IniValidator as IniValidatorModule
 from automaton_commons.utils.launch import LauncherCore
 from automaton_commons.utils.login.AccountSettings import AccountSettings
@@ -42,6 +45,7 @@ def _Setup(monkeypatch, details=None) -> None:
     monkeypatch.setattr(IniValidatorModule, "ResetRules", _ResetRules)
     monkeypatch.setattr(LastUsed, "StartCounting", classmethod(lambda cls: None))
     monkeypatch.setattr(LastUsed, "Texts", classmethod(lambda cls, slot: (f"ago {slot}", f"at {slot}")))
+    monkeypatch.setattr(LastUsed, "SlotInGame", staticmethod(lambda: None))
     monkeypatch.setattr(SelectorModule, "AccountDetails", details)
 
 
@@ -57,6 +61,26 @@ def test_ListsOnlySavedAccountsAndMarksTheActiveOne(monkeypatch):
                                                            "account_selector.server.europe"]
     assert (accounts[1]["lastUsed"], accounts[1]["lastUsedAt"]) == ("ago 3", "at 3")
     assert accounts[0]["details"] is None
+
+
+@pytest.mark.parametrize(("slotInGame", "seen", "locked"), [
+    (3, True, [False, True]), (3, False, [False, False]), (None, True, [False, False])])
+def test_TheActiveAccountIsLockedOnlyWhileItsUidIsOnScreen(monkeypatch, slotInGame, seen, locked):
+    _Setup(monkeypatch)
+    monkeypatch.setattr(LastUsed, "SlotInGame", staticmethod(lambda: slotInGame))
+    monkeypatch.setattr(AccountLaunch, "IsSeenInGame", staticmethod(lambda account: seen and (account == "3")))
+    assert [account["locked"] for account in AccountSelectorCore.Accounts()] == locked
+
+
+def test_AFailedLookAtTheScreenStillOpensTheSelector(monkeypatch):
+    def Fail(account):
+        raise OSError("no capture")
+
+    _Setup(monkeypatch)
+    monkeypatch.setattr(LastUsed, "SlotInGame", staticmethod(lambda: 3))
+    monkeypatch.setattr(AccountLaunch, "IsSeenInGame", staticmethod(Fail))
+    monkeypatch.setattr(SelectorModule.Logger, "Log", lambda *_: None)
+    assert not any(account["locked"] for account in AccountSelectorCore.Accounts())
 
 
 def test_APickedAccountIsSwitchedToWithTheGameInFront(monkeypatch):

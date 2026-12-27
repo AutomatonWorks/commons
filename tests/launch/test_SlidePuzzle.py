@@ -20,6 +20,7 @@ class FakePopup:
         self.polls = self.refreshes = 0
         self.dragged = False
         self.kept = []
+        self.steps = []
 
     def Grab(self, *area):
         if area == puzzle.DEFAULT_GEOMETRY.accentStrip:
@@ -38,7 +39,8 @@ class FakePopup:
 
     def Solve(self):
         return puzzle.SolveSlidePuzzle(self.Grab, self.Drag, wait=self.Wait,
-                                       keepWeakMatch=lambda art, score: self.kept.append(score))
+                                       keepWeakMatch=lambda art, score: self.kept.append(score),
+                                       note=self.steps.append)
 
 
 def test_AWeakMatchGetsAFreshPuzzle():
@@ -47,6 +49,8 @@ def test_AWeakMatchGetsAFreshPuzzle():
     assert popup.Solve().state == "passed"
     assert popup.refreshes == 1
     assert len(popup.kept) == 1
+    assert [step.split(",")[0] for step in popup.steps] == [
+        "attempt 1", "measured", "attempt 2", "measured", "dragged", "verdict: passed"]
 
 
 @pytest.mark.parametrize("picture", [PATTERN, FLAT])
@@ -60,7 +64,7 @@ def test_WeakMatchesEndAfterThreeAttemptsWithoutADrag(picture):
 
 
 @pytest.mark.parametrize(("distance", "errors"), [
-    (200, {*range(-6, -1), *range(2, 7)}), (396, {*range(-6, -1)})])
+    (200, {*range(-5, -1), *range(2, 6)}), (396, {*range(-5, -1)})])
 def test_TheDragEndsNearTheGapButNeverOnIt(distance, errors):
     start = puzzle.DEFAULT_GEOMETRY.thumbTravel[0]
     rng = np.random.default_rng(1)
@@ -121,7 +125,7 @@ def test_WaitsForPopupAndStableArtwork(monkeypatch):
 
     assert result.state == "passed"
     assert len(dragged) == 1
-    assert 2 <= abs(result.thumbTo - 1722) <= 6
+    assert 2 <= abs(result.thumbTo - 1722) <= 5
 
 
 def test_EveryDragTakesARandomTimeWithinItsRange():

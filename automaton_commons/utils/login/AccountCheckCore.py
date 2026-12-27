@@ -33,7 +33,7 @@ class AccountCheckCore:
 
     @classmethod
     def Adapter(cls) -> AccountAdapter:
-        return AccountAdapter(cls.MODES, cls.CurrentUid, cls.LOGIN.SwitchForRun, cls.GameLogin)
+        return AccountAdapter(cls.MODES, cls.CurrentUid, cls.LOGIN.SwitchForRun, cls.GameLogin, cls.SeenUid)
 
     # The last account by the files or registry of the closed game, None when they do not tell.
     @classmethod
@@ -47,6 +47,10 @@ class AccountCheckCore:
             ModsToggle.Begin()
             return cls.ReadUid(cls.READ_MS) or cls._ReadUidInQuietScreen()
         return "" if cls.LOGIN.IsShown(cls.LOGIN.LoginBox(), 500) else None
+
+    @classmethod
+    def SeenUid(cls) -> str | None:
+        return cls._ReadOnce() if cls.LOGIN.IsInGame(1) else None
 
     # A game whose UID shows over a dark menu opens it here and returns True.
     @classmethod

@@ -19,7 +19,7 @@ DEFAULT_ACCENT_STRIP = (1700, 377, 40, 3)
 PICTURE_TO_THUMB_RATIO = 1.0
 PIECE_WIDTH = 88
 # how far from the exact gap a drag may end, as a part of the piece's width
-LANDING_ERROR = 0.07
+LANDING_ERROR = 0.06
 # never 0 or 1: the match can be 1 px off and cancel it out
 MIN_LANDING_ERROR_PX = 2
 ACCENT_GREEN = (0x4C, 0xC0, 0x2A)
@@ -85,6 +85,7 @@ DEFAULT_GEOMETRY = SlidePuzzleGeometry()
 Grab = Callable[[int, int, int, int], np.ndarray]   # x, y, w, h -> HxWx3 uint8
 DragTo = Callable[[int, int, int, int, float], None]   # x0, y0, x1, y1, seconds from press to release
 KeepPicture = Callable[[np.ndarray, float], None]   # the puzzle picture, its score
+Note = Callable[[str], None]   # a step that just ended
 
 
 # --- image helpers --------------------------------------------------------------
@@ -110,7 +111,8 @@ def _PatchScores(strip: np.ndarray, pieceXs: list[int], size: int) -> np.ndarray
     # A flat patch has no pattern to compare: it scores 0
     patches[norms < FLAT_PATCH_NORM] = 0.0
     patches /= np.maximum(norms, FLAT_PATCH_NORM)[:, None]
-    return patches[pieceXs] @ patches.T
+    # Not @: its worker threads fight a running game for the CPU, and the search takes seconds instead of half of one
+    return np.einsum("ik,jk->ij", patches[pieceXs], patches)
 
 
 def _PieceRows(gradient: np.ndarray) -> Iterator[tuple[int, list[int]]]:
@@ -211,6 +213,7 @@ def SolveSlidePuzzle(
     geometry: SlidePuzzleGeometry = DEFAULT_GEOMETRY,
     wait: Callable[[float], None] = time.sleep,
     keepWeakMatch: KeepPicture = lambda art, score: None,
+    note: Note = lambda step: None,
 ) -> SlidePuzzleResult:
     """Locate the notch, drag the thumb onto it, verify via the accent strip."""
     rng = rng or np.random.default_rng()
@@ -220,9 +223,11 @@ def SolveSlidePuzzle(
         if attempt > 0:
             _RequestFreshPuzzle(drag, wait, geometry)
         art = _WaitForArtwork(grab, wait, geometry)
+        note(f"attempt {attempt + 1}, {'no picture' if (art is None) else 'picture ready'}")
         if art is None:
             return result
         result = MeasureSlidePuzzle(art)
+        note(f"measured, score={result.score:.3f}")
         if result.score < MIN_MATCH_SCORE:
             keepWeakMatch(art, result.score)
             continue
@@ -232,7 +237,9 @@ def SolveSlidePuzzle(
         result.thumbTo = thumbTo
 
         _HumanDrag(drag, geometry.trackY, geometry.thumbTravel[0], thumbTo, rng)
+        note("dragged")
         result.state = _WaitForVerdict(grab, wait, geometry)
+        note(f"verdict: {result.state}")
         if result.state == "passed":
             return result
 
@@ -288,6 +295,12 @@ def _KeepWeakMatch(art: np.ndarray, score: float) -> None:
     Logger.Log(f"Slide puzzle: weak match, score={score:.3f}, picture {path if saved else 'not saved'}", LogLevel.WARN)
 
 
+def _LogStep(step: str) -> None:
+    from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
+
+    Logger.Log(f"Slide puzzle: {step}", LogLevel.VERBOSE)
+
+
 def _Capture(x: int, y: int, width: int, height: int) -> np.ndarray:
     from automaton_commons.screen.capture.ScreenSnapshot import ScreenSnapshot
 
@@ -327,4 +340,5 @@ def SolveCurrentSlidePuzzle(*, attempts: int = 3,
         DragMouse(x0, y0, x1, y1, seconds, rng)
 
     return SolveSlidePuzzle(_Capture, Drag, attempts=attempts, rng=rng, geometry=geometry,
-                            wait=lambda seconds: Sleep(round(seconds * 1000)), keepWeakMatch=_KeepWeakMatch)
+                            wait=lambda seconds: Sleep(round(seconds * 1000)), keepWeakMatch=_KeepWeakMatch,
+                            note=_LogStep)

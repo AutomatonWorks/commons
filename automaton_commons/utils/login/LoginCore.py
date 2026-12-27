@@ -15,6 +15,7 @@ from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.LibCommon import SendKey
 from automaton_commons.remote import LoginGate
+from automaton_commons.remote.AccountLaunch import AccountLaunch
 from automaton_commons.remote.RemoteProtocol import Refused
 from automaton_commons.remote.RemoteRuns import HALTED_BY_LOGIN_LIMIT, RemoteRuns
 from automaton_commons.screen.capture.LibOCR import LibOCR
@@ -302,12 +303,23 @@ class LoginCore:
             cls.ExitGame()
         return cls._LoginSlot(account)
 
-    # The account selector's pick: from the login form it logs straight in, from anywhere else it logs out first.
+    # The account selector's pick: from the login form it logs straight in, from anywhere else it logs out first, unless
+    # that account is the one in game.
     @classmethod
     def SwitchToAccount(cls, num) -> None:
+        if cls.IsInGame(500) and cls._IsAlreadyOn(num):
+            Logger.Log(f"{AccountSettings.DisplayName(num)} is already in game, no login needed", LogLevel.DEBUG)
+            AccountSettings.SetActive(num)
+            LastUsed.Record(num)
+            return
         if not cls.IsShown(cls.LoginBox(), 500):
             cls.ExitGame()
         cls.SwitchAccount(num)
+
+    @staticmethod
+    def _IsAlreadyOn(num) -> bool:
+        StatusOverlay.Step(Locale.Get("login.step.checking_account"))
+        return AccountLaunch.AlreadyOn(str(num))
 
     @classmethod
     def Relog(cls) -> None:

@@ -152,6 +152,52 @@ def test_ALocalRunWithoutAUidIsNotChecked(remote, monkeypatch, uids, active, che
     assert not touched
 
 
+# In the world the selector only logs out for another account, or when it cannot tell which one is in game.
+@pytest.mark.parametrize("uids,inWorld,seen,loggedOut", [
+    ({"Account1": "123"}, True, "123", False),
+    ({"Account1": "123"}, True, "456", True),
+    ({"Account1": "123"}, True, None, True),
+    ({}, True, "123", True),
+    ({"Account0": "123", "Account1": "123"}, True, "123", True),
+    ({"Account1": "123"}, False, "123", True),
+])
+def test_TheSelectorOnlyLogsOutOfAnotherAccount(remote, monkeypatch, uids, inWorld, seen, loggedOut):
+    calls, reads = [], []
+
+    class Login(LoginCore):
+        IsInGame = classmethod(lambda cls, delay: inWorld)
+        LoginBox = classmethod(lambda cls: "")
+        ExitGame = classmethod(lambda cls: calls.append("log out"))
+        SwitchAccount = classmethod(lambda cls, num: calls.append(num))
+
+    _UseAdapter(monkeypatch, lambda: (reads.append("read"), seen)[1])
+    _SaveUids(**uids)
+    AccountSettings.SetActive(0)
+    Login.SwitchToAccount(1)
+    assert calls == (["log out", 1] if loggedOut else [])
+    assert int(AccountSettings.GetActive()) == (0 if loggedOut else 1)
+    assert (LastUsed.At(1) is not None) == (not loggedOut)
+    assert bool(reads) == (inWorld and (uids == {"Account1": "123"}))
+
+
+@pytest.mark.parametrize("uid,seen,expected", [("123", "123", True), ("123", "456", False),
+                                               ("123", None, False), ("", "123", False)])
+def test_LookingAtTheScreenNeverTouchesTheGame(remote, monkeypatch, uid, seen, expected):
+    touched = []
+    adapter = AccountAdapter((), lambda: touched.append("open"), lambda slot: touched.append(slot), seenUid=lambda: seen)
+    monkeypatch.setattr(AccountLaunch, "adapter", adapter)
+    _SaveUids(Account1=uid)
+    assert AccountLaunch.IsSeenInGame("1") is expected
+    assert not touched
+
+
+def test_AGameWithoutAUidReaderAlwaysLogsOut(remote, monkeypatch):
+    monkeypatch.setattr(AccountLaunch, "adapter", None)
+    _SaveUids(Account1="123")
+    assert AccountLaunch.AlreadyOn("1") is False
+    assert AccountLaunch.IsSeenInGame("1") is False
+
+
 def test_ALocalRunIsRefusedWhenTwoSlotsShareTheUid(remote, monkeypatch):
     _UseAdapter(monkeypatch, lambda: "123")
     _SaveUids(Account0="123", Account1="123")
