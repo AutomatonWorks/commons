@@ -195,6 +195,15 @@ def test_ARemoteLaunchNeverAsksForTheStageAgain(flow):
     assert Modes.Choices() == [["open_game", "Open the game"], ["dailies", "Do dailies"]]
 
 
+def test_OnlyAnUnfinishedModeIsSentAsNotWorking(flow, monkeypatch):
+    class Unfinished(LaunchOptionCore):
+        BUTTONS = {**Modes.BUTTONS, "everything": {"label": "Do everything", "tip": "", "notWorking": True}}
+
+    monkeypatch.setattr(LaunchFlowModule, "LaunchOption", Unfinished)
+    monkeypatch.setattr(LaunchFlowModule, "configBlock", dict)
+    assert [option["id"] for option in LaunchFlow.Payload()["options"] if "notWorking" in option] == ["everything"]
+
+
 def test_TheManifestCarriesKeysAndNoNumbers():
     modes = Modes.ManifestJson()
     assert [mode["key"] for mode in modes] == ["open_game", "dailies"]

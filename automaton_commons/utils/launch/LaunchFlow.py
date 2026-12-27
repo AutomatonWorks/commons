@@ -228,6 +228,8 @@ class LaunchFlow:
         for key, btn in LaunchOption.BUTTONS.items():
             tip = btn["tip"]() if callable(btn["tip"]) else btn["tip"]
             option = {"id": key, "label": btn["label"], "tip": tip}
+            if btn.get("notWorking", False):
+                option["notWorking"] = 1
             if hasStageModes:
                 # "preset" flags the modes that need a stage picked before they can
                 # run - the launch window uses it to pick the stage in the still-open
