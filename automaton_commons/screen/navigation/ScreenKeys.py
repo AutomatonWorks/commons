@@ -5,6 +5,7 @@ from automaton_commons.gui.keyhints.KeyHints import KeyHints
 from automaton_commons.screen.capture.LibScreen import _GameWinTitle
 from automaton_commons.screen.input.LastInputDevice import LastInputDevice
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
+from automaton_commons.utils.hotkeys.QoLKey import QoLKey
 from yorha import Hotkey, WinActive
 from yorha.vision.PixelReadMemo import PixelReadMemo
 
@@ -30,7 +31,7 @@ class ScreenKeys:
 
     @classmethod
     def Refresh(cls) -> None:
-        if not cls._IsGameActive():
+        if (not QoLKey.IsEnabled()) or (not cls._IsGameActive()):
             cls.Disable()
             return
         wanted = {}
@@ -105,7 +106,7 @@ class ScreenKeys:
     # The timer can lag behind a closed menu, and a click on the open world is an attack.
     @classmethod
     def _Press(cls, screenSet, action, key: str) -> None:
-        if (not cls._IsGameActive()) or (not screenSet.IsOnScreen()):
+        if (not QoLKey.IsEnabled()) or (not cls._IsGameActive()) or (not screenSet.IsOnScreen()):
             cls.Disable()
             return
         KeyHints.Press(key)

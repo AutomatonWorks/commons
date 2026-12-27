@@ -276,6 +276,23 @@ def test_AControllerPlayerGetsNoHintsButKeepsTheKeys(keys):
     assert keys["hints"] == [{"set": "grid"}]
 
 
+def test_TheMasterSwitchTurnsOffKeysAndHintsWithoutReadingTheScreen(keys, monkeypatch):
+    gridSet = KeySet("grid", ["w"])
+    ScreenKeys.Register([gridSet])
+    ScreenKeys.Refresh()
+    monkeypatch.setattr(ScreenKeysModule.QoLKey, "IsEnabled", classmethod(lambda cls: False))
+    monkeypatch.setattr(gridSet, "IsOnScreen", lambda: pytest.fail("the screen was read"))
+    ScreenKeys.Refresh()
+    assert (keys["bound"], keys["hints"]) == ({}, None)
+
+
+def test_APressQueuedBeforeTheMasterSwitchWentOffDoesNothing(keys, monkeypatch):
+    gridSet = KeySet("grid", ["w"])
+    monkeypatch.setattr(ScreenKeysModule.QoLKey, "IsEnabled", classmethod(lambda cls: False))
+    ScreenKeys._Press(gridSet, lambda: gridSet.Press("w"), "w")
+    assert gridSet.pressed == []
+
+
 def WaitUntil(condition, timeoutS: float = 2.0) -> bool:
     deadline = time.monotonic() + timeoutS
     while time.monotonic() < deadline:

@@ -51,3 +51,9 @@ def test_AnInvalidAccountKeyFallsBackToTheSharedOne(keys):
 def test_QolKeysIgnoreTheAccount(keys):
     AccountSettings.SetActive(1)
     assert QoLKey.Up == "w"
+
+
+def test_SavingTheMasterSwitchAppliesToTheNextCheck(keys):
+    assert QoLKey.IsEnabled()
+    GuiIniApply(FileHelper.GetConfFileLocation(), {("QoLKeys", "qol_enabled"): "0"})
+    assert not QoLKey.IsEnabled()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from automaton_commons.utils.config.IniValidator import IniValidator
+from automaton_commons.utils.config.SettingsCache import SettingsCache
 from automaton_commons.utils.hotkeys.KeyCore import KeyCore
 from automaton_commons.utils.storage.FileHelper import FileHelper
 
@@ -20,6 +22,11 @@ class QoLKey(KeyCore):
     @staticmethod
     def Sources() -> tuple[tuple[str, str], ...]:
         return ((FileHelper.GetConfFileLocation(), "QoLKeys"),)
+
+    @classmethod
+    def IsEnabled(cls) -> bool:
+        [(file, section)] = cls.Sources()
+        return IniValidator.ValidateBool(SettingsCache.Read(file, section, "qol_enabled", 1))
 
     Up = _KeyProperty("qol_up", "w")
     Down = _KeyProperty("qol_down", "s")
