@@ -270,7 +270,7 @@ class AppBootstrap:
     # only: a hook without admin rights never sees input aimed at elevated windows, which looks the same.
     @staticmethod
     def CheckInputHook() -> None:
-        if IsAdmin() and HookDropped():
+        if IsAdmin() and HookDropped(lambda message: Logger.Log(message, LogLevel.VERBOSE)):
             Logger.Log("Windows dropped the keyboard and mouse hook, reinstalled it", LogLevel.ERROR)
 
     # ExitApp: stops the macro and closes the GUI (after an open report, as GuiHost does on "quit").
