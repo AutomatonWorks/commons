@@ -32,7 +32,7 @@ def _Enabled() -> bool:
     return RELOAD_KEY.lower() in _matcher.enabled
 
 
-@pytest.mark.parametrize("pid", [GAME_PID, os.getpid()])
+@pytest.mark.parametrize("pid", [GAME_PID, os.getpid()], ids=["game", "app"])
 def test_ReloadKeyWorksWithTheGameOrTheAppInFront(monkeypatch, reloadKey, pid):
     _InFront(monkeypatch, OTHER_PID)
     ReloadKeyFocus.Update()

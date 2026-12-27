@@ -39,6 +39,7 @@ dev = [
     "onnxruntime>=1.32.0",
     "rapidocr>=3.10.0",
     "pytest>=8",
+    "pytest-xdist>=3.8",
     "ruff>=0.8",
 ]
 
@@ -50,7 +51,7 @@ yorha = { path = "../Yorha", editable = true }
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-addopts = "--import-mode=importlib"
+addopts = "--import-mode=importlib -n auto"
 
 [tool.ruff]
 line-length = 120
