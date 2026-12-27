@@ -4,6 +4,9 @@ import os
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# offscreen Qt finds no fonts by itself, and its stand-in glyphs are three times too wide
+if os.name == "nt":
+    os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ["WINDIR"], "Fonts"))
 
 from automaton_gui.FakeGame import GameConf
 from automaton_gui.runtime import Game
