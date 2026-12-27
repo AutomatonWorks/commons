@@ -1,4 +1,5 @@
 import sys
+import threading
 
 import pytest
 
@@ -11,13 +12,16 @@ from automaton_commons.screen.window import GameDisplay as Module
 from automaton_commons.screen.window.GameDisplay import WS_CAPTION, WS_POPUP, GameDisplay
 from automaton_commons.utils.launch.LaunchDisplay import LaunchDisplay
 from automaton_commons.utils.lifecycle.AppBootstrap import AppBootstrap
+from automaton_commons.utils.macros import MacroStack as MacroStackModule
 from automaton_commons.utils.macros.MacroStack import MacroStack
+from yorha import ClearStop, RequestStop
 
 ULTRAWIDE = (0, 0, 3440, 1440)
 FHD = (3440, 351, 5360, 1431)
 MONITORS = {1: ULTRAWIDE, 2: FHD}
 SIDE = 3
 TITLE = 26
+REAL_ACTIVE = MacroStack.__dict__["Active"]
 
 
 class FakeGame:
@@ -153,6 +157,82 @@ def test_AMacroKeepsItsSize(game, monkeypatch):
     assert GameDisplay.State()["busy"] is True
 
 
+# The macro starts from inside the change, like a click in the menu during it.
+def _StartDuringChange(game, monkeypatch, whileHeld=lambda: None):
+    ran = []
+    monkeypatch.setattr(MacroStack, "Active", REAL_ACTIVE)
+    monkeypatch.setattr(MacroStack, "_thread", None)
+    monkeypatch.setattr(MacroStack, "_RunOnMacroThread", classmethod(lambda cls, label, fn, queuedAt=0: fn()))
+
+    def Sleep(ms) -> None:
+        if MacroStack._thread is None:
+            MacroStack.RunMacro("Macro", lambda: ran.append(game.outer))
+            whileHeld()
+            MacroStack._thread.join(0.2)
+            assert ran == []
+        game.Sleep(ms)
+
+    monkeypatch.setattr(Module, "Sleep", Sleep)
+    game.fullscreen = True
+    assert GameDisplay.Change({"resolution": "1920x1080"})
+    assert MacroStack.WaitUntilStopped(5000)
+    return ran
+
+
+def test_AMacroStartedDuringTheChangeWaitsForIt(game, monkeypatch):
+    assert _StartDuringChange(game, monkeypatch) == [(760, 180, 1920, 1080)]
+    assert not MacroStack.GameResizing.locked()
+
+
+def test_AStopEndsAMacroThatWaitsForTheChange(game, monkeypatch):
+    waiting = threading.Event()
+
+    def Stop() -> None:
+        # the macro thread clears an older stop first
+        assert waiting.wait(5)
+        RequestStop()
+
+    monkeypatch.setattr(MacroStackModule.Logger, "Log", classmethod(
+        lambda cls, message, level=None: waiting.set() if ("waits until" in message) else None))
+    try:
+        assert _StartDuringChange(game, monkeypatch, Stop) == []
+    finally:
+        ClearStop()
+
+
+def test_AMinimizedGameIsNamed(game, monkeypatch):
+    monkeypatch.setattr(Module, "IsGameMinimized", lambda: True)
+    assert GameDisplay.State() == {"running": False, "busy": False, "minimized": True}
+
+
+def test_TheOpenMenuHearsWhenTheGameIsMinimizedAndRestored(game, monkeypatch):
+    timers = []
+    sent = []
+    monkeypatch.setattr(Module, "SetTimer", lambda fn, ms: timers.append((fn, ms)))
+    monkeypatch.setattr(GuiBridge, "Send", classmethod(lambda cls, type_, data=None: sent.append(data)))
+    shown = GameDisplay.StartWatch()
+    GameDisplay._Watch()
+    assert sent == []
+    monkeypatch.setattr(Module, "IsGameMinimized", lambda: True)
+    GameDisplay._Watch()
+    GameDisplay._Watch()
+    assert [state["minimized"] for state in sent] == [True]
+    monkeypatch.setattr(Module, "IsGameMinimized", lambda: False)
+    GameDisplay._Watch()
+    assert sent[1:] == [shown]
+    GameDisplay.StopWatch()
+    assert [ms for _fn, ms in timers] == [GameDisplay.WATCH_MS, 0]
+
+
+def test_TheWatchIsQuietDuringAChange(game, monkeypatch):
+    sent = []
+    monkeypatch.setattr(GuiBridge, "Send", classmethod(lambda cls, type_, data=None: sent.append(data)))
+    monkeypatch.setattr(GameDisplay, "_sent", {})
+    with MacroStack.GameResizing:
+        GameDisplay._Watch()
+    assert sent == []
+
+
 def test_OddSizesOnTheWayAreNotReported(game, monkeypatch):
     paused = []
     monkeypatch.setattr(Module, "WinMove", lambda *_args: paused.append(ResolutionWatch.Paused))
@@ -174,6 +254,6 @@ def test_AGameThatRefusesIsReportedAfterItsState(game, monkeypatch):
 
 def test_WithoutAGameNothingIsOffered(game, monkeypatch):
     monkeypatch.setattr(Module, "GameWindow", lambda: 0)
-    assert GameDisplay.State() == {"running": False, "busy": False}
+    assert GameDisplay.State() == {"running": False, "busy": False, "minimized": False}
     assert GameDisplay.Change({"resolution": "1920x1080"})
     assert game.outer == ULTRAWIDE

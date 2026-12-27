@@ -104,9 +104,10 @@ class MacroMenuCore:
             if "macro_accounts" not in GuiBridge.OnNotify:
                 GuiBridge.OnNotify["macro_accounts"] = lambda data: cls._AccountSelector().SendAccounts()
             GuiBridge.OnNotify.setdefault("game_window", GameDisplay.OnMenuRequest)
-            payload = {**cls._Payload(), "game_window": GameDisplay.State()}
+            payload = {**cls._Payload(), "game_window": GameDisplay.StartWatch()}
             reply = GuiBridge.RequestWhileShown("show_macro", payload)
         finally:
+            GameDisplay.StopWatch()
             cls._showing = False
 
         kind = GuiBridge.JsonStr(reply, "type")

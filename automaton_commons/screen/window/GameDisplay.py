@@ -2,13 +2,13 @@
 Works on the live window only: launch_display, launch_resolution and launch_borderless are never read or written.
 
   State()        what the box shows
+  StartWatch()   State(), and from then on every change of it goes to the open menu until StopWatch()
   Change(data)   applies one pick: {"monitor": path}, {"resolution": "WxH"} or {"borderless": bool}
 """
 
 from __future__ import annotations
 
 import re
-import threading
 from dataclasses import dataclass, replace
 
 from automaton_commons.i18n.Locale import Locale
@@ -22,6 +22,7 @@ from yorha import (
     MonitorGet,
     MonitorGetCount,
     Send,
+    SetTimer,
     Sleep,
     TargetError,
     TickCount,
@@ -62,22 +63,48 @@ class GameDisplay:
     PLACE_ATTEMPTS = 3
     ACTIVATE_WAIT_S = 2
     POLL_MS = 100
+    WATCH_MS = 500
 
-    _changing = threading.Lock()
+    _sent: dict = {}
 
     @classmethod
     def State(cls) -> dict:
         current = cls._Current()
         if current is None:
-            return {"running": False, "busy": False}
+            return {"running": False, "busy": False, "minimized": IsGameMinimized()}
         return {"running": True, "busy": MacroStack.Active(), "monitor": LaunchDisplay.MonitorPath(current.monitor),
                 "resolution": f"{current.width}x{current.height}", "borderless": current.borderless,
                 "fillsMonitor": cls._FillsMonitor(current)}
 
-    # True when the game's window ended up as asked. A macro clicks at the size it started with, so none may run.
+    @classmethod
+    def StartWatch(cls) -> dict:
+        cls._sent = cls.State()
+        SetTimer(cls._Watch, cls.WATCH_MS)
+        return cls._sent
+
+    @classmethod
+    def StopWatch(cls) -> None:
+        SetTimer(cls._Watch, 0)
+
+    @classmethod
+    def _Watch(cls) -> None:
+        # the end of a change sends its own state, and an earlier one would free the box too soon
+        if MacroStack.GameResizing.locked():
+            return
+        if cls.State() != cls._sent:
+            cls._SendState()
+
+    @classmethod
+    def _SendState(cls) -> None:
+        from automaton_commons.gui.GuiBridge import GuiBridge
+        cls._sent = cls.State()
+        GuiBridge.Send("game_window", cls._sent)
+
+    # True when the game's window ended up as asked. A macro clicks at the size it started with, so none may run,
+    # and one started meanwhile waits for the lock.
     @classmethod
     def Change(cls, data: dict) -> bool:
-        with cls._changing:
+        with MacroStack.GameResizing:
             current = cls._Current()
             if (current is None) or MacroStack.Active():
                 return True
@@ -245,6 +272,6 @@ class GameDisplay:
             if data:
                 changed = cls.Change(data)
         finally:
-            GuiBridge.Send("game_window", cls.State())
+            cls._SendState()
         if not changed:
             GuiBridge.Alert(Locale.Get("game_window.failed.message"), Locale.Get("game_window.failed.title"))

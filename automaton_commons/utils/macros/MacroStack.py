@@ -5,6 +5,7 @@ StatusOverlay forwards its RunMacro / step / SetLock here and draws what this ho
   step(text)               current step under the macro name.
   SetLock(text)           lock text, cleared when the outermost macro ends.
   running()                true while a macro runs; Active() also while its thread starts or winds down.
+  GameResizing            held while GameDisplay resizes the game; a macro started meanwhile waits for it.
   label() / StartTick()   the outermost macro's label and start tick.
   StepText() / lock_text() what step and SetLock last set.
 
@@ -29,7 +30,7 @@ from automaton_commons.utils.diagnostics.PerfTimer import PerfTimer
 from automaton_commons.utils.launch.ModsToggle import ModsToggle
 from automaton_commons.utils.login.LastUsed import LastUsed
 from automaton_commons.utils.reporting.ReportCore import ReportCore
-from yorha import ClearMacroTimers, ClearStop, IsMacroThread, MacroStopped, MarkMacroThread, TickCount
+from yorha import ClearMacroTimers, ClearStop, IsMacroThread, MacroStopped, MarkMacroThread, Sleep, TickCount
 
 # @host: the game's report class, assigned by the game's main before any macro runs.
 GlobalReport = None
@@ -43,6 +44,9 @@ class _Entry:
 
 
 class MacroStack:
+    RESIZE_POLL_MS = 50
+
+    GameResizing = threading.Lock()
     _macros: list[_Entry] = []
     _step = ""
     _lockText = ""
@@ -73,6 +77,7 @@ class MacroStack:
         ClearStop()
         ClearMacroTimers()
         try:
+            cls._WaitForResize(label)
             cls._RunOnMacroThread(label, fn, queuedAt)
         except MacroStopped:
             Logger.Log(f"{label} stopped", LogLevel.INFO)
@@ -80,6 +85,14 @@ class MacroStack:
             Logger.Log(f"{label} failed: {error!r}", LogLevel.ERROR)
             Logger.LogException(error)
             ReportCore.ShowError(error, Locale.Get("macro.error.heading").replace("{macro}", label))
+
+    # Only looks at the lock: this thread already counts as Active, so no further change starts.
+    @classmethod
+    def _WaitForResize(cls, label: str) -> None:
+        if cls.GameResizing.locked():
+            Logger.Log(f"{label} waits until the game window is resized", LogLevel.DEBUG)
+        while cls.GameResizing.locked():
+            Sleep(cls.RESIZE_POLL_MS)
 
     @classmethod
     def _RunOnMacroThread(cls, label: str, fn: Callable[[], object], queuedAt: int = 0):
