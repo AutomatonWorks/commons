@@ -48,6 +48,10 @@ class StageEnergyCore:
         """Why the type cannot run right now, "" when it can."""
         return ""
 
+    def EnergyNote(self, typeID) -> str:
+        """A line under the amount while the type can run, "" for none."""
+        return ""
+
     def BonusMode(self, typeID) -> str:
         """"choose", "off" (locked to the off bonus) or "hidden"."""
         return "hidden"
@@ -101,6 +105,7 @@ class StageEnergyCore:
             "defaultAmount": self.GetDefaultEnergy(typeID),
             "bonusMode": self.BonusMode(typeID), "bonusStep": self.BonusStep(typeID),
             "unavailable": self.EnergyUnavailableReason(typeID),
+            "note": self.EnergyNote(typeID),
         }
 
     def EnergyStageJson(self, typeID, stageID, typeUnits) -> dict:
