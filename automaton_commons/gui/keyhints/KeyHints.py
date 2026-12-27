@@ -21,6 +21,7 @@ class _HintWindow(QWidget):
                  | Qt.WindowType.WindowTransparentForInput | Qt.WindowType.WindowDoesNotAcceptFocus)
         super().__init__(None, flags)
         self.solid = solid
+        self.refusalExpected = not solid
         if not solid:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)

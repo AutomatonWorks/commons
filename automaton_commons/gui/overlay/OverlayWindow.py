@@ -134,7 +134,8 @@ class OverlayWindow:
     WDA_NONE = 0
     WDA_EXCLUDEFROMCAPTURE = 0x11
 
-    _failureLogged = False
+    # window class names already warned about
+    _refusalsLogged: set[str] = set()
 
     @classmethod
     def ApplyCaptureAffinity(cls, window: QWidget) -> None:
@@ -152,11 +153,22 @@ class OverlayWindow:
         user32 = ctypes.WinDLL("user32", use_last_error=True)
         applied = bool(user32.SetWindowDisplayAffinity(int(window.winId()), affinity))
         window.excludeFailed = (affinity == cls.WDA_EXCLUDEFROMCAPTURE) and (not applied)
-        if window.excludeFailed and (not cls._failureLogged):
-            cls._failureLogged = True
-            from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
-            Logger.Log(f"Overlay capture exclusion refused (error {ctypes.get_last_error()}): "
-                       "screenshots, pixel reads and OCR will see the overlay.", LogLevel.WARN)
+        if window.excludeFailed:
+            cls._LogRefusal(window, ctypes.get_last_error())
+
+    # A window with a fallback sets refusalExpected: its refusal leaves nothing visible to captures.
+    @classmethod
+    def _LogRefusal(cls, window: QWidget, error: int) -> None:
+        from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
+        name = type(window).__name__
+        if getattr(window, "refusalExpected", False):
+            Logger.Log(f"{name}: capture exclusion refused (error {error}), using its fallback", LogLevel.DEBUG)
+            return
+        if name in cls._refusalsLogged:
+            return
+        cls._refusalsLogged.add(name)
+        Logger.Log(f"{name}: capture exclusion refused (error {error}), screenshots, pixel reads and OCR will see it",
+                   LogLevel.WARN)
 
     # The capture eye reads this instead of trusting the request.
     @staticmethod

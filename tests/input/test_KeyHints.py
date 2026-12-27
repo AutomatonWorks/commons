@@ -5,8 +5,9 @@ from PySide6.QtWidgets import QApplication
 
 from automaton_commons.gui.keyhints.KeyCapPainter import KeyCapPainter
 from automaton_commons.gui.keyhints.KeyCapStyle import KeyCapStyle
-from automaton_commons.gui.keyhints.KeyHints import KeyHints
+from automaton_commons.gui.keyhints.KeyHints import KeyHints, _HintWindow
 from automaton_commons.gui.overlay.OverlayWindow import OverlayWindow
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 
 
 class At:
@@ -82,6 +83,16 @@ def test_ShowBuildsOneWindowPerHintAndHideRemovesThem(host, qapp):
     KeyHints.Hide()
     qapp.processEvents()
     assert VisibleHintWindows() == []
+
+
+def test_AnExpectedRefusalIsNoWarningAndLeavesARealOneAudible(host, qapp, monkeypatch):
+    logged = []
+    monkeypatch.setattr(Logger, "Log", staticmethod(lambda message, level=LogLevel.DEBUG: logged.append(level)))
+    monkeypatch.setattr(OverlayWindow, "_refusalsLogged", set())
+    OverlayWindow._LogRefusal(_HintWindow(False), 8)
+    OverlayWindow._LogRefusal(_HintWindow(True), 8)
+    OverlayWindow._LogRefusal(_HintWindow(True), 8)
+    assert logged == [LogLevel.DEBUG, LogLevel.WARN]
 
 
 @pytest.mark.parametrize("refused", [False, True], ids=["exclusion-accepted", "exclusion-refused"])
