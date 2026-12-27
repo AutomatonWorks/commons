@@ -299,9 +299,8 @@ def _AllocConsoleInBackground(kernel32) -> bool:
     return (hresult == 0) and (result.value == ALLOC_CONSOLE_RESULT_NEW)
 
 
-# Allocates a console window and positions it on the non-game, non-primary monitor.
-# Returns the handle to the console window.
-def SetupConsole(leftGap, columns) -> int:
+# Allocates a console window and returns its handle.
+def SetupConsole() -> int:
     kernel32 = ctypes.WinDLL("kernel32")
     # fails when the app already runs in a console (a terminal it was started from), which it keeps
     if _AllocConsoleInBackground(kernel32):
@@ -316,7 +315,14 @@ def SetupConsole(leftGap, columns) -> int:
     hConsole = kernel32.GetConsoleWindow() or 0
     hStdOut = kernel32.GetStdHandle(-11)
     Logger.EnableVt(hStdOut)
+    return hConsole
 
+
+# Positions the console on the non-game, non-primary monitor, or on the primary one when the game is on the other.
+def PlaceConsole(hConsole, leftGap, columns) -> None:
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.GetStdHandle.restype = ctypes.c_void_p
+    hStdOut = kernel32.GetStdHandle(-11)
     gameMon = GetGameMonitor()
     primary = MonitorGetPrimary()
     consoleMon = 0
@@ -333,7 +339,6 @@ def SetupConsole(leftGap, columns) -> int:
         charW = cfi.dwFontSizeX
         consoleW = charW * columns
         WinMove(left - leftGap, top, consoleW, bottom - top, hConsole)
-    return hConsole
 
 
 # Closes the console SetupConsole allocated; a console the app was started in is left alone.

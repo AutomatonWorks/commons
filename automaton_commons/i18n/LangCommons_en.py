@@ -313,6 +313,18 @@ class LangCommons_en:
         'resolution.unsupported.exit': 'Unsupported resolution: {size}. Exiting.',
         'resolution.unsupported.overlay': 'Unsupported resolution {size}. Screen detection paused.',
 
+        'game_window.failed.title': 'Game window',
+        'game_window.failed.message': 'The game window could not be changed.',
+        'gui.game_window.button': 'Display',
+        'gui.game_window.button_state': 'Display: {monitor} ({resolution})',
+        'gui.game_window.heading': 'Game window',
+        'gui.game_window.not_running': 'Game not running',
+        'gui.game_window.busy': 'Not while a macro runs',
+        'gui.game_window.monitor': 'Monitor',
+        'gui.game_window.resolution': 'Resolution',
+        'gui.game_window.borderless': 'Borderless',
+        'gui.game_window.borderless.fills': 'A title bar only fits at a resolution lower than the monitor\'s.',
+
         'gui.hotkey.press_keys': 'Press a key or key combo',
         'gui.hotkey.not_set': 'Click, then press a key',
         'gui.hotkey.menu_hint': 'Right-click for Tab, Shift + Tab and the right mouse button',

@@ -23,6 +23,7 @@ import threading
 from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.LibCommon import ActivateGame
+from automaton_commons.screen.window.GameDisplay import GameDisplay
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 
 # @host: the game's config_block(), assigned by the game's main.
@@ -102,7 +103,8 @@ class MacroMenuCore:
                     "macro_sections", {"sections": cls._SectionsJson(), "config": configBlock()})
             if "macro_accounts" not in GuiBridge.OnNotify:
                 GuiBridge.OnNotify["macro_accounts"] = lambda data: cls._AccountSelector().SendAccounts()
-            payload = cls._Payload()
+            GuiBridge.OnNotify.setdefault("game_window", GameDisplay.OnMenuRequest)
+            payload = {**cls._Payload(), "game_window": GameDisplay.State()}
             reply = GuiBridge.RequestWhileShown("show_macro", payload)
         finally:
             cls._showing = False

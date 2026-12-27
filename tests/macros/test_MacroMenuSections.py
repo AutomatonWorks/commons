@@ -10,6 +10,7 @@ from automaton_commons.gui.menus import MacroMenuCore as MacroMenuCoreModule
 from automaton_commons.gui.menus.AccountSelectorCore import AccountSelectorCore
 from automaton_commons.gui.menus.MacroMenuCore import MacroMenuCore
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
+from automaton_commons.screen.window.GameDisplay import GameDisplay
 
 
 def _Menu(shown: int, total: int):
@@ -44,6 +45,7 @@ def test_AGameCanLeaveTheAccountSwitcherOut(monkeypatch):
 
 def _ShowReplying(monkeypatch, reply) -> list[int]:
     switched = []
+    monkeypatch.setattr(GameDisplay, "State", classmethod(lambda cls: {"running": False, "busy": False}))
     monkeypatch.setattr(MacroMenuCoreModule, "configBlock", dict)
     monkeypatch.setattr(GuiBridge, "OnNotify", {})
     monkeypatch.setattr(GuiBridge, "IsConnected", classmethod(lambda cls: True))

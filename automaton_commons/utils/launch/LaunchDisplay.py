@@ -8,6 +8,8 @@ survives Windows renumbering the screens.
   TargetMonitor() the display's -monitor index or 0; arms PlaceWindow() like args()
   borderless()    launch_borderless is on
   PlaceWindow()  once the game runs, moves its window onto the launch display if it opened on another one
+  CancelPlaceWindow()  the user placed the window themselves
+  MonitorAt(path), MonitorPath(index)  between a device interface path and MonitorGet's index
 """
 
 from __future__ import annotations
@@ -80,6 +82,11 @@ class LaunchDisplay:
         SetTimer(cls._TryPlace, cls.POLL_MS)
 
     @classmethod
+    def CancelPlaceWindow(cls) -> None:
+        cls._armed = False
+        SetTimer(cls._TryPlace, 0)
+
+    @classmethod
     def _TryPlace(cls) -> None:
         if TickCount() > cls._deadline:
             Logger.Log("Launch display: the game window never showed up, not moving it", LogLevel.WARN)
@@ -114,12 +121,23 @@ class LaunchDisplay:
         path = str(cls._Conf("launch_display", ""))
         if path == "":
             return 0
-        names = cls._MonitorNames()
+        index = cls.MonitorAt(path)
+        if not index:
+            Logger.Log("Launch display is not connected, the game picks its own: " + path, LogLevel.WARN)
+        return index
+
+    # 1-based MonitorGet index of a device interface path, 0 when it is not connected.
+    @classmethod
+    def MonitorAt(cls, path: str) -> int:
         for index in range(1, MonitorGetCount() + 1):
-            if (index <= len(names)) and (cls._DevicePath(names[index - 1]).lower() == path.lower()):
+            if cls.MonitorPath(index).lower() == path.lower():
                 return index
-        Logger.Log("Launch display is not connected, the game picks its own: " + path, LogLevel.WARN)
         return 0
+
+    @classmethod
+    def MonitorPath(cls, index: int) -> str:
+        names = cls._MonitorNames()
+        return cls._DevicePath(names[index - 1]) if (index <= len(names)) else ""
 
     # MonitorGetName for every monitor, in EnumDisplayMonitors order like MonitorGet.
     @staticmethod

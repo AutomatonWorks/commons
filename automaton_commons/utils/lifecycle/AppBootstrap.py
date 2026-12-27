@@ -40,6 +40,7 @@ from automaton_commons.remote.RemoteRuns import HALTED_BY_USER, RemoteRuns
 from automaton_commons.screen.capture.LibScreen import (
     AssertSupportedResolution,
     CloseConsole,
+    PlaceConsole,
     PrintScreenReport,
     SetupConsole,
 )
@@ -510,9 +511,17 @@ class AppBootstrap:
                 CloseConsole()
                 cls._console = 0
             return
+        cls._console = SetupConsole()
+        cls.PlaceConsole()
+
+    # On a monitor the game is not on; nothing when there is no console.
+    @classmethod
+    def PlaceConsole(cls) -> None:
+        if not cls._console:
+            return
         leftGap = int(IniRead(CONF_FILE, FileHelperModule.Ini.Config.Section.DEV, "console_left_gap", 8))
         columns = int(IniRead(CONF_FILE, FileHelperModule.Ini.Config.Section.DEV, "console_colums", 144))
-        cls._console = SetupConsole(leftGap, columns)
+        PlaceConsole(cls._console, leftGap, columns)
 
     # Runs fn now and again after every settings save, so what it reads from the settings applies at once.
     @classmethod

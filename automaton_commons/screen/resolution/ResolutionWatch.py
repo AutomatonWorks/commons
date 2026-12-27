@@ -5,6 +5,7 @@ PixelDefs return false at a size they have no entry for, so screen detection sta
   start()        starts the poll timer.
   Unsupported    "WxH" while the game sits at an unsupported resolution, "" otherwise.
   message()      one-line text for the overlay.
+  Paused         true while GameDisplay resizes the game, which passes through odd sizes.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ class ResolutionWatch:
     TICK_MS = 1000
 
     Unsupported = ""
+    Paused = False
 
     @classmethod
     def Start(cls) -> None:
@@ -27,6 +29,8 @@ class ResolutionWatch:
     @classmethod
     def Check(cls) -> None:
         from automaton_commons.gui.GuiBridge import GuiBridge
+        if cls.Paused:
+            return
         size = GetGameClientSize()
         key = f"{size[0]}x{size[1]}"
         supported = SupportedResolutions.Contains(size[0], size[1])
