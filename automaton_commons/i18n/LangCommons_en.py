@@ -302,6 +302,14 @@ class LangCommons_en:
         'reminder.header': 'Remember!',
         'reminder.new_patch': 'New patch out, some macros may be broken',
 
+        'notice_card.title': 'PRESET STAGE',
+        'notice_card.account': 'Account',
+        'notice_card.ends_in_day': 'ends in 1 day',
+        'notice_card.ends_in_days': 'ends in {n} days',
+        'notice_card.ends_in_hour': 'ends in 1 hour',
+        'notice_card.ends_in_hours': 'ends in {n} hours',
+        'notice_card.more_events': '+{n} more',
+
         'power.shutdown.title': 'Shut down computer',
         'power.shutdown.message': 'The computer is about to shut down.\nIt will proceed automatically in {n} seconds.\n\n',
         'power.suspend.title': 'Suspend computer',

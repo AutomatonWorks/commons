@@ -19,7 +19,7 @@ from __future__ import annotations
 import sys
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QRegion, QTransform
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPixmap, QRegion, QTransform
 from PySide6.QtWidgets import QWidget
 
 SWP_NOACTIVATE = 0x0010
@@ -35,7 +35,7 @@ class OverlayText:
     """One Text control: a rect in physical pixels, a font, a color and its text."""
 
     def __init__(self, x: int, y: int, width: int, height: int, font: QFont, color: str,
-                 align: str = "Left", vcenter: bool = False, background: str = "") -> None:
+                 align: str = "Left", vcenter: bool = False, background: str = "", radius: int = 0) -> None:
         self.x = x
         self.y = y
         self.w = width
@@ -45,6 +45,7 @@ class OverlayText:
         self.align = align
         self.vcenter = vcenter
         self.background = background
+        self.radius = radius
         self.value = ""
 
     def GetPos(self) -> tuple[int, int, int, int]:
@@ -85,6 +86,7 @@ class OverlayCanvas(QWidget):
         self.backColor = backColor
         self.shape: QPainterPath | None = None
         self.texts: list[OverlayText] = []
+        self.images: list[tuple[int, int, QPixmap]] = []
         self._font = QFont("Segoe UI")
         self._color = "000000"
 
@@ -105,10 +107,14 @@ class OverlayCanvas(QWidget):
         self.update()
 
     def AddText(self, x: int, y: int, width: int, height: int, align: str = "Left", vcenter: bool = False,
-                 background: str = "") -> OverlayText:
-        control = OverlayText(x, y, width, height, self._font, self._color, align, vcenter, background)
+                 background: str = "", radius: int = 0) -> OverlayText:
+        control = OverlayText(x, y, width, height, self._font, self._color, align, vcenter, background, radius)
         self.texts.append(control)
         return control
+
+    # pixmap: already at its size in physical pixels
+    def AddImage(self, x: int, y: int, pixmap: QPixmap) -> None:
+        self.images.append((x, y, pixmap))
 
     def paintEvent(self, _event) -> None:
         ratio = self.devicePixelRatioF()
@@ -118,10 +124,14 @@ class OverlayCanvas(QWidget):
         if self.shape is not None:
             painter.setClipPath(self.shape)
         painter.fillRect(QRectF(0, 0, self.width() * ratio, self.height() * ratio), QColor("#" + self.backColor))
+        for x, y, pixmap in self.images:
+            painter.drawPixmap(x, y, pixmap)
         for control in self.texts:
             rect = QRectF(control.x, control.y, control.w, control.h)
             if control.background != "":
-                painter.fillRect(rect, QColor("#" + control.background))
+                background = QPainterPath()
+                background.addRoundedRect(rect, control.radius, control.radius)
+                painter.fillPath(background, QColor("#" + control.background))
             if control.value == "":
                 continue
             painter.setFont(control.font)

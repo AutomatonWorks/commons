@@ -2,9 +2,10 @@
 like the status strip, and shown under the same rules (StatusOverlay drives update and hide).
 
   show(text)    shows the card for up to 15 s counted from its first visible frame; "" is a no-op
+  showCard(card)  the same for a NoticeCard, which fades in and has a bar running down with its time
   dismiss()     drops the card early; also done by an ERROR/FATAL log, Attention and the end of the outermost macro
 
-Lines starting with ARROW are right aligned, the rest centered.
+In a text, lines starting with ARROW are right aligned, the rest centered.
 
 show() and dismiss() may come from any thread (the macro thread calls both); the text changes under a lock.
 update() and hide() run on the Qt thread with StatusOverlay's tick; a hide asked from another thread is posted
@@ -16,9 +17,10 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 
-from PySide6.QtCore import QCoreApplication, QObject, Qt, QThread, Signal
+from PySide6.QtCore import QCoreApplication, QObject, Qt, QThread, QTimer, Signal
 
-from automaton_commons.gui.overlay.OverlayWindow import OverlayCanvas, OverlayWindow
+from automaton_commons.gui.overlay.NoticeCard import NoticeCard, NoticeCardLayout
+from automaton_commons.gui.overlay.OverlayWindow import OverlayCanvas, OverlayText, OverlayWindow
 from yorha import TickCount
 
 
@@ -45,10 +47,14 @@ class OverlayNotice:
     PAD_Y = 30
     MIN_WIDTH = 560
     MAX_WIDTH = 1400
+    FADE_MS = 250
+    FRAME_MS = 33
 
     window: OverlayCanvas | None = None
-    _text = ""
-    _key = ""
+    _content: str | NoticeCard = ""
+    _key: tuple | None = None
+    _timeBar: OverlayText | None = None
+    _frames: QTimer | None = None
     _visible = False
     _firstShown = 0
     _width = 0
@@ -63,14 +69,22 @@ class OverlayNotice:
         text = text.replace("\r\n", "\n").replace("\r", "\n").strip(" \t\n")
         if text == "":
             return
+        cls._Set(text)
+
+    @classmethod
+    def ShowCard(cls, card: NoticeCard) -> None:
+        cls._Set(card)
+
+    @classmethod
+    def _Set(cls, content: str | NoticeCard) -> None:
         with cls._lock:
-            cls._text = text
+            cls._content = content
             cls._firstShown = 0
 
     @classmethod
     def Dismiss(cls) -> None:
         with cls._lock:
-            cls._text = ""
+            cls._content = ""
         cls.Hide()
 
     @classmethod
@@ -81,21 +95,23 @@ class OverlayNotice:
         if cls._visible:
             cls.window.hide()
             cls._visible = False
+            if cls._frames is not None:
+                cls._frames.stop()
 
     @classmethod
     def Update(cls, clientX: int, clientY: int, clientW: int, clientH: int, scale: float) -> None:
         with cls._lock:
-            text = cls._text
+            content = cls._content
             firstShown = cls._firstShown
-        if text == "":
+        if content == "":
             cls.Hide()
             return
         if firstShown and ((TickCount() - firstShown) >= cls.TTL_MS):
             cls.Dismiss()
             return
-        key = f"{text}|{scale}"
+        key = (content, scale)
         if key != cls._key:
-            cls._Build(text, scale)
+            cls._Build(content, scale)
             cls._key = key
         x = clientX + ((clientW - cls._width) // 2)
         y = clientY + ((clientH - cls._height) // 2)
@@ -105,17 +121,52 @@ class OverlayNotice:
             cls._visible = True
             cls._x = x
             cls._y = y
-            with cls._lock:
-                if not cls._firstShown:
-                    cls._firstShown = TickCount()
+        with cls._lock:
+            if not cls._firstShown:
+                cls._firstShown = TickCount()
+        if (cls._timeBar is not None) and (not cls._frames.isActive()):
+            cls._frames.start()
+
+    # One frame of a card: the fade in and the time bar.
+    @classmethod
+    def _Animate(cls) -> None:
+        from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
+        with cls._lock:
+            elapsed = (TickCount() - cls._firstShown) if cls._firstShown else 0
+        cls.window.setWindowOpacity((StatusOverlay.OPACITY / 255) * min(1, elapsed / cls.FADE_MS))
+        cls._timeBar.w = round(cls._width * max(0, 1 - (elapsed / cls.TTL_MS)))
+        ratio = cls.window.devicePixelRatioF()
+        top = int(cls._timeBar.y / ratio)
+        cls.window.update(0, top, cls.window.width(), cls.window.height() - top)
 
     @classmethod
-    def _Build(cls, text: str, scale: float) -> None:
-        from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
+    def _Build(cls, content: str | NoticeCard, scale: float) -> None:
         cls.Hide()
         if cls.window is not None:
             cls.window.close()
             cls.window.deleteLater()
+        cls._timeBar = None
+        if isinstance(content, NoticeCard):
+            cls._BuildCard(content, scale)
+        else:
+            cls._BuildText(content, scale)
+
+    @classmethod
+    def _BuildCard(cls, card: NoticeCard, scale: float) -> None:
+        layout = NoticeCardLayout.Build(card, scale)
+        cls.window = layout.window
+        cls._width = layout.width
+        cls._height = layout.height
+        cls._timeBar = layout.timeBar
+        cls.window.setWindowOpacity(0)
+        if cls._frames is None:
+            cls._frames = QTimer()
+            cls._frames.setInterval(cls.FRAME_MS)
+            cls._frames.timeout.connect(cls._Animate)
+
+    @classmethod
+    def _BuildText(cls, text: str, scale: float) -> None:
+        from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 
         def Px(value: float) -> int:
             return round(value * scale)
