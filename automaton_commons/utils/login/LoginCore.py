@@ -57,6 +57,7 @@ class LoginCore:
     LOGIN_PROGRESS_MS = 2000
     START_RETRY_MS = 2500
     WORLD_POPUP_MS = 1500
+    HUD_BACK_MS = 500
     RELOAD_ESC_MS = 400
     EMAIL_SETTLE_MS = 150
 
@@ -158,6 +159,10 @@ class LoginCore:
             return cls.LoginScreenMissing()
         if not cls._ContinueLogin(False):
             return False
+        while not IsInScreen(cls.InGameScreen(), cls.HUD_BACK_MS):
+            Logger.Log("The world went away right after the login, waiting for it again", LogLevel.DEBUG)
+            if not cls._ContinueLogin(False):
+                return False
         # a run on a chosen account may still be on another one: AccountLaunch records it once its UID is read
         if cls.loginSlot is None:
             LastUsed.Record(AccountSettings.GetActive())
@@ -170,7 +175,11 @@ class LoginCore:
         deadline = TickCount() + cls.LOGIN_SCREEN_MS
         while TickCount() < deadline:
             Checkpoint()
-            if cls.IsShown(cls.LoginBox(), 50) or (cls.WaitLoginProgress(50) != ""):
+            if cls.IsShown(cls.LoginBox(), 50):
+                return
+            # a splash screen can match the HUD's pixel, and no world loads before the title screen
+            seen = cls.WaitLoginProgress(50)
+            if (seen != "") and (seen is not cls.InGameScreen()):
                 return
             if cls.IsInLoginScreen(50):
                 try:

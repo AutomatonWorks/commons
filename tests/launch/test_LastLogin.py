@@ -128,9 +128,12 @@ def test_AnAccountThatCannotBeLoggedInKeepsTheSavedOne(opened, key):
     assert opened.leaveSaved is False
 
 
-@pytest.mark.parametrize("screen,logsOut", [("title", True), ("form", False), ("puzzle", False)])
+@pytest.mark.parametrize("screen,logsOut", [("title", True), ("splash", True), ("form", False), ("puzzle", False)])
 def test_OnlyATitleScreenIsLoggedOutAndAFailureGoesOn(monkeypatch, screen, logsOut):
     calls = []
+    hud = SimpleNamespace(Wait=lambda *_args, **_kwargs: True)
+    # a splash screen looks like the HUD until the title screen replaces it
+    splashes = [hud, hud] if (screen == "splash") else []
 
     class Login(LoginCore):
         @classmethod
@@ -138,12 +141,22 @@ def test_OnlyATitleScreenIsLoggedOutAndAFailureGoesOn(monkeypatch, screen, logsO
             return SimpleNamespace(Wait=lambda _delay: screen == "form")
 
         @classmethod
+        def InGameScreen(cls):
+            return hud
+
+        @classmethod
         def WaitLoginProgress(cls, timeout):
+            if splashes:
+                return splashes.pop()
             return "puzzle" if (screen == "puzzle") else ""
 
         @classmethod
         def IsInLoginScreen(cls, delay):
-            return screen == "title"
+            return (screen in ("title", "splash")) and (not splashes)
+
+        @classmethod
+        def AcceptUpdateNotice(cls):
+            pass
 
         @classmethod
         def LogOutAccount(cls):
@@ -166,6 +179,27 @@ def test_OnlyATitleScreenIsLoggedOutAndAFailureGoesOn(monkeypatch, screen, logsO
     monkeypatch.setattr(LoginCoreModule.AccountSettings, "GetActive", lambda: 0)
     assert Login.LogIntoGame(True) is True
     assert calls == ((["log out"] if logsOut else []) + ["log in"])
+
+
+@pytest.mark.parametrize("comesBack", [True, False])
+def test_AWorldThatGoesAwayAfterTheLoginIsWaitedForAgain(monkeypatch, comesBack):
+    looks = [False, True]
+    logins = [True, comesBack]
+    recorded = []
+
+    class Login(LoginCore):
+        BeginLogin = classmethod(lambda cls: True)
+        InGameScreen = classmethod(lambda cls: SimpleNamespace(Wait=lambda *_args, **_kwargs: looks.pop(0)))
+        _ContinueLogin = classmethod(lambda cls, triedCredentials: logins.pop(0))
+
+    monkeypatch.setattr(LoginCoreModule.StatusOverlay, "Step", lambda _text: None)
+    monkeypatch.setattr(LoginCoreModule.Locale, "Get", lambda key: key)
+    monkeypatch.setattr(LoginCoreModule.Logger, "Log", lambda *_: None)
+    monkeypatch.setattr(LoginCoreModule.LastUsed, "Record", recorded.append)
+    monkeypatch.setattr(LoginCoreModule.AccountSettings, "GetActive", lambda: 0)
+    assert Login.LogIntoGame() is comesBack
+    assert logins == []
+    assert recorded == ([0] if comesBack else [])
 
 
 @pytest.mark.parametrize("entered", [True, False])

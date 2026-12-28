@@ -2,6 +2,7 @@
 
 import datetime
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -72,6 +73,7 @@ class Login(LoginCore):
     BeginLogin = classmethod(lambda cls: True)
     LogIntoAccount = classmethod(lambda cls, num: True)
     _ContinueLogin = classmethod(lambda cls, triedCredentials: cls.entered)
+    InGameScreen = classmethod(lambda cls: SimpleNamespace(Wait=lambda *_args, **_kwargs: True))
 
 
 @pytest.fixture
