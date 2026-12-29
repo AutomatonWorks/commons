@@ -102,7 +102,7 @@ class MacroStack:
         usedSlot = None
         if outermost:
             SettingsCache.Invalidate()
-            usedSlot = LastUsed.SlotInGame()
+            usedSlot = LastUsed.KnownSlot()
             # a macro that shows no report leaves its items behind, maybe another account's
             GlobalReport.Clear()
         else:
@@ -131,7 +131,7 @@ class MacroStack:
                 OverlayNotice.Dismiss()
                 ModsToggle.End()
                 if usedSlot is not None:
-                    LastUsed.Record(usedSlot)
+                    LastUsed.Stamp(usedSlot)
             else:
                 cls._step = entry.outerStep
         return None

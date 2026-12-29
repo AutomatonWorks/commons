@@ -190,7 +190,12 @@ def test_AWorldThatGoesAwayAfterTheLoginIsWaitedForAgain(monkeypatch, comesBack)
     class Login(LoginCore):
         BeginLogin = classmethod(lambda cls: True)
         InGameScreen = classmethod(lambda cls: SimpleNamespace(Wait=lambda *_args, **_kwargs: looks.pop(0)))
-        _ContinueLogin = classmethod(lambda cls, triedCredentials: logins.pop(0))
+
+        # the credentials go in the second time, once the world went away
+        @classmethod
+        def _ContinueLogin(cls, triedCredentials):
+            cls.typedSlot = None if (len(logins) == 2) else 0
+            return logins.pop(0)
 
     monkeypatch.setattr(LoginCoreModule.StatusOverlay, "Step", lambda _text: None)
     monkeypatch.setattr(LoginCoreModule.Locale, "Get", lambda key: key)

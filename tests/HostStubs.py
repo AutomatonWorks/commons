@@ -55,6 +55,7 @@ def macroReport(monkeypatch):
 
     # no game is open in a test, whatever runs on this PC
     monkeypatch.setattr(LastUsed, "SlotInGame", staticmethod(lambda: None))
+    monkeypatch.setattr(LastUsed, "_known", None)
     report = ReportCore()
     monkeypatch.setattr(MacroStack, "GlobalReport", report)
     return report

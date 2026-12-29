@@ -79,6 +79,8 @@ class LoginCore:
 
     # The slot a targeted run is logging into, None for the active account.
     loginSlot: str | None = None
+    # The slot whose credentials this login typed, None when the game went in by itself.
+    typedSlot: int | str | None = None
 
     @classmethod
     def GoToLoginScreen(cls) -> None:
@@ -106,6 +108,7 @@ class LoginCore:
         StatusOverlay.Step(Locale.Get("login.step.switching_saved_account"))
         Logger.Log("+=+=+ LogOutAccount +=+=+", LogLevel.DEBUG)
         if cls.IsInLoginScreen(250):
+            LastUsed.Forget()
             cls.SwitchSavedAccount()
 
     # False when nothing was typed: no login box or no usable credentials.
@@ -114,6 +117,7 @@ class LoginCore:
         StatusOverlay.Step(Locale.Get("login.step.logging_into_account"))
         if not cls.IsShown(cls.LoginBox(), 500):
             return False
+        LastUsed.Forget()
         OverlayNotice.Dismiss()
         Logger.Log("~~~~~~~~~~~~ LogIntoAccount ~~~~~~~~~~~~", LogLevel.DEBUG)
         Sleep(550)
@@ -164,6 +168,7 @@ class LoginCore:
         StatusOverlay.Step(Locale.Get("login.step.logging_into_game"))
         Logger.Log("+=+=+ LogIntoGame +=+=+", LogLevel.DEBUG)
         Logger.Log("Waiting for the logging screen", LogLevel.VERBOSE)
+        cls.typedSlot = None
         if leaveSaved:
             cls.LeaveSavedLogin()
         if not cls.BeginLogin():
@@ -175,8 +180,8 @@ class LoginCore:
             if not cls._ContinueLogin(False):
                 return False
         # a run on a chosen account may still be on another one: AccountLaunch records it once its UID is read
-        if cls.loginSlot is None:
-            LastUsed.Record(AccountSettings.GetActive())
+        if (cls.loginSlot is None) and (cls.typedSlot is not None):
+            LastUsed.Record(cls.typedSlot)
         return True
 
     # Logs the saved account out at the title screen, before its world loads. When that fails the login goes on with
@@ -242,8 +247,10 @@ class LoginCore:
 
             if (not triedCredentials) and cls.IsShown(cls.LoginBox(), 50):
                 triedCredentials = True
-                if not cls.LogIntoAccount(cls._SlotToLogInto()):
+                slot = cls._SlotToLogInto()
+                if not cls.LogIntoAccount(slot):
                     return False
+                cls.typedSlot = slot
                 StatusOverlay.Step(Locale.Get("login.step.logging_into_game"))
                 continue
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 
 from automaton_commons.i18n.Locale import Locale
+from automaton_commons.remote.AccountLaunch import AccountLaunch
 from automaton_commons.utils.config.IniFile import IniRead, IniWrite
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.login.AccountSettings import AccountSettings
@@ -19,9 +20,22 @@ def _Now() -> datetime.datetime:
 
 class LastUsed:
     KEY = "lastUsedAt"
+    # (game pid, slot) of the last account known to be in game
+    _known: tuple[int, int | str] | None = None
 
+    # Only for an account known to be in game now: its credentials were typed or its UID read.
     @classmethod
     def Record(cls, slot) -> None:
+        cls._known = (FileHelper.GetGamePID(), slot)
+        cls.Stamp(slot)
+
+    # The game is at the login form, so whoever was in game is not any more.
+    @classmethod
+    def Forget(cls) -> None:
+        cls._known = None
+
+    @classmethod
+    def Stamp(cls, slot) -> None:
         # a macro that went fine must not end in an error because the file was busy
         try:
             IniWrite(int(_Now().timestamp()), FileHelper.GetSavFileLocation(), cls._Section(slot), cls.KEY)
@@ -33,13 +47,32 @@ class LastUsed:
     def StartCounting(cls) -> None:
         for slot in range(AccountSettings.MAX_COUNT):
             if AccountSettings.IsDefined(slot) and (cls.At(slot) is None):
-                cls.Record(slot)
+                cls.Stamp(slot)
 
     # The active account while the game is open, None while it is closed.
     @staticmethod
     def SlotInGame() -> int | None:
         pid = FileHelper.GetGamePID()
         return AccountSettings.GetActive() if (pid and WinExist(f"ahk_pid {pid}")) else None
+
+    # The account known to be in game, None when nothing tells: the active one may not be the one the game opened on.
+    @classmethod
+    def KnownSlot(cls) -> int | str | None:
+        active = cls.SlotInGame()
+        if active is None:
+            return None
+        pid = FileHelper.GetGamePID()
+        if (cls._known is not None) and (cls._known[0] == pid):
+            return cls._known[1]
+        try:
+            seen = AccountLaunch.IsSeenInGame(str(active))
+        except Exception as error:
+            Logger.Log(f"Account in game not checked for its last use: {error!r}", LogLevel.WARN)
+            return None
+        if not seen:
+            return None
+        cls._known = (pid, active)
+        return active
 
     # In local time, None for an account with no date yet.
     @classmethod
