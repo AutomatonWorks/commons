@@ -38,6 +38,7 @@ from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.diagnostics.PerfTimer import PerfTimer
 from automaton_commons.utils.launch import LauncherCore as LauncherCoreModule
 from automaton_commons.utils.lifecycle.FirstRun import FirstRun
+from automaton_commons.utils.lifecycle.LanguageChange import LanguageChange
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
 from yorha import ProcessExist
@@ -110,6 +111,10 @@ class LaunchFlow:
             ActivateGame()
             return
 
+        if (mode == "") and LanguageChange.TakeShowMenu():
+            cls.ShowMenu()
+            return
+
         stageChosen = cls._TakeLocalStageChosen()
 
         Logger.Log("----------------------------Deciding Launch Mode----------------------------", LogLevel.DEBUG)
@@ -137,7 +142,7 @@ class LaunchFlow:
     # else can start in between.
     @classmethod
     def RunRemoteOnAccount(cls, account: str, mode: str) -> None:
-        StatusOverlay.RunMacro(LaunchOption.BUTTONS[mode]["label"], lambda: cls._RunOnAccount(account, mode))
+        StatusOverlay.RunMacro(LaunchOption.Label(mode), lambda: cls._RunOnAccount(account, mode))
 
     @classmethod
     def _RunOnAccount(cls, account: str, mode: str) -> None:
@@ -227,7 +232,7 @@ class LaunchFlow:
         options = []
         for key, btn in LaunchOption.BUTTONS.items():
             tip = btn["tip"]() if callable(btn["tip"]) else btn["tip"]
-            option = {"id": key, "label": btn["label"], "tip": tip}
+            option = {"id": key, "label": LaunchOption.Label(key), "tip": tip}
             if btn.get("notWorking", False):
                 option["notWorking"] = 1
             if hasStageModes:

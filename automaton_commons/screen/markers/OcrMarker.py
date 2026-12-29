@@ -3,7 +3,7 @@ from automaton_commons.screen.capture.LibOCR import LibOCR
 from automaton_commons.utils.diagnostics.Logger import LogLevel
 
 
-# textId is resolved on every check so a language change applies without a reload.
+# textId is resolved on every check: the game assigns its texts after import.
 class OcrMarker:
     def __init__(self, area, textId: str) -> None:
         self.area = area
@@ -19,4 +19,4 @@ class OcrMarker:
             result = LibOCR.FromArea(self.area, background=True)
         except OSError:
             return False
-        return bool(result and LibOCR.NameMatches(result.text, Locale.Get(self.textId), 0.30, LogLevel.VERYVERBOSE))
+        return bool(result and LibOCR.NameMatches(result.text, Locale.GameText(self.textId), 0.30, LogLevel.VERYVERBOSE))

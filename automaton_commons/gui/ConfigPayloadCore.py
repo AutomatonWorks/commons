@@ -86,5 +86,5 @@ def _ConfigLanguagesJson() -> list[list[str]]:
 # time" key the generated conf starts with.
 def _ConfigLaunchModesJson() -> list[list]:
     choices = LaunchOption.Choices()
-    choices.append([LaunchOption.LAUNCH_GUI, "Ask every time"])
+    choices.append([LaunchOption.LAUNCH_GUI, Locale.Get("launch.ask_every_time")])
     return choices

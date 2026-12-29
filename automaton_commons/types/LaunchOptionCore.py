@@ -1,5 +1,6 @@
 """LaunchOptionCore: what every game's LaunchOption does with its BUTTONS dict.
 Per game: key -> {label, tip, needsStage?, endsInGame?, lock?, lockSetting?, notWorking?}, in launch menu order (@host BUTTONS).
+  label, tip  a text, or a function returning it
   key         the mode's identity: what the conf's launchMode, remoteLaunch and the manifest carry.
               Renaming one needs a conf migration, like renaming a setting
   needsStage  the mode farms a stage that has to be picked first
@@ -12,8 +13,8 @@ Per game: key -> {label, tip, needsStage?, endsInGame?, lock?, lockSetting?, not
 from __future__ import annotations
 
 
-def _TipText(tip) -> str:
-    return tip() if callable(tip) else tip
+def _Text(text) -> str:
+    return text() if callable(text) else text
 
 
 class LaunchOptionCore:
@@ -24,23 +25,27 @@ class LaunchOptionCore:
     @classmethod
     def GetLabels(cls) -> list[str]:
         labels = []
-        for btn in cls.BUTTONS.values():
-            labels.append(btn["label"])
+        for key in cls.BUTTONS:
+            labels.append(cls.Label(key))
         return labels
+
+    @classmethod
+    def Label(cls, key) -> str:
+        return _Text(cls.BUTTONS[key]["label"])
 
     @classmethod
     def GetTips(cls) -> list[str]:
         tips = []
         for btn in cls.BUTTONS.values():
-            tips.append(_TipText(btn["tip"]))
+            tips.append(_Text(btn["tip"]))
         return tips
 
     # [[key, label], ...] for an IniEditor ChoiceSetting (config launchMode).
     @classmethod
     def Choices(cls) -> list[list]:
         out = []
-        for key, btn in cls.BUTTONS.items():
-            out.append([key, btn["label"]])
+        for key in cls.BUTTONS:
+            out.append([key, cls.Label(key)])
         return out
 
     # The launch mode a conf or remote value names, or "" when it names none.
@@ -61,7 +66,7 @@ class LaunchOptionCore:
         modes = []
         for key, btn in cls.BUTTONS.items():
             modes.append({
-                "key": key, "label": btn["label"],
+                "key": key, "label": cls.Label(key),
                 "needs_stage": cls.NeedsStage(key), "ends_in_game": bool(btn.get("endsInGame", False)),
             })
         return modes

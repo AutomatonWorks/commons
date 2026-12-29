@@ -64,7 +64,7 @@ class LoginCore:
     # The area of the notice that says there were too many requests, None in a game without a known one. The text
     # scrolls through it, so any part of it counts.
     LOGIN_NOTICE = None
-    LOGIN_LIMIT = re.compile(r"too\s*many\s*req|many\s*requests|refresh\s*the\s*page", re.IGNORECASE)
+    LOGIN_LIMIT = re.compile(r"too\s*many\s*req|many\s*requests|refresh\s*the\s*page|h.{1,2}ufige\s*anfragen", re.IGNORECASE)
 
     # The slot a targeted run is logging into, None for the active account.
     loginSlot: str | None = None

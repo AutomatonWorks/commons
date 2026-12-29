@@ -50,7 +50,7 @@ class RapidOcrBackend:
     # keeps them off the first real read. Holds each engine's lock, so a read that comes first waits for this
     # load instead of starting a second one.
     @classmethod
-    def Preload(cls) -> None:
+    def Preload(cls, language: str = "") -> None:
         import cv2
         # text at the battery band's size: a blank image detects no box, so it left recognition cold
         sample = np.full((65, 1280, 3), 30, dtype=np.uint8)

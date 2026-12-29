@@ -7,11 +7,14 @@ from PySide6.QtWidgets import QApplication
 from automaton_commons.gui.overlay import OverlayAccountCell
 from automaton_commons.gui.overlay import StatusOverlay as StatusOverlayModule
 from automaton_commons.gui.overlay.OverlayDarken import OverlayDarken
+from automaton_commons.gui.overlay.OverlayLegend import OverlayLegend
 from automaton_commons.gui.overlay.OverlayMessage import OverlayMessage
 from automaton_commons.gui.overlay.OverlayWindow import OverlayWindow
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n import Locale
+from automaton_commons.i18n.LangCommons_de import LangCommons_de
 from automaton_commons.i18n.LangCommons_en import LangCommons_en
+from automaton_commons.i18n.Locale import Locale as LocaleModule
 from automaton_commons.screen.resolution.ResolutionWatch import ResolutionWatch
 from automaton_commons.utils.audio.GameAudio import GameAudio
 from automaton_commons.utils.config.IniValidator import IniValidator
@@ -151,3 +154,14 @@ def test_DarkenedNeverAllowsCapture(overlay, monkeypatch):
     monkeypatch.setattr(DevMode, "CaptureOverlay", staticmethod(lambda: True))
     monkeypatch.setattr(OverlayDarken, "_active", True)
     assert not overlay.CaptureAllowed()
+
+
+@pytest.mark.parametrize("texts", [LangCommons_en, LangCommons_de])
+def test_KeyLegendsFitTheStripInEveryLanguage(overlay, monkeypatch, texts):
+    monkeypatch.setattr(LocaleModule, "Get", classmethod(lambda cls, id_: texts.STRINGS[id_]))
+    monkeypatch.setattr(OverlayLegend, "_keys", {"reset": "Insert", "kill": "Alt+Delete", "fold": "End",
+                                                 "hide": "Shift+F10", "darken": "Shift+F11"})
+    overlay._Build(1)
+    overlay._Update(1920, 1080)
+    assert OverlayWindow.TextWidth(overlay._cHints, overlay._cHints.value) <= overlay._cHints.w
+    assert min(overlay._cHintsOverlay.x, overlay._cHintsDarken.x) >= (overlay._cVersion.x + overlay._cVersion.w)

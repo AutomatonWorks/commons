@@ -4,11 +4,14 @@ import re
 import threading
 from collections.abc import Callable
 
+from automaton_commons.i18n.Locale import Locale
 from automaton_commons.libs.Ocr import OCR
 from automaton_commons.screen.capture.LibScreen import GetGameClientOrigin
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from yorha import SetTimer, Sleep
 
+# Umlauts are compared as plain letters: OCR drops their dots now and then, and reads "ü" as "ij".
+UMLAUTS = str.maketrans({"ä": "a", "ö": "o", "ü": "u", "Ä": "A", "Ö": "O", "Ü": "U", "ß": "ss"})
 DEFAULT_SCALES = (3.0, 2.0, 1.0, 4.0)
 # Single isolated digits read badly; invert/grayscale/monochrome
 # variants often recover what a plain scale sweep misses (light HUD text on dark bg).
@@ -110,8 +113,8 @@ class LibOCR:
         normalized = text
         for stripText in cls.NameStripTexts:
             normalized = normalized.replace(stripText, "")
-        normalized = re.sub(r"[^A-Za-z0-9 ]+", "", normalized)
-        return re.sub(r" +", "", normalized).lower()
+        normalized = re.sub(r"[^A-Za-z0-9 ]+", "", normalized.translate(UMLAUTS))
+        return re.sub(r" +", "", normalized).lower().replace("ij", "u")
 
     # Edit distance relative to the longer text: 0 is identical, 1 shares nothing.
     @classmethod
@@ -155,14 +158,14 @@ class LibOCR:
         topLeft = area.GetTopLeftCoords()
         bottomRight = area.GetBottomRightCoords()
         return OCR.FromRect(origin[0] + topLeft[0], origin[1] + topLeft[1], bottomRight[0] - topLeft[0],
-                             bottomRight[1] - topLeft[1], {"scale": scale, "lang": "en-us", "background": background})
+                             bottomRight[1] - topLeft[1], {"scale": scale, "lang": Locale.OcrLanguage(), "background": background})
 
     # Reads text from a screen rect, retrying across scales until a non-empty result is found.
     @staticmethod
     def ReadText(x, y, w, h, scales=DEFAULT_SCALES) -> str:
         Logger.Log(f">>> OCR scanning: x={x} y={y} w={w} h={h}", LogLevel.VERBOSE)
         for scale in scales:
-            result = OCR.FromRect(x, y, w, h, {"scale": scale, "lang": "en-us"})
+            result = OCR.FromRect(x, y, w, h, {"scale": scale, "lang": Locale.OcrLanguage()})
             if result and (result.text.strip() != ""):
                 Logger.Log("-- Detected OCR text: " + result.text, LogLevel.VERBOSE)
                 return result.text
@@ -222,7 +225,7 @@ class LibOCR:
         normalizedName = cls.NormalizeName(expectedName)
 
         for scale in scales:
-            result = OCR.FromRect(x, y, w, h, {"scale": scale, "lang": "en-us"})
+            result = OCR.FromRect(x, y, w, h, {"scale": scale, "lang": Locale.OcrLanguage()})
             if not result:
                 continue
             Logger.Log("-- Detected OCR text: " + result.text, LogLevel.VERBOSE)
@@ -305,7 +308,7 @@ class LibOCR:
 
     @classmethod
     def _ReadCardBlocksAt(cls, x, y, w, h, scale) -> list:
-        result = OCR.FromRect(x, y, w, h, {"scale": scale, "lang": "en-us"})
+        result = OCR.FromRect(x, y, w, h, {"scale": scale, "lang": Locale.OcrLanguage()})
         if (not result) or (len(result.lines) == 0):
             return []
         Logger.Log("-- Detected OCR text: " + result.text, LogLevel.VERBOSE)
@@ -349,14 +352,15 @@ class LibOCR:
     # When `pattern` is given, keeps sweeping until a transform's text matches it,
     # falling back to the first non-empty result if none match.
     @staticmethod
-    def Scan(x, y, w, h, pattern: str = "", transforms=SCAN_TRANSFORMS):
+    def Scan(x, y, w, h, pattern: str = "", transforms=SCAN_TRANSFORMS, language: str = ""):
         origin = GetGameClientOrigin()
         absX = origin[0] + x
         absY = origin[1] + y
         Logger.Log(f">>> LibOCR.Scan: x={absX} y={absY} w={w} h={h}", LogLevel.VERBOSE)
         fallback = None
         for index, transform in enumerate(transforms, start=1):
-            attempt = OCR.FromRect(absX, absY, w, h, transform)
+            options = {**transform, "lang": language} if (language != "") else transform
+            attempt = OCR.FromRect(absX, absY, w, h, options)
             if (not attempt) or (attempt.text.strip() == ""):
                 Logger.Log(f">>> OCR empty for transform {index}, retrying...", LogLevel.VERBOSE)
                 continue

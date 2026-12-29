@@ -48,20 +48,28 @@ class OCR:
     # checks one marker every tick only runs the engine when the area changes.
     _cache: dict = {}
     CACHE_SIZE = 64
+    # Languages loaded or offered to install, so a settings save does not ask again.
+    _preloaded: set = set()
 
     WordsBoundingRect = staticmethod(WordsBoundingRect)
 
     # Off the startup: loads the backend's engines on a background thread, so the first read finds them ready.
+    # English ("") always: digits are read with it. gameLanguage: the one the game's texts are read in, "" for English.
     @classmethod
-    def Preload(cls) -> None:
-        threading.Thread(target=cls._PreloadOrOfferLanguage, name="ocr-preload", daemon=True).start()
+    def Preload(cls, gameLanguage: str = "") -> None:
+        languages = [language for language in dict.fromkeys(["", gameLanguage]) if language not in cls._preloaded]
+        if not languages:
+            return
+        cls._preloaded.update(languages)
+        threading.Thread(target=cls._PreloadOrOfferLanguage, args=(languages,), name="ocr-preload", daemon=True).start()
 
     @staticmethod
-    def _PreloadOrOfferLanguage() -> None:
-        try:
-            Backend.Preload()
-        except OcrLanguageMissing as missing:
-            OcrLanguageInstall.Offer(missing, Backend.Preload)
+    def _PreloadOrOfferLanguage(languages: list[str]) -> None:
+        for language in languages:
+            try:
+                Backend.Preload(language)
+            except OcrLanguageMissing as missing:
+                OcrLanguageInstall.Offer(missing, lambda language=language: Backend.Preload(language))
 
     @classmethod
     def FromRect(cls, x: int, y: int, w: int, h: int, options: dict | None = None) -> Result:

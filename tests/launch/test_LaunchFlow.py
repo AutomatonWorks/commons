@@ -15,6 +15,7 @@ from automaton_commons.utils.diagnostics.Logger import LogLevel  # noqa: E402
 from automaton_commons.utils.launch import LauncherCore as LauncherCoreModule  # noqa: E402
 from automaton_commons.utils.launch import LaunchFlow as LaunchFlowModule  # noqa: E402
 from automaton_commons.utils.launch.LaunchFlow import LaunchFlow  # noqa: E402
+from automaton_commons.utils.lifecycle.LanguageChange import SHOW_MENU_ENV
 from automaton_commons.utils.storage.FileHelper import FileHelper  # noqa: E402
 
 
@@ -101,6 +102,14 @@ def test_TheConfModeRuns(flow):
     LaunchFlow.Decide()
     assert flow["runs"] == [("dailies", False)]
     assert flow["warnings"] == []
+
+
+def test_ARestartForTheLanguageOpensTheMenuInsteadOfTheConfMode(flow, monkeypatch):
+    shown = []
+    monkeypatch.setenv(SHOW_MENU_ENV, "1")
+    monkeypatch.setattr(LaunchFlow, "ShowMenu", classmethod(lambda cls: shown.append("menu")))
+    LaunchFlow.Decide()
+    assert shown == ["menu"]
 
 
 def test_AnUnknownConfModeOpensTheMenuAndWarns(flow):

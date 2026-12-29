@@ -103,19 +103,19 @@ class TrayIcon(QObject):
             _DisableEmptyMenus(action)
             menu.addAction(action)
         menu.addSeparator()
-        menu.addAction("&Reload Script", lambda: _OffQt(_AppBootstrap().Reload))
+        menu.addAction(Locale.Get("gui.tray.reload"), lambda: _OffQt(_AppBootstrap().Reload))
         menu.addSeparator()
-        suspendAction = menu.addAction("&Suspend Hotkeys", lambda: Suspend(None))
+        suspendAction = menu.addAction(Locale.Get("gui.tray.suspend_hotkeys"), lambda: Suspend(None))
         suspendAction.setCheckable(True)
         suspendAction.setChecked(Suspended())
-        pauseAction = menu.addAction("&Pause Script", lambda: SetPaused(not IsPaused()))
+        pauseAction = menu.addAction(Locale.Get("gui.tray.pause"), lambda: SetPaused(not IsPaused()))
         pauseAction.setCheckable(True)
         pauseAction.setChecked(IsPaused())
         # a bot that owns the input locked the hotkeys: only its stop key and the status bar controls undo that
         hotkeysLocked = bool(_AppBootstrap().lockedKeys)
         suspendAction.setEnabled(not hotkeysLocked)
         pauseAction.setEnabled(not hotkeysLocked)
-        menu.addAction("E&xit", lambda: _AppBootstrap().ExitApp())
+        menu.addAction(Locale.Get("gui.tray.exit"), lambda: _AppBootstrap().ExitApp())
 
     @staticmethod
     def _GameExists() -> bool:

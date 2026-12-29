@@ -117,6 +117,7 @@ def test_ReadsAgentNamesFromARealScreenshot():
 def test_PreloadLeavesTheTimerAndOneOffEnginesReady(monkeypatch):
     import threading
     monkeypatch.setattr(Backend, "_engines", {})
+    monkeypatch.setattr(OCR, "_preloaded", set())
     OCR.Preload()
     for thread in threading.enumerate():
         if thread.name == "ocr-preload":

@@ -58,6 +58,7 @@ from automaton_commons.utils.hotkeys.ReloadKeyFocus import ReloadKeyFocus
 from automaton_commons.utils.launch.ModsToggle import ModsToggle
 from automaton_commons.utils.lifecycle import EmergencyStop
 from automaton_commons.utils.lifecycle.GameWatcher import GameWatcher
+from automaton_commons.utils.lifecycle.LanguageChange import LanguageChange
 from automaton_commons.utils.login.LastUsed import LastUsed
 from automaton_commons.utils.macros.BasicAutoCore import BasicAutoCore
 from automaton_commons.utils.macros.MacroStack import MacroStack
@@ -199,8 +200,9 @@ class AppBootstrap:
         if cls.reloadPressedAt:
             cls.perf.Note("reload key to ready", round((time.time() * 1000) - cls.reloadPressedAt, 1))
         cls.perf.Done()
+        cls.ApplyOnSave(lambda: LanguageChange.Check(cls.Restart))
         # after the hotkeys and the tray: loading the models would otherwise slow the startup down
-        OCR.Preload()
+        cls.ApplyOnSave(lambda: OCR.Preload("" if (Locale.GameLang() == Locale.DEFAULT) else Locale.OcrLanguage()))
 
     # Runs on the watcher thread the moment the game exits: a macro left running would click and type into
     # whatever window now sits where the game was.

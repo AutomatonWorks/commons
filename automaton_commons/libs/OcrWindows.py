@@ -44,9 +44,9 @@ class WindowsOcrBackend:
 
     # Creating an engine takes a few ms; loaded here so the first read skips importing WinRT.
     @classmethod
-    def Preload(cls) -> None:
+    def Preload(cls, language: str = DEFAULT_LANGUAGE) -> None:
         for background in (False, True):
-            key = (background, DEFAULT_LANGUAGE)
+            key = (background, language or DEFAULT_LANGUAGE)
             with cls._Lock(key):
                 cls._GetEngine(key)
 
