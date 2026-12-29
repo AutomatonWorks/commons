@@ -53,6 +53,24 @@ def test_AFewScreensOnTheWayBackAreNotADeafGame(play):
     assert game.wakes == 0
 
 
+def test_ALongLoadingScreenIsLeftOnlyOnce(play):
+    game = play(isDeaf=False, keysNeeded=3 * ScreenNav.ESC_PRESSES_BEFORE_WAKE)
+    assert ScreenNav.BackToScreen("world")
+    assert game.wakes == 1
+
+
+def test_AWakeThatCouldNotHappenIsTriedAgain(play, monkeypatch):
+    game = play(isDeaf=True)
+    outcomes = iter([False, True])
+
+    def WakeOnTheSecondTry() -> bool:
+        return next(outcomes) and game.Wake()
+
+    monkeypatch.setattr(ScreenNav.GameWake, "Wake", WakeOnTheSecondTry)
+    assert ScreenNav.BackToScreen("world")
+    assert game.wakes == 1
+
+
 def test_AScreenThatShowsUpDuringTheWakeGetsNoMoreKeys(play, monkeypatch):
     game = play(isDeaf=False, keysNeeded=ScreenNav.ESC_PRESSES_BEFORE_WAKE + 1)
 
