@@ -11,16 +11,14 @@ import numpy as np
 
 from automaton_commons.pathfinding.vision.CameraRig import CameraRig
 from automaton_commons.pathfinding.vision.DepthModel import DepthModel
+from automaton_commons.pathfinding.vision.Framing import LINES, Framing
 from automaton_commons.pathfinding.vision.MapBuilder import MapBuilder
-from automaton_commons.pathfinding.vision.MarkerReader import LINES, Marker, MarkerReader
-from automaton_commons.pathfinding.VisionPack import LazyLibrary
+from automaton_commons.pathfinding.vision.MarkerReader import Marker, MarkerReader
 from automaton_commons.pathfinding.walk.PlaceEstimator import PlaceEstimator, State
 from automaton_commons.pathfinding.walk.WalkPlanner import Action, WalkPlanner
 from automaton_commons.pathfinding.walk.WalkPose import WalkPose
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from yorha import Sleep
-
-cv2 = LazyLibrary("cv2")
 
 # The game levels the camera while the character runs, so a small tilt goes out on every step
 TILT_DOWN, TILT_HOLD = 3000, 80
@@ -98,10 +96,7 @@ class VisionWalker:
         before = self._Now()
         picture = self._host.Grab()
         t = (before + self._Now()) / 2
-        whole = picture
-        height, width = picture.shape[:2]
-        if height != LINES:
-            whole = cv2.resize(picture, (round((width * LINES) / height), LINES), interpolation=cv2.INTER_LINEAR)
+        whole = Framing.Of(picture.shape[0]).Cut(picture)
         marker = self._reader.Read(whole)
         # What says the walk is over can have look-alikes, but the target only goes away when it is
         self._gone = 0 if marker else (self._gone + 1)

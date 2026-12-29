@@ -12,7 +12,6 @@ from automaton_commons.pathfinding.VisionPack import LazyLibrary
 
 cv2 = LazyLibrary("cv2")
 
-LINES = 1440
 # The icon breathes between these disc radii
 RADII = (10, 12, 14, 16)
 DISC = 220
