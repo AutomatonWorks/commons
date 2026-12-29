@@ -25,7 +25,7 @@ from automaton_commons.utils.login.AccountSettings import AccountSettings
 from automaton_commons.utils.login.LoginCore import LoginCore, LoginLimited
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
-from yorha import ProcessExist, TargetError
+from yorha import ProcessExist, Sleep, TargetError, TickCount
 
 # @host: the game's Game, MacroMenu, LoginManager classes and its GlobalReport, assigned by the game's main.
 Game = None
@@ -73,6 +73,9 @@ class LauncherCore:
     # false: a running XXMI Launcher without the game still goes through ModsToggle.launch.
     # true: it counts as the game running, so LaunchGame only focuses.
     XXMI_COUNTS_AS_RUNNING = False
+
+    # a started game shows no login screen before this, so nothing is looked for
+    LAUNCH_QUIET_MS = 0
 
     _endStatusWritesAtStart = 0
 
@@ -194,7 +197,10 @@ class LauncherCore:
             cls.LaunchGame()
         elif not GameLaunch.Start(lambda: cls.LaunchGame(), _LaunchFlow().MenuFn, cls.HelperPaths()):
             return False
+        startedAt = TickCount()
         ActivateGame()
+        if not wasRunning:
+            Sleep(cls.LAUNCH_QUIET_MS - (TickCount() - startedAt))
 
         # If Login succeeded
         if LoginManager.LogIntoGame(opensOnAnother):

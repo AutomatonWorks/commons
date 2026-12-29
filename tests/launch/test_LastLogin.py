@@ -113,6 +113,19 @@ def test_AGameAlreadyOpenIsNeverGuessedAt(opened):
     assert opened.steps == []
 
 
+# Nothing is looked for while the game starts; the time getting its window counts, and an open game is not waited for.
+@pytest.mark.parametrize("running,waits", [(0, [11000]), (1, [])])
+def test_OnlyAStartedGameIsLeftAloneAtFirst(opened, monkeypatch, running, waits):
+    clock = iter((1000, 5000))
+    slept = []
+    opened.running = running
+    monkeypatch.setattr(LauncherCore, "LAUNCH_QUIET_MS", 15000)
+    monkeypatch.setattr(LauncherCoreModule, "TickCount", lambda: next(clock))
+    monkeypatch.setattr(LauncherCoreModule, "Sleep", slept.append)
+    assert LauncherCore.EnterGame() is True
+    assert slept == waits
+
+
 @pytest.mark.parametrize("slot,leaves", [(None, False), ("0", True), ("1", False)])
 def test_AManagerRunOnlyLeavesTheSavedAccountForTheOneItNames(opened, monkeypatch, slot, leaves):
     monkeypatch.setattr(LauncherCoreModule, "_IsRemoteRun", lambda: True)
