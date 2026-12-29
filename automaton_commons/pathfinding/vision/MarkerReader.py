@@ -17,6 +17,10 @@ RADII = (10, 12, 14, 16)
 DISC = 220
 SHRINK = 0.5
 ICON_SCORE, UNIT_SCORE, DIGIT_SCORE = 0.86, 0.75, 0.70
+# Places tried for a label: a lit button of the game's interface can look more like the icon than the icon does
+PLACES = 4
+# Hits this close are one place, in pixels of the shrunk picture
+PLACE_SIZE = 12
 # Searched around the last icon before the whole area
 NEAR_X, NEAR_Y = 260, 160
 # The label is this near the icon
@@ -60,28 +64,38 @@ class MarkerReader:
         return found
 
     def _ReadNear(self, picture: np.ndarray, near: tuple[int, int] | None) -> Marker | None:
-        score, x, y = self._FindIcon(picture, near)
-        distance = self._ReadLabel(picture, x, y) if (score >= ICON_SCORE) else 0
-        return Marker(distance, x, y) if distance else None
+        for x, y in self._FindIcons(picture, near):
+            distance = self._ReadLabel(picture, x, y)
+            if distance:
+                return Marker(distance, x, y)
+        return None
 
-    def _FindIcon(self, picture: np.ndarray, near: tuple[int, int] | None) -> tuple[float, int, int]:
+    def _FindIcons(self, picture: np.ndarray, near: tuple[int, int] | None) -> list[tuple[int, int]]:
+        """The places that look like the icon, the likeliest first."""
         x1, y1, x2, y2 = self._area
         if near:
             x1, y1 = max(x1, near[0] - NEAR_X), max(y1, near[1] - NEAR_Y)
             x2, y2 = min(x2, near[0] + NEAR_X), min(y2, near[1] + NEAR_Y)
         gray = cv2.cvtColor(picture[y1:y2, x1:x2], cv2.COLOR_BGR2GRAY)
         small = cv2.resize(gray, None, fx=SHRINK, fy=SHRINK, interpolation=cv2.INTER_AREA)
-        best = (0.0, 0, 0)
+        found: list[tuple[float, int, int]] = []
         for template, mask in self._templates:
             if (small.shape[0] < template.shape[0]) or (small.shape[1] < template.shape[1]):
                 continue
             score = cv2.matchTemplate(small, template, cv2.TM_CCOEFF_NORMED, mask=mask)
             score[~np.isfinite(score)] = 0
-            _, value, _, place = cv2.minMaxLoc(score)
-            if value > best[0]:
-                half = template.shape[0] / 2
-                best = (value, int((place[0] + half) / SHRINK) + x1, int((place[1] + half) / SHRINK) + y1)
-        return best
+            half = template.shape[0] / 2
+            for _ in range(PLACES):
+                _, value, _, (column, row) = cv2.minMaxLoc(score)
+                if value < ICON_SCORE:
+                    break
+                found.append((value, int((column + half) / SHRINK) + x1, int((row + half) / SHRINK) + y1))
+                score[max(0, row - PLACE_SIZE): row + PLACE_SIZE + 1, max(0, column - PLACE_SIZE): column + PLACE_SIZE + 1] = 0
+        places: list[tuple[int, int]] = []
+        for _, x, y in sorted(found, reverse=True):
+            if all((max(abs(x - other[0]), abs(y - other[1])) * SHRINK) > PLACE_SIZE for other in places):
+                places.append((x, y))
+        return places[:PLACES]
 
     def _ReadLabel(self, picture: np.ndarray, x: int, y: int) -> float:
         """0 when it is not read."""
