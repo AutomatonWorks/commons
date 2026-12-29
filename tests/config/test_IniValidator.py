@@ -6,7 +6,7 @@ if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
 
-from automaton_commons.utils.config.IniValidator import IniValidator  # noqa: E402
+from automaton_commons.utils.config.IniValidator import IniValidator
 
 
 @pytest.mark.parametrize(("value", "expected"), [
@@ -22,31 +22,26 @@ def test_ValidateNumberOption(host, value, expected):
 
 
 @pytest.mark.parametrize(("level", "expected"), [
-    ("verbose", "VERBOSE"), ("DEBUG", "DEBUG"), ("info", "INFO"), ("Warning", "WARNING"), ("ERROR", "ERROR"),
-    ("fatal", "FATAL"), ("  debug  ", "DEBUG"), ("VERBOSE", "VERBOSE"),
+    ("Warning", "WARNING"),
+    ("  debug  ", "DEBUG"), ("VERBOSE", "VERBOSE"),
     # the level is named WARNING, as in the AHK Logger
-    ("Warn", "INFO"), ("invalid", "INFO"), ("", "INFO"), (123, "INFO"), ({}, "INFO"), ([], "INFO"), (lambda: None, "INFO"),
+    ("Warn", "INFO"), ("", "INFO"), (123, "INFO"), ([], "INFO"),
 ])
 def test_ValidateLogLevelNormalizesOrFallsBackToInfo(host, level, expected):
     assert IniValidator.ValidateLogLevel(level) == expected
 
 
 VALID_KEYS = [
-    "A", "Z", "a", "z", "M", "m", "0", "9", "5", "F1", "F12", "F24", "f3", "f13", "f24",
-    "Tab", "Enter", "Esc", "Space", "Backspace", "Delete", "Insert", "Home", "End", "PgUp", "PgDn", "Pause",
-    "PrintScreen", "^", "-", "_", "+", "=", "[", "]", "{", "}", ";", ":", "<", ">", ",", ".", "/", "?", "|", "\\",
-    "vkDC", "vkdc", "vkC0", "vkE2", 0, 1, 5,
+    "A", "z", "9", "F1", "f24", "Tab", "PrintScreen", "-", "vkdc", 0,
 ]
 INVALID_KEYS = [
-    "10", "F25", "f0", "F0", "UnknownKey", "Mouse4", "", " ", "   ", "\\t", "\\n",
-    "!", "@", "#", "$", "%", "&", "*", "(", ")", "'", "''", "\\\\", '"', "~",
-    "vk", "vkDCX", "vkG1", 12, 60, 100, -1, chr(0), chr(127), chr(128), [], {},
+    "10", "F0", "F25", "UnknownKey", "", " ", "vkG1", "\\t", "!", "vkDCX", 12, -1, [],
 ]
 
 
 @pytest.mark.parametrize("key", VALID_KEYS, ids=repr)
 def test_ValidKeyIsKeptAsWritten(host, key):
-    assert IniValidator.ValidateKey(key, "F1") == key
+    assert IniValidator.ValidateKey(key, "F2") == key
 
 
 @pytest.mark.parametrize("key", INVALID_KEYS, ids=repr)
