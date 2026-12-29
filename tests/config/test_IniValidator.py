@@ -46,7 +46,7 @@ INVALID_KEYS = [
 
 @pytest.mark.parametrize("key", VALID_KEYS, ids=repr)
 def test_ValidKeyIsKeptAsWritten(host, key):
-    assert IniValidator.ValidateKey(key, "F1") == key
+    assert IniValidator.ValidateKey(key, "F9") == key
 
 
 @pytest.mark.parametrize("key", INVALID_KEYS, ids=repr)

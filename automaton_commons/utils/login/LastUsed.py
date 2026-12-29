@@ -45,8 +45,8 @@ class LastUsed:
     # An account with no date counts from now, so the switcher has days to show for every one.
     @classmethod
     def StartCounting(cls) -> None:
-        for slot in range(AccountSettings.MAX_COUNT):
-            if AccountSettings.IsDefined(slot) and (cls.At(slot) is None):
+        for slot in AccountSettings.DefinedSlots():
+            if cls.At(slot) is None:
                 cls.Stamp(slot)
 
     # The active account while the game is open, None while it is closed.

@@ -214,7 +214,7 @@ class KeyRecorder:
 
     @classmethod
     def BuildScript(cls) -> str:
-        """The recording as Python calls (SendKey, send, sleep, MoveCamera, MoveCameraY)."""
+        """The recording as Python calls (SendKey, Send, Sleep, MoveCamera, MoveCameraY)."""
         lines: list[str] = []
         events = cls.events
         cursor = events[0].t if (len(events) > 0) else 0
@@ -229,21 +229,21 @@ class KeyRecorder:
                 if cls.IsIsolated(index, upIndex):
                     cls.AddSleep(lines, event.t - cursor)
                     duration = events[upIndex].t - event.t
-                    lines.append(f'send_key("{event.key}", {duration})')
+                    lines.append(f'SendKey("{event.key}", {duration})')
                     cursor = events[upIndex].t
                     skipUp.add(upIndex)
                     continue
                 cls.AddSleep(lines, event.t - cursor)
-                lines.append(f'send("{{{event.key} down}}")')
+                lines.append(f'Send("{{{event.key} down}}")')
             elif event.kind == "up":
                 cls.AddSleep(lines, event.t - cursor)
-                lines.append(f'send("{{{event.key} up}}")')
+                lines.append(f'Send("{{{event.key} up}}")')
             else:
                 cls.AddSleep(lines, event.t - cursor)
-                lines.append(f"move_camera({event.dx})")
+                lines.append(f"MoveCamera({event.dx})")
                 if abs(event.dy) >= cls.MIN_CAMERA_DELTA:
                     invertedDY = -event.dy
-                    lines.append(f"move_camera_y({invertedDY})")
+                    lines.append(f"MoveCameraY({invertedDY})")
             cursor = max(cursor, event.t)
 
         return "".join(line + "\n" for line in lines)
@@ -251,7 +251,7 @@ class KeyRecorder:
     @classmethod
     def AddSleep(cls, lines: list[str], gap: int) -> None:
         if gap >= cls.MIN_SLEEP_MS:
-            lines.append(f"sleep({gap})")
+            lines.append(f"Sleep({gap})")
 
     @classmethod
     def FindUp(cls, downIndex: int) -> int:

@@ -61,22 +61,18 @@ def LoadState() -> None:
 
     # Load state if file exists, else load defaults.
     if os.path.exists(savIniFile):
-        # ini load
         iniStageTypeID = IniRead(savIniFile, FileHelperModule.Ini.Save.Section.STATE, "StageTypeID", 1)
         iniStageID = IniRead(savIniFile, FileHelperModule.Ini.Save.Section.STATE, "StageID", 1)
         Logger.Log(f"iniStageTypeID: {iniStageTypeID} - Type(iniStageTypeID): {type(iniStageTypeID).__name__}", LogLevel.VERBOSE)
         Logger.Log(f"iniStageID: {iniStageID} - Type(iniStageID): {type(iniStageID).__name__}", LogLevel.VERBOSE)
 
-        # Validate ini
         stageTypeID = IniValidator.ValidateSavedStageType(iniStageTypeID)
         stageID = IniValidator.ValidateSavedStage(iniStageID, stageTypeID)
 
         Logger.Log(f"ValidateSaved stageTypeID: {stageTypeID} - Type(stageTypeID): {type(stageTypeID).__name__}", LogLevel.VERYVERBOSE)
         Logger.Log(f"ValidateSaved stageID: {stageID} - Type(stageID): {type(stageID).__name__}", LogLevel.VERYVERBOSE)
 
-        # Load StageType state
         gameState.SetStageTypeID(stageTypeID)
-        # Load Stage state
         gameState.SetStageID(stageID)
 
         gameState.LoadExtra(savIniFile)

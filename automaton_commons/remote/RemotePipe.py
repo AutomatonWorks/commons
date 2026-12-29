@@ -20,6 +20,7 @@ import win32file
 import win32pipe
 import win32security
 
+from automaton_commons.remote.RemoteProtocol import Refusal
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 
 MAX_MESSAGE_BYTES = 64 * 1024
@@ -45,10 +46,6 @@ def _CurrentUserSid() -> str:
 # Full access for SYSTEM and this user only, no inherited entries; medium label so the unelevated client may write.
 def SecurityDescriptorSddl() -> str:
     return f"D:P(A;;GA;;;{SYSTEM_SID})(A;;GA;;;{_CurrentUserSid()})S:(ML;;NW;;;ME)"
-
-
-def _Reply(error: str, detail: str) -> dict:
-    return {"ok": False, "error": error, "detail": detail}
 
 
 def _ReadMessage(handle) -> bytes | None:
@@ -115,16 +112,16 @@ class RemotePipeServer:
 
     def _Handle(self, message: bytes | None) -> dict:
         if message is None:
-            return _Reply("bad_request", "too large")
+            return Refusal("bad_request", "too large")
         try:
             request = json.loads(message.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            return _Reply("bad_request", "not json")
+            return Refusal("bad_request", "not json")
         try:
             return self.handler(request)
         except Exception as error:
             Logger.LogException(error)
-            return _Reply("internal", type(error).__name__)
+            return Refusal("internal", type(error).__name__)
 
 
 # The reply of the app answering on `name`, or None when no app answers there.

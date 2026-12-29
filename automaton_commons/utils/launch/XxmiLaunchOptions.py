@@ -47,25 +47,40 @@ class XxmiLaunchOptions:
         importers = re.search(r'"Importers"\s*:\s*\{', text)
         if not importers:
             return None
-        found = re.compile('"' + re.escape(importer) + r'"\s*:\s*\{').search(text, importers.start())
+        end = XxmiLaunchOptions._ObjectEnd(text, importers.start())
+        found = re.compile('"' + re.escape(importer) + r'"\s*:\s*\{').search(text, importers.start(), end)
         return found.start() if found else None
+
+    # The index after the closing brace of the first object at or after start.
+    @staticmethod
+    def _ObjectEnd(text: str, start: int) -> int:
+        depth = 0
+        for token in re.compile(r'"(?:[^"\\]|\\.)*"|[{}]').finditer(text, start):
+            if token[0] == "{":
+                depth += 1
+            elif token[0] == "}":
+                depth -= 1
+                if depth == 0:
+                    return token.end()
+        return len(text)
 
     @classmethod
     def _Patch(cls, text: str, start: int, importer: str, args: str, borderless: bool) -> str:
         optionsPattern = re.compile(r'"launch_options"\s*:\s*"((?:[^"\\]|\\.)*)"')
         enabledPattern = re.compile(r'"use_launch_options"\s*:\s*(true|false)')
-        options = optionsPattern.search(text, start)
-        enabled = enabledPattern.search(text, start)
+        end = cls._ObjectEnd(text, start)
+        options = optionsPattern.search(text, start, end)
+        enabled = enabledPattern.search(text, start, end)
         if (not options) or (not enabled):
             Logger.Log(f"XXMI's {importer} importer has no launch_options, launch display options not applied", LogLevel.WARN)
             return text
         newOptions = (cls._WithoutManagedFlags(options[1]) + " " + args).strip()
         text = text[:options.start(1)] + newOptions + text[options.end(1):]
         if (args != "") and (enabled[1] == "false"):
-            enabled = enabledPattern.search(text, start)
+            enabled = enabledPattern.search(text, start, cls._ObjectEnd(text, start))
             text = text[:enabled.start(1)] + "true" + text[enabled.end(1):]
         # GIMI hands window_mode to its FPS unlocker, which would otherwise force fullscreen over -popupwindow
-        mode = re.compile(r'"window_mode"\s*:\s*"(\w*)"').search(text, start)
+        mode = re.compile(r'"window_mode"\s*:\s*"(\w*)"').search(text, start, cls._ObjectEnd(text, start))
         if borderless and mode and (mode[1] != "BORDERLESS"):
             text = text[:mode.start(1)] + "BORDERLESS" + text[mode.end(1):]
         return text

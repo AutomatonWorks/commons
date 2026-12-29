@@ -58,8 +58,6 @@ def _BuildValidKeys() -> dict[str, bool]:
 
 def _ToInt(value) -> int:
     """AHK's Integer(Trim(value)): a decimal or 0x hex string, or a number."""
-    if isinstance(value, bool):
-        return int(value)
     if isinstance(value, (int, float)):
         return int(value)
     text = str(value).strip()
@@ -100,7 +98,6 @@ class IniValidator:
             num = 1
 
         stageList = stageDB.GetAllNamesByTypeID(stageTypeID)
-        # Check if ID is within valid range
         if (num < 1) or (num > len(stageList)):
             Logger.Log(f"Invalid StageID: {num} (out of range)", LogLevel.WARN)
             return 1
@@ -112,7 +109,6 @@ class IniValidator:
             return "INFO"
 
         levelStr = str(level).strip().upper()
-        # Check if this key exists in the global levelNum map
         return levelStr if (levelStr in LoggerModule.levelNum) else "INFO"
 
     @staticmethod
@@ -134,13 +130,11 @@ class IniValidator:
     def ValidateKey(cls, key, default=False):
         Logger.Log(f"===> ValidateKey: {key}", LogLevel.VERYVERBOSE)
 
-        # Ensure input is text
         if not isinstance(key, (str, int, float)):
             return default
 
         keyStr = str(key).upper().strip()
 
-        # Return key if valid, otherwise the provided default
         return key if ((keyStr in cls._validKeys) or _LAYOUT_KEY.match(keyStr)) else default
 
     @classmethod
@@ -153,7 +147,6 @@ class IniValidator:
     def _ValidateBool(value) -> bool:
         Logger.Log(f"===> ValidateBool: {value}", LogLevel.VERYVERBOSE)
         text = str(value).lower().strip()
-        # Accept only numeric 1, string "1", or string "true"
         return (value == 1) or (text == "1") or (text == "true")
 
     @classmethod

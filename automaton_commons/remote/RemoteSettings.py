@@ -41,6 +41,7 @@ REQUEST_FIELDS = {
 ACCOUNT_ID = re.compile(r"0|[1-9][0-9]?")
 SOURCE_MAX = 64
 FLUSH_POLL_S = 0.5
+FLUSH_TRIES = 20
 
 
 class RemoteSettings:
@@ -68,13 +69,14 @@ class RemoteSettings:
 
     @classmethod
     def FlushPending(cls) -> None:
+        # Under the lock, so a later write of the same key never lands first; what fails to be written stays held.
         with cls._lock:
             pending = cls._pending
+            if not pending:
+                return
+            IniApply(FileHelper.GetAccountFileLocation(),
+                     {(section, key): value for section, values in pending.items() for key, value in values.items()})
             cls._pending = {}
-        if not pending:
-            return
-        IniApply(FileHelper.GetAccountFileLocation(),
-                 {(section, key): value for section, values in pending.items() for key, value in values.items()})
         Logger.Log(f"Remote settings: held changes written for {', '.join(pending)}", LogLevel.INFO)
 
     @classmethod
@@ -172,8 +174,8 @@ class RemoteSettings:
                 cls._pending.setdefault(section, {}).update(updates)
                 cls._StartFlusher()
                 return "next_run"
-        cls.FlushPending()
-        IniApply(FileHelper.GetAccountFileLocation(), {(section, key): value for key, value in updates.items()})
+            cls.FlushPending()
+            IniApply(FileHelper.GetAccountFileLocation(), {(section, key): value for key, value in updates.items()})
         return "now"
 
     @classmethod
@@ -185,8 +187,16 @@ class RemoteSettings:
 
     @classmethod
     def _FlushWhenIdle(cls) -> None:
-        while cls.isBusy():
-            time.sleep(FLUSH_POLL_S)
-        cls.FlushPending()
+        problem = None
+        for _ in range(FLUSH_TRIES):
+            while cls.isBusy():
+                time.sleep(FLUSH_POLL_S)
+            try:
+                cls.FlushPending()
+                return
+            except OSError as error:
+                problem = error
+                time.sleep(FLUSH_POLL_S)
+        Logger.Log(f"Remote settings: held changes not written, kept for the next write or the exit: {problem}", LogLevel.ERROR)
 
 

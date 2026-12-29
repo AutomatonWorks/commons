@@ -12,18 +12,10 @@ class ArrayUtils:
 
     @staticmethod
     def SortAsc(arr: list) -> list:
-        length = len(arr)
-        for i in range(length - 1):
-            for j in range(i + 1, length):
-                if arr[i] > arr[j]:
-                    arr[i], arr[j] = arr[j], arr[i]
+        arr.sort()
         return arr
 
     @staticmethod
     def SortDesc(arr: list) -> list:
-        length = len(arr)
-        for i in range(length - 1):
-            for j in range(i + 1, length):
-                if arr[i] < arr[j]:
-                    arr[i], arr[j] = arr[j], arr[i]
+        arr.sort(reverse=True)
         return arr

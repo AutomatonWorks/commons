@@ -13,22 +13,24 @@ active account is resolved in exactly one place.
 
 from __future__ import annotations
 
+import re
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from automaton_commons.utils.config.IniFile import IniRead
+from automaton_commons.utils.config.IniFile import IniRead, IniReadSectionNames
 from automaton_commons.utils.config.IniValidator import IniValidator
 from automaton_commons.utils.config.SettingsCache import SettingsCache
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
 from yorha import Sleep
 
+ACCOUNT_NUMBER = re.compile(r"0|[1-9][0-9]?")
+
 
 class AccountSettings:
     MIN = 0
     MAX = 99
-    MAX_COUNT = 10
 
     _reading = threading.local()
 
@@ -66,6 +68,15 @@ class AccountSettings:
     @staticmethod
     def IsDefined(num) -> bool:
         return AccountSettings.Read("mail", "", num) != ""
+
+    # In slot order. A slot is never reused, so ten accounts can have numbers up to MAX.
+    @staticmethod
+    def DefinedSlots() -> list[int]:
+        prefix = FileHelperModule.Ini.Accounts.Section.ACCOUNT.casefold()
+        numbers = [section.casefold().removeprefix(prefix) for section in IniReadSectionNames(FileHelper.GetAccountFileLocation())
+                   if section.casefold().startswith(prefix)]
+        slots = sorted({int(number) for number in numbers if ACCOUNT_NUMBER.fullmatch(number)})
+        return [slot for slot in slots if AccountSettings.IsDefined(slot)]
 
     # What the user calls the account; an unnamed one goes by its number.
     @staticmethod

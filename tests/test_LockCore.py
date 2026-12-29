@@ -273,3 +273,21 @@ def test_IgnoreLocksInTheConfLeavesALockThatIsNotDevIgnorable(locks):
     blocks = {state["id"]: state["blocks"] for state in locks.StateJson("0")}
     assert blocks["Popups"]
     assert not blocks["Daily"]
+
+
+def test_SetCountToTheMaxExtendsADailyHoldToTheQuotaPeriod(locks, fixedNow):
+    locks.UpdateLock("Quota")
+    daily = _Node("Quota")["unlocks_at"]
+    locks.SetCount("Quota", 2)
+    node = _Node("Quota")
+    assert daily < node["unlocks_at"] == node["count_resets_at"]
+
+
+def test_AWeeklyResetAcrossADstChangeKeepsTheServerHour(host, monkeypatch):
+    # local time is an hour ahead of UTC until 2026-10-25 01:00 UTC
+    change = "20261025010000"
+    monkeypatch.setattr(ServerTime, "_LocalToUtc", staticmethod(lambda stamp: DateAdd(stamp, -1, "Hours")))
+    monkeypatch.setattr(ServerTime, "_UtcToLocal", staticmethod(
+        lambda stamp: DateAdd(stamp, 1, "Hours") if (stamp < change) else stamp))
+    # Friday; the server's Monday 04:00 is 03:00 UTC
+    assert ServerTime.NextWeeklyReset("20261023120000") == "20261026030000"

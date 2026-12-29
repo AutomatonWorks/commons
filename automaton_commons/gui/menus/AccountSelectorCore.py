@@ -114,9 +114,7 @@ class AccountSelectorCore:
         active = AccountSettings.GetActive()
         confirmed = cls._ConfirmedSlot()
         accounts = []
-        for slot in range(AccountSettings.MAX_COUNT):
-            if not AccountSettings.IsDefined(slot):
-                continue
+        for slot in AccountSettings.DefinedSlots():
             lastUsed, lastUsedAt = LastUsed.Texts(slot)
             accounts.append({
                 "slot": slot,

@@ -176,3 +176,24 @@ def test_EveryChangeIsLogged(remote, monkeypatch):
 
 def test_TheSchemaOpMatchesTheManifestBlock(remote):
     assert RemoteSettings.Handle({"v": 1, "op": "schema"}) == {"ok": True, "schema": RemoteSchema.ManifestJson()}
+
+
+def test_HeldChangesThatFailToBeWrittenStayHeld(remote, monkeypatch):
+    busy = [True]
+    monkeypatch.setattr(RemoteSettings, "isBusy", staticmethod(lambda: busy[0]))
+    monkeypatch.setattr(RemoteSettings, "_StartFlusher", classmethod(lambda cls: None))
+    Write("0", {"boost": 60})
+    busy[0] = False
+
+    def Fail(*_):
+        raise PermissionError("busy file")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("automaton_commons.remote.RemoteSettings.IniApply", Fail)
+        with pytest.raises(PermissionError):
+            RemoteSettings.FlushPending()
+    assert Read("0")["pending"] is True
+
+    # the next write takes them along
+    assert Write("0", {"column": 5}) == {"ok": True, "applied": "now"}
+    assert (_Ini("boost"), _Ini("column")) == ("60", "5")

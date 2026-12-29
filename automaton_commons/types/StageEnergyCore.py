@@ -5,8 +5,6 @@ The *_json hooks build the picker payload's members as dicts (the AHK side wrote
 
 from __future__ import annotations
 
-from automaton_commons.utils.collections.ArrayUtils import ArrayUtils
-
 
 class StageEnergyCore:
     RunSplit = "even"
@@ -145,6 +143,6 @@ class StageEnergyCore:
                     combo = {denom: count}
                     turns = count
         flat = []
-        for denom in sorted(combo):
+        for denom in sorted(combo, reverse=True):
             flat.extend([denom] * combo[denom])
-        return ArrayUtils.SortDesc(flat)
+        return flat

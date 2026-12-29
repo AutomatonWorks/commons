@@ -59,3 +59,12 @@ def test_AWriteThroughTheGuiIniFileDropsTheCache(host):
 def test_MissingKeyFallsBackToTheDefault(host):
     path = WriteConf("[General]\n")
     assert SettingsCache.Read(path, "General", "absent", 7) == "7"
+
+
+def test_AValueReadBeforeAnInvalidateIsNotKept(host):
+    def Loader():
+        SettingsCache.Invalidate()
+        return "old"
+
+    assert SettingsCache.Get("race", Loader) == "old"
+    assert SettingsCache.Get("race", lambda: "new") == "new"

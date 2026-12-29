@@ -24,7 +24,7 @@ from automaton_commons.gui.overlay.OverlayWindow import OverlayCanvas, OverlayTe
 from yorha import TickCount
 
 
-class _Invoker(QObject):
+class Invoker(QObject):
     """Runs callables on the thread it lives on (the Qt thread)."""
 
     call = Signal(object)
@@ -62,7 +62,7 @@ class OverlayNotice:
     _x = 0
     _y = 0
     _lock = threading.RLock()
-    _invoker: _Invoker | None = None
+    _invoker: Invoker | None = None
 
     @classmethod
     def Show(cls, text: str) -> None:
@@ -211,7 +211,7 @@ class OverlayNotice:
             return
         with cls._lock:
             if cls._invoker is None:
-                invoker = _Invoker()
+                invoker = Invoker()
                 invoker.moveToThread(app.thread())
                 cls._invoker = invoker
         cls._invoker.call.emit(fn)

@@ -11,7 +11,6 @@ permissions:
 env:
   # Discord roles members pick in Channels & Roles
   CI_ROLE: "1583172936183844937"
-  RELEASES_ROLE: "1583172934950719639"
 
 jobs:
   failed:
@@ -36,23 +35,4 @@ jobs:
           jq -n --arg role "$CI_ROLE" --arg title "$title" --arg url "$RUN_URL" --arg description "$description" \
             '{username: "GitHub", content: "<@&\($role)>", allowed_mentions: {roles: [$role]},
               embeds: [{title: $title, url: $url, description: $description, color: 15158332}]}' \
-            | curl -sf -H "Content-Type: application/json" -d @- "$WEBHOOK"
-
-  released:
-    if: (github.event.workflow_run.name == 'Release') && (github.event.workflow_run.conclusion == 'success')
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: Post the release
-        env:
-          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.event.repository.name }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/release.json"
-          jq --arg role "$RELEASES_ROLE" --arg repo "$REPO" \
-            '{username: "GitHub", content: "<@&\($role)>", allowed_mentions: {roles: [$role]},
-              embeds: [{title: "[\($repo)] New release: \(.tag_name)", url: .html_url,
-                        description: ((.body // "") | .[0:1500]), color: 3066993}]}' \
-            "$RUNNER_TEMP/release.json" \
             | curl -sf -H "Content-Type: application/json" -d @- "$WEBHOOK"
