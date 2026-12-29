@@ -17,6 +17,8 @@ from automaton_gui.screens.settings.schema import IniFile as GuiIniFile
 
 class SettingsCache:
     _values: dict = {}
+    # goes up with every Invalidate, so a value read before it is never kept
+    _generation = 0
     # Read from the macro, hotkey, timer and GUI threads.
     _lock = threading.RLock()
 
@@ -25,8 +27,11 @@ class SettingsCache:
         with cls._lock:
             if id_ in cls._values:
                 return cls._values[id_]
+            generation = cls._generation
         value = loader()
         with cls._lock:
+            if generation != cls._generation:
+                return value
             cls._values.setdefault(id_, value)
             return cls._values[id_]
 
@@ -44,6 +49,7 @@ class SettingsCache:
     def Invalidate(cls) -> None:
         with cls._lock:
             cls._values.clear()
+            cls._generation += 1
 
 
 CommonsIniFile.OnWrite(SettingsCache.Invalidate)

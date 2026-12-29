@@ -31,7 +31,7 @@ def test_Ultrawide(capture):
     assert "Resolution.WUXGA: [1612, 113, Offset.NONE]," in message
     assert "Resolution.FHD: [1612, 113, Offset.NONE]," in message
     assert "Position.L = 1622, Position.R = 1602" in message
-    assert message.endswith("})\nVAR_NAME.wait(3000)\nclick(VAR_NAME, 500)\n")
+    assert message.endswith("})\nVAR_NAME.Wait(3000)\nClick(VAR_NAME, 500)\n")
 
 
 @pytest.mark.parametrize("size,point", [

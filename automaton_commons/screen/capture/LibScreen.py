@@ -188,12 +188,11 @@ def GetWindowMode() -> str:
         style = WinGetStyle(f"ahk_id {hwnd}")
         if not (style & WS_POPUP):
             return "windowed"
-        gx, gy, _w, _h = WinGetClientPos(f"ahk_id {hwnd}")
+        gx, gy, width, height = WinGetClientPos(f"ahk_id {hwnd}")
     except TargetError:
         return "unknown"
     for index in range(1, MonitorGetCount() + 1):
-        ml, mt, _mr, _mb = MonitorGet(index)
-        if (gx == ml) and (gy == mt):
+        if (gx, gy, gx + width, gy + height) == tuple(MonitorGet(index)):
             return "fullscreen"
     return "borderless"
 

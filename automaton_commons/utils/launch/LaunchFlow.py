@@ -243,7 +243,8 @@ class LaunchFlow:
                 option["preset"] = isPreset
                 option["badge"] = badge if isPreset else ""
             options.append(option)
-        return {"options": options, "teams": cls._Teams(config), "current_team": cls._CurrentTeam(), "config": config}
+        return {"options": options, "teams": cls._Teams(config), "current_team": cls.cfg.get("currentTeam", 0),
+                "config": config}
 
     @classmethod
     def _Teams(cls, config: dict) -> list[dict]:
@@ -251,10 +252,6 @@ class LaunchFlow:
             return []
         teams = cls.cfg["teams"]
         return [{"id": team[0], "label": team[1]} for team in teams(config)]
-
-    @classmethod
-    def _CurrentTeam(cls):
-        return cls.cfg.get("currentTeam", 0)
 
     # One-shot (written by the launch menu's own preset-mode click): the stage for THIS
     # dispatch was already picked in the still-open launch window, before it

@@ -70,10 +70,6 @@ def WaitForGameProcess(timeoutMs: int = 120000) -> bool:
     return False
 
 
-# =======================================
-# Key Helpers
-# =======================================
-
 # Sends a key in a way that ZZZ can register it
 def SendKey(key: str, howLong: int | None = None) -> None:
     if howLong is None:
@@ -83,7 +79,6 @@ def SendKey(key: str, howLong: int | None = None) -> None:
     Send("{" + key + " up}")
 
 
-# Sends a key with a modifier
 def SendModKey(modifier: str, key: str, howLong: int | None = None) -> None:
     if howLong is None:
         howLong = Random(15, 35)
@@ -136,7 +131,6 @@ def _WaitForCursorAt(x: int, y: int) -> None:
         MouseMove(x, y, 0)
 
 
-# Clicks after a delay
 # Accepts both an object or a list
 def Click(position, delay: int = 0, speed: int | None = None, *, postDelay: int = 100) -> None:
     coords = ResolveClickCoords(position)
@@ -220,10 +214,6 @@ def Drag(start, end, speed) -> None:
     Sleep(500)
 
 
-# =======================================
-# Utils
-# =======================================
-
 def GetColor(obj) -> str:
     coords = obj.GetCoords() if hasattr(obj, "GetCoords") else obj.coords
 
@@ -243,8 +233,8 @@ def ShowPixelInfo() -> None:
     msg = f'\n\nVAR_NAME = PixelDef("{color}", Position.{position}, AspectRatio.{ratio}, "__changeMe__.VAR_NAME", {{\n'
     msg += rows
     msg += "})\n"
-    msg += "VAR_NAME.wait(3000)\n"
-    msg += "click(VAR_NAME, 500)\n"
+    msg += "VAR_NAME.Wait(3000)\n"
+    msg += "Click(VAR_NAME, 500)\n"
     Logger.Log(msg, LogLevel.DEBUG)
 
 
@@ -318,10 +308,6 @@ def AddOffset(pixelObject, xOffset, yOffset):
     return newAnchor
 
 
-# =======================================
-# Suspend and shutdown functions
-# =======================================
-
 POWER_CONFIRM_SECONDS = 60
 
 
@@ -377,10 +363,6 @@ def RunEndAction(action) -> None:
         ProcessClose(gamePid)
 
 
-# =======================================
-# Server time
-# =======================================
-
 def _Stamp(moment: datetime) -> str:
     return moment.strftime("%Y%m%d%H%M%S")
 
@@ -424,15 +406,20 @@ class ServerTime:
 
     @classmethod
     def NextReset(cls, localStamp, account="") -> str:
+        return cls.ToLocal(cls._NextServerReset(localStamp, account), account)
+
+    @classmethod
+    def _NextServerReset(cls, localStamp, account) -> str:
         serverStamp = cls.ToServer(localStamp, account)
         resetAt = FormatTime(serverStamp, "yyyyMMdd") + f"{ResetRules.HOUR:02d}0000"
         if resetAt <= serverStamp:
             resetAt = DateAdd(resetAt, 1, "Days")
-        return cls.ToLocal(resetAt, account)
+        return resetAt
 
     @classmethod
     def NextWeeklyReset(cls, localStamp, account="") -> str:
-        resetAt = cls.NextReset(localStamp, account)
-        while _WeekDay(cls.ToServer(resetAt, account)) != ResetRules.WEEK_START:
+        # days are added in server time, which has no DST change
+        resetAt = cls._NextServerReset(localStamp, account)
+        while _WeekDay(resetAt) != ResetRules.WEEK_START:
             resetAt = DateAdd(resetAt, 1, "Days")
-        return resetAt
+        return cls.ToLocal(resetAt, account)

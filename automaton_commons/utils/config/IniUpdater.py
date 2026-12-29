@@ -37,5 +37,4 @@ class IniUpdater:
                             Locale.Get("settings.update_failed.title"))
             raise SystemExit(1)
         for line in lines:
-            if line != "":
-                Logger.Log(line, LogLevel.INFO)
+            Logger.Log(line, LogLevel.INFO)

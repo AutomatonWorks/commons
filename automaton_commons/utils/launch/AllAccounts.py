@@ -67,9 +67,7 @@ class AllAccounts:
         setting = cls._EndScreenSetting()
         active = AccountSettings.GetActive()
         accounts = []
-        for slot in range(AccountSettings.MAX_COUNT):
-            if not AccountSettings.IsDefined(slot):
-                continue
+        for slot in AccountSettings.DefinedSlots():
             problem = cls._Problem(slot, mode)
             accounts.append({
                 "slot": slot,

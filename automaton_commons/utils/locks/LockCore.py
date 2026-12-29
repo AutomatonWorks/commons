@@ -46,29 +46,14 @@ class LockDef:
     def __init__(self, id_: str, reset: str = DAILY, options: dict | None = None) -> None:
         self.id = id_
         self.reset = reset
-        self.cooldownHours = 0
-        self.quotaMax = 0
-        self.quotaPeriod = LockDef.WEEKLY
-        self.internal = False
-        self.group = ""
-        self.parent = ""
-        self.devIgnorable = True
-        if not isinstance(options, dict):
-            return
-        if "hours" in options:
-            self.cooldownHours = options["hours"]
-        if "quota" in options:
-            self.quotaMax = options["quota"]
-        if "quotaPeriod" in options:
-            self.quotaPeriod = options["quotaPeriod"]
-        if "internal" in options:
-            self.internal = options["internal"]
-        if "group" in options:
-            self.group = options["group"]
-        if "parent" in options:
-            self.parent = options["parent"]
-        if "devIgnorable" in options:
-            self.devIgnorable = options["devIgnorable"]
+        options = options or {}
+        self.cooldownHours = options.get("hours", 0)
+        self.quotaMax = options.get("quota", 0)
+        self.quotaPeriod = options.get("quotaPeriod", LockDef.WEEKLY)
+        self.internal = options.get("internal", False)
+        self.group = options.get("group", "")
+        self.parent = options.get("parent", "")
+        self.devIgnorable = options.get("devIgnorable", True)
 
     def HasQuota(self) -> bool:
         return self.quotaMax > 0
@@ -259,10 +244,11 @@ class LockCore:
                 node["count_resets_at"] = ""
             elif (oldPeriodEnd == "") or (now >= oldPeriodEnd):
                 node["count_resets_at"] = lockDef.PeriodEnd(now, account)
-            if (count >= lockDef.quotaMax) and (not cls._IsHeld(node, now)):
-                node["locked_at"] = now
+            if count >= lockDef.quotaMax:
+                if not cls._IsHeld(node, now):
+                    node["locked_at"] = now
                 node["unlocks_at"] = node["count_resets_at"]
-            elif (count < lockDef.quotaMax) and heldByQuota:
+            elif heldByQuota:
                 node["locked_at"] = ""
                 node["unlocks_at"] = ""
             cls._Log(node, "set_count", by, account)

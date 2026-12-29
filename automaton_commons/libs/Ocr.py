@@ -205,8 +205,8 @@ class OCR:
                         if id(other) not in clustered:
                             groups[-1].append(other)
                             clustered.add(id(other))
-            if len(groups[-1]) < minPts:
-                groups.pop()
+
+        groups = [group for group in groups if (len(group) >= minPts)]
 
         # Sort clusters by x-coordinate, get cluster bounding rects, and concatenate word texts
         clusters = []

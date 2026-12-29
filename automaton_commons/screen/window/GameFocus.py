@@ -25,6 +25,7 @@ from yorha import (
 )
 
 ACTIVATE_WAIT_S = 2
+ACTIVATE_ATTEMPTS = 5
 USER_IDLE_MS = 2500
 IDLE_POLL_MS = 100
 
@@ -45,19 +46,30 @@ def KeepGameInFront() -> None:
     title = _GameWinTitle()
     if not title:
         return
-    if (not WinActive(title)) and _WaitForIdleUser(title):
-        _Reactivate(title)
+    if not WinActive(title):
+        _BringToFront(title)
     GameWake.Check()
 
 
-def _Reactivate(title: str) -> None:
+# Raises when the game does not come: the input that follows can be a password.
+def _BringToFront(title: str) -> None:
+    for _ in range(ACTIVATE_ATTEMPTS):
+        if (not _WaitForIdleUser(title)) or _Reactivate(title):
+            return
+        if GameWatcher.GameClosed():
+            raise MacroStopped()
+        Sleep(IDLE_POLL_MS)
+    raise RuntimeError("The game could not be brought to the front, so no input was sent")
+
+
+def _Reactivate(title: str) -> bool:
     Logger.Log("Game not active, reactivating.", LogLevel.VERBOSE)
     try:
         WinActivate(title)
-        WinWaitActive(title, ACTIVATE_WAIT_S)
+        return bool(WinWaitActive(title, ACTIVATE_WAIT_S))
     except TargetError:
         # the game is closing: GameWatcher stops the macro and ends the app
-        return
+        return False
 
 
 # Waits until the user stops using mouse and keyboard; False when they brought the game back themselves. The status

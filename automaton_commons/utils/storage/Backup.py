@@ -99,9 +99,14 @@ def _Backups(origin: str) -> list[tuple[datetime.datetime, str]]:
     found = []
     for name in os.listdir(folder):
         match = pattern.fullmatch(name)
-        if match is not None:
+        if match is None:
+            continue
+        try:
             stamp = datetime.datetime.strptime(match.group(1), _STAMP_FORMAT)
-            found.append((stamp, os.path.join(folder, name)))
+        except ValueError:
+            # a file renamed by hand to a date that does not exist
+            continue
+        found.append((stamp, os.path.join(folder, name)))
     return sorted(found)
 
 

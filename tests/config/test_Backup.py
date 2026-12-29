@@ -245,3 +245,10 @@ def test_CreateActionSaysWhereTheBackupWent(data, alerts):
     DataActions.Handle("create", "", False, lambda: None)
     assert len(alerts) == 1
     assert os.listdir(FileHelper.GetBackupFolder())[0] in alerts[0]
+
+
+def test_ABackupNameWithAnImpossibleDateIsLeftOut(data):
+    folder = Path(FileHelper.GetBackupFolder())
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{GameConf.APP_NAME}-backup_2026-02-31_120000_auto.zip").write_bytes(b"")
+    assert Backup.LastAuto() is None

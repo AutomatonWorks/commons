@@ -58,6 +58,10 @@ def WriteLocal(root):
         json.dump(root, file)
 
 
+def test_UtcEndpointIsTakenAsIs(host):
+    assert EventCalendar.ResolveEndpoint({"utc": 1792533600}) == 1792533600
+
+
 def test_ServerEndpointUsesTheAccountRegion(host):
     IniWrite("asia", FileHelper.GetAccountFileLocation(), "Account1", "Server")
     IniWrite("america", FileHelper.GetAccountFileLocation(), "Account2", "Server")
@@ -118,10 +122,12 @@ def test_FirstUpdateSavesThePublishedCalendar(published):
     (("3.10", 1), ("3.9", 7), ("3.10", 1)),
 ])
 def test_UpdateReplacesOnlyWithANewerVersionOrRevision(published, local, remote, expected):
-    WriteLocal(Calendar(*local))
-    published(Calendar(*remote))
+    WriteLocal(Calendar(*local, bounties=["local"]))
+    published(Calendar(*remote, bounties=["published"]))
     CalendarUpdate.Check()
-    assert (LocalCalendar()["version"], LocalCalendar()["revision"]) == expected
+    saved = LocalCalendar()
+    source = "local" if (expected == local) else "published"
+    assert (saved["version"], saved["revision"], saved["bounties"]) == (*expected, [source])
 
 
 @pytest.mark.parametrize("content", [b"{not json", json.dumps({"schema": 2, "version": "3.4"}).encode("utf-8")])

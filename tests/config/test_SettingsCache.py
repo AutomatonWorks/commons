@@ -47,3 +47,12 @@ def test_AWriteThroughTheGuiIniFileDropsTheCache(host):
     assert SettingsCache.Read(path, "General", "language", "") == "en"
     GuiIniApply(path, {("General", "language"): "it"})
     assert SettingsCache.Read(path, "General", "language", "") == "it"
+
+
+def test_AValueReadBeforeAnInvalidateIsNotKept(host):
+    def Loader():
+        SettingsCache.Invalidate()
+        return "old"
+
+    assert SettingsCache.Get("race", Loader) == "old"
+    assert SettingsCache.Get("race", lambda: "new") == "new"

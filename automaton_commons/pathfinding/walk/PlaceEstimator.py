@@ -79,10 +79,9 @@ class PlaceEstimator:
         self._keys: list[tuple[float, bool]] = []
         self._pushes: list[tuple[float, float]] = []
         self._push, self._drive, self._held = 0.0, 0.0, False
-        self._label, self._labelTrend, self._labelAt = 0.0, 0.0, 0.0
+        self._label, self._labelAt = 0.0, 0.0
         self._odd: tuple[float, float] | None = None
         self._lastBearing: float | None = None
-        self._blockedSince: float | None = None
         self._frozen: tuple[float, float] | None = None
         self._swings: list[tuple[float, float]] = []
 
@@ -143,13 +142,10 @@ class PlaceEstimator:
     def State(self) -> State:
         mean, _ = self._Blend()
         stuck = 1 - self._modes[FREE].weight
-        if (self._drive > 0.85) and (stuck > 0.8):
-            self._blockedSince = self._now if (self._blockedSince is None) else self._blockedSince
-        else:
-            self._blockedSince = None
+        isBlocked = bool((self._drive > 0.85) and (stuck > 0.8))
         yaw = math.remainder(float(mean[2]), 2 * math.pi)
         return State(float(mean[0]), float(mean[1]), yaw, float(mean[3] * self._drive * (1 - stuck)), float(mean[3]),
-                     self._blockedSince is not None, self._frozen is not None)
+                     isBlocked, self._frozen is not None)
 
     # ---- Motion
 
@@ -265,10 +261,6 @@ class PlaceEstimator:
 
     def _SeeDistance(self, distance: float) -> np.ndarray:
         # The label changes only a step away from the shown value, so on the move the truth is ahead of it
-        if abs(distance - self._label) > 0.05:
-            self._labelTrend = math.copysign(1.0, distance - self._label)
-        elif self._drive < 0.1:
-            self._labelTrend *= 0.8
         self._label = distance
         found = []
         for index, mode in enumerate(self._modes):

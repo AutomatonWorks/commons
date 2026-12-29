@@ -26,14 +26,14 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 
-from PySide6.QtCore import QCoreApplication, QObject, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QCoreApplication, QThread, QTimer
 
 from automaton_commons.gui.overlay.OverlayAccountCell import OverlayAccountCell
 from automaton_commons.gui.overlay.OverlayDarken import OverlayDarken
 from automaton_commons.gui.overlay.OverlayIndicators import OverlayIndicators
 from automaton_commons.gui.overlay.OverlayLegend import OverlayLegend
 from automaton_commons.gui.overlay.OverlayMessage import OverlayMessage
-from automaton_commons.gui.overlay.OverlayNotice import OverlayNotice
+from automaton_commons.gui.overlay.OverlayNotice import Invoker, OverlayNotice
 from automaton_commons.gui.overlay.OverlayWindow import OverlayCanvas, OverlayText, OverlayWindow
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.screen.resolution.ResolutionWatch import ResolutionWatch
@@ -50,18 +50,6 @@ from yorha import Sleep, Suspended, TargetError, TickCount, WaitEvent, WinExist,
 from yorha import Win32Api as api
 
 
-class _Invoker(QObject):
-    call = Signal(object)
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.call.connect(self._Run, Qt.ConnectionType.QueuedConnection)
-
-    @staticmethod
-    def _Run(fn: Callable[[], None]) -> None:
-        fn()
-
-
 class StatusOverlay:
     BASE_HEIGHT = 1080
     WIDTH = 1200
@@ -73,8 +61,6 @@ class StatusOverlay:
     TOP_MARGIN = 6
     TICK_MS = 250
     RELOADED_MS = 2000
-    # Above the P10 hotkeys (relog, account switch, reset), or the timer cannot interrupt their threads
-    TIMER_PRIORITY = 20
     OPACITY = 210
     CORNER_RADIUS = 6
 
@@ -128,7 +114,7 @@ class StatusOverlay:
     _pillHeight = 0
 
     _lock = threading.RLock()
-    _invoker: _Invoker | None = None
+    _invoker: Invoker | None = None
     _timer: QTimer | None = None
 
     @classmethod
@@ -234,7 +220,7 @@ class StatusOverlay:
             return
         with cls._lock:
             if cls._invoker is None:
-                invoker = _Invoker()
+                invoker = Invoker()
                 invoker.moveToThread(QCoreApplication.instance().thread())
                 cls._invoker = invoker
         cls._invoker.call.emit(fn)

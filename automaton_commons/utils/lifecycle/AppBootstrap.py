@@ -382,10 +382,6 @@ class AppBootstrap:
         except RuntimeError:
             pass
 
-    @classmethod
-    def _Opt(cls, name: str, default):
-        return cls.cfg.get(name, default)
-
     # A replacement copy waits for this one: called before anything the two would share.
     @classmethod
     def WaitForReplacedProcess(cls) -> None:
@@ -475,7 +471,7 @@ class AppBootstrap:
     # The GUI runs in-process now, so there are no GUI files or venv to set up.
     @classmethod
     def _SetupPython(cls) -> None:
-        afterPythonSetup = cls._Opt("afterPythonSetup", "")
+        afterPythonSetup = cls.cfg.get("afterPythonSetup", "")
         if afterPythonSetup != "":
             afterPythonSetup()
         cls.perf.Lap("GUI files and venv")
@@ -556,7 +552,7 @@ class AppBootstrap:
     @classmethod
     def _UpdateSettings(cls) -> None:
         files = {"conf": CONF_FILE, "accounts": FileHelper.GetAccountFileLocation()}
-        if cls._Opt("savFile", False):
+        if cls.cfg.get("savFile", False):
             files["sav"] = FileHelper.GetSavFileLocation()
         IniUpdater.Update(files)
         cls.perf.Lap("IniUpdater")
@@ -567,20 +563,20 @@ class AppBootstrap:
 
     @classmethod
     def _StartTimers(cls) -> None:
-        modsId = cls._Opt("modsId", "")
+        modsId = cls.cfg.get("modsId", "")
         if modsId != "":
             ModsToggle.Configure(modsId)
-        afterMods = cls._Opt("afterMods", "")
+        afterMods = cls.cfg.get("afterMods", "")
         if afterMods != "":
             afterMods()
         cls.ApplyOnSave(StatusOverlay.ApplySettings)
         cls.RunOnQt(StatusOverlay.Start)
-        BasicAutoCore.POSTED_CLICKS = bool(cls._Opt("postedClicks", False))
+        BasicAutoCore.POSTED_CLICKS = bool(cls.cfg.get("postedClicks", False))
         cls.ApplyOnSave(BasicAutoCore.Start)
         # contextAction False: a game with no contextual action at all, not even its key and on/off toggle
-        if not cls._Opt("contextAction", True):
+        if not cls.cfg.get("contextAction", True):
             Logger.Log("Contextual action disabled for this game", LogLevel.DEBUG)
-        elif cls._Opt("unsupportedContext", False):
+        elif cls.cfg.get("unsupportedContext", False):
             cls.ApplyOnSave(BasicAutoCore.StartUnsupportedContext)
         else:
             cls.ApplyOnSave(BasicAutoCore.StartContextToggle)
@@ -589,7 +585,7 @@ class AppBootstrap:
         ReloadKeyFocus.Start()
         SetTimer(cls.CheckInputHook, 1000)
         BackupRunner.Start()
-        afterTimers = cls._Opt("afterTimers", "")
+        afterTimers = cls.cfg.get("afterTimers", "")
         if afterTimers != "":
             afterTimers()
         cls.perf.Lap("timers and overlay")
