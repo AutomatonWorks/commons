@@ -1,3 +1,8 @@
+import configparser
+import os
+import threading
+from pathlib import Path
+
 import pytest
 
 from automaton_commons.utils.config.IniFile import (
@@ -7,6 +12,8 @@ from automaton_commons.utils.config.IniFile import (
     IniReadSection,
     IniReadSectionNames,
     IniWrite,
+    ReadBytes,
+    ReplaceFiles,
 )
 
 
@@ -84,3 +91,61 @@ def test_ApplyKeepsUnrelatedKeysAndOrder(tmp_path):
     IniApply(path, {("A", "first"): 10, ("A", "third"): 30})
     assert IniReadSection(path, "A") == {"first": "10", "second": "2", "third": "30"}
     assert IniRead(path, "B", "other") == "3"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows refuses to swap an open file")
+def test_AWriteWaitsForAReaderToFinish(tmp_path):
+    path = tmp_path / "test.ini"
+    IniApply(path, {("A", "x"): 1})
+    reader = open(path, encoding="utf-8")
+    threading.Timer(0.1, reader.close).start()
+    IniApply(path, {("A", "x"): 2})
+    assert reader.closed
+    assert IniRead(path, "A", "x") == "2"
+
+
+def test_AWriteCutShortLeavesTheOldFile(tmp_path, monkeypatch):
+    path = tmp_path / "test.ini"
+    IniApply(path, {("A", "x"): 1})
+    before = path.read_bytes()
+
+    def CutShort(self, handle, **_kwargs):
+        handle.write("[A")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(configparser.ConfigParser, "write", CutShort)
+    with pytest.raises(KeyboardInterrupt):
+        IniApply(path, {("A", "x"): 2})
+    assert path.read_bytes() == before
+    monkeypatch.undo()
+    IniApply(path, {("A", "x"): 3})
+    assert IniRead(path, "A", "x") == "3"
+    assert [file.name for file in tmp_path.iterdir()] == ["test.ini"]
+
+
+def test_ARestoreReplacesWholeFiles(tmp_path):
+    paths = [str(tmp_path / name) for name in ("a.ini", "b.ini")]
+    IniWrite("1", paths[0], "A", "x")
+    ReplaceFiles({path: b"[A]\r\nx=5\r\n" for path in paths})
+    assert [ReadBytes(path) for path in paths] == [b"[A]\r\nx=5\r\n"] * 2
+    assert sorted(file.name for file in tmp_path.iterdir()) == ["a.ini", "b.ini"]
+
+
+def test_ABusyFileIsNotTakenForAnEmptyOne(tmp_path, monkeypatch):
+    path = tmp_path / "test.ini"
+    IniApply(path, {("A", "kept"): 1})
+    read = Path.read_text
+    refusals = [PermissionError(), PermissionError()]
+
+    def Busy(self, *args, **kwargs):
+        if refusals:
+            raise refusals.pop()
+        return read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", Busy)
+    IniApply(path, {("A", "x"): 2})
+    assert (IniRead(path, "A", "kept"), IniRead(path, "A", "x")) == ("1", "2")
+
+
+def test_NoPathReadsAsNoFile():
+    assert IniRead("", "A", "x", "none") == "none"
