@@ -1,10 +1,11 @@
 """LaunchOptionCore: what every game's LaunchOption does with its BUTTONS dict.
-Per game: key -> {label, tip, needsStage?, endsInGame?, lock?, lockSetting?, notWorking?}, in launch menu order (@host BUTTONS).
+Per game: key -> {label, tip, needsStage?, endsInGame?, needsGui?, lock?, lockSetting?, notWorking?}, in launch menu order (@host BUTTONS).
   label, tip  a text, or a function returning it
   key         the mode's identity: what the conf's launchMode, remoteLaunch and the manifest carry.
               Renaming one needs a conf migration, like renaming a setting
   needsStage  the mode farms a stage that has to be picked first
   endsInGame  the mode leaves the player in the game, closing it afterwards defeats it
+  needsGui    the mode opens a window first, so the manager neither lists nor starts it
   lock        the lock id the mode checks before it starts (the manager warns before running it, see RemoteLocks)
   lockSetting the account setting that turns that check on, when the mode only checks its lock while it is on
   notWorking  the mode is not finished yet, its launch menu button is red
@@ -60,11 +61,17 @@ class LaunchOptionCore:
     def NeedsStage(cls, key) -> bool:
         return (key in cls.BUTTONS) and bool(cls.BUTTONS[key].get("needsStage", False))
 
+    # The modes that run with nobody at the PC.
+    @classmethod
+    def RemoteKeys(cls) -> list[str]:
+        return [key for key, btn in cls.BUTTONS.items() if not btn.get("needsGui", False)]
+
     # The "launch_modes" list of the manifest Ultra-Automaton reads.
     @classmethod
     def ManifestJson(cls) -> list[dict]:
         modes = []
-        for key, btn in cls.BUTTONS.items():
+        for key in cls.RemoteKeys():
+            btn = cls.BUTTONS[key]
             modes.append({
                 "key": key, "label": cls.Label(key),
                 "needs_stage": cls.NeedsStage(key), "ends_in_game": bool(btn.get("endsInGame", False)),

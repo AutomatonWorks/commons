@@ -13,6 +13,10 @@ active account is resolved in exactly one place.
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from automaton_commons.utils.config.IniFile import IniRead
 from automaton_commons.utils.config.IniValidator import IniValidator
 from automaton_commons.utils.config.SettingsCache import SettingsCache
@@ -26,12 +30,27 @@ class AccountSettings:
     MAX = 99
     MAX_COUNT = 10
 
+    _reading = threading.local()
+
     # The account the automaton currently runs as, clamped to MIN..MAX.
     @staticmethod
     def GetActive() -> int:
+        readAs = getattr(AccountSettings._reading, "slot", None)
+        if readAs is not None:
+            return readAs
         return SettingsCache.Get("activeAccount", lambda: IniValidator.ValidateNumberOption(
             IniRead(FileHelper.GetConfFileLocation(), FileHelperModule.Ini.Config.Section.GENERAL, "activeAccount", AccountSettings.MIN),
             AccountSettings.MAX, AccountSettings.MIN))
+
+    # `num` counts as the active account for this thread alone, to read about an account before it is logged in.
+    @staticmethod
+    @contextmanager
+    def ReadingAs(num: int) -> Iterator[None]:
+        AccountSettings._reading.slot = num
+        try:
+            yield
+        finally:
+            AccountSettings._reading.slot = None
 
     @staticmethod
     def SetActive(num) -> None:
@@ -57,9 +76,9 @@ class AccountSettings:
         return name if (name != "") else Locale.Get("login.account_n").replace("{n}", str(num))
 
     @staticmethod
-    def Write(value, key: str) -> None:
+    def Write(value, key: str, account="") -> None:
         Sleep(15)
-        SettingsCache.Write(value, FileHelper.GetAccountFileLocation(), AccountSettings._Section(), key)
+        SettingsCache.Write(value, FileHelper.GetAccountFileLocation(), AccountSettings._Section(account), key)
 
     @staticmethod
     def _Section(account="") -> str:

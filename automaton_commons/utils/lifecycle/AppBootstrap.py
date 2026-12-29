@@ -449,7 +449,7 @@ class AppBootstrap:
 
         RemoteRuns.Configure(
             launch=LaunchFlow.RunRemote, launchOnAccount=LaunchFlow.RunRemoteOnAccount,
-            macro=LaunchFlow.RunRemoteMacro, modes=lambda: list(LaunchOption.BUTTONS), macros=MacroMenu.ManifestJson, userMacro=MacroStack.Active,
+            macro=LaunchFlow.RunRemoteMacro, modes=lambda: LaunchOption.RemoteKeys(), macros=MacroMenu.ManifestJson, userMacro=MacroStack.Active,
             progress=lambda: (MacroStack.Label(), MacroStack.StepText()),
             stopMacros=AppBootstrap._StopEverything,
         )

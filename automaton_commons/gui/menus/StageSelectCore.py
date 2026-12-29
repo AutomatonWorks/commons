@@ -238,14 +238,14 @@ def PresetSkipReady() -> bool:
 # not set up yet. The one place PlayGameDailiesEnergyPreset, DoDailiesEnergyPreset,
 # LaunchOption.selected_preset_stage and PreselectPresetStage all resolve it
 # from, so the "0 = not configured" sentinel and the validation range are
-# defined once.
-def PresetStageIDs() -> list[int]:
-    sTypeID = IniValidator.ValidateNumberOption(AccountSettings.Read("PresetModeStageTypeID", 0),
+# defined once. `account` is a slot, "" the active one.
+def PresetStageIDs(account="") -> list[int]:
+    sTypeID = IniValidator.ValidateNumberOption(AccountSettings.Read("PresetModeStageTypeID", 0, account),
                                                     StageTypeDatabase.GetInstance().count(), 1)
     if sTypeID == 0:
         return [0, 0]
     stageDB = StageDatabase.GetInstance()
-    stageID = IniValidator.ValidateNumberOption(AccountSettings.Read("PresetModeStageID", 0),
+    stageID = IniValidator.ValidateNumberOption(AccountSettings.Read("PresetModeStageID", 0, account),
                                                    stageDB.CountByTypeID(sTypeID), 1)
     return [sTypeID, stageID]
 

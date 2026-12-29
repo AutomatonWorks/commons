@@ -77,6 +77,9 @@ class LauncherCore:
     # a started game shows no login screen before this, so nothing is looked for
     LAUNCH_QUIET_MS = 0
 
+    # an all accounts run checks each account and shows its preset card itself
+    accountVerified = False
+
     _endStatusWritesAtStart = 0
 
     @classmethod
@@ -139,7 +142,7 @@ class LauncherCore:
         try:
             if cls.EnterGame():
                 # a manager run checks its own account before it gets here
-                if not _IsRemoteRun():
+                if not (_IsRemoteRun() or LauncherCore.accountVerified):
                     cls._CheckActiveAccount()
                 return True
         except LoginLimited as limited:

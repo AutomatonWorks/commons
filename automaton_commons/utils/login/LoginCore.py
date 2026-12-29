@@ -9,6 +9,7 @@ or "" when the game has no such popup (the step is then skipped).
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from automaton_commons.gui.overlay.OverlayNotice import OverlayNotice
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
@@ -81,6 +82,9 @@ class LoginCore:
     loginSlot: str | None = None
     # The slot whose credentials this login typed, None when the game went in by itself.
     typedSlot: int | str | None = None
+
+    # Called right after the click that leaves the world, None when nobody waits for it.
+    onLeftWorld: Callable[[], None] | None = None
 
     @classmethod
     def GoToLoginScreen(cls) -> None:
@@ -296,8 +300,15 @@ class LoginCore:
         StatusOverlay.Step(Locale.Get("login.step.logging_out"))
         Logger.Log("~~~~~~~~~~~~ Logging out of the game... please wait! ~~~~~~~~~~~~", LogLevel.DEBUG)
         cls.GoToLoginScreen()
+        OverlayNotice.Dismiss()
         _SetNumLockState(False)
         cls.LogOutAccount()
+
+    # A game's LeaveToLoginScreen calls it before it waits for the login screen.
+    @staticmethod
+    def LeftWorld() -> None:
+        if LoginCore.onLeftWorld is not None:
+            LoginCore.onLeftWorld()
 
     @staticmethod
     def SwitchLabel(num) -> str:

@@ -43,6 +43,8 @@ class ReportCore:
         self.headerJson: dict | None = None
         # Set by EndReport so a caller that wraps a macro knows the macro already showed its report
         self.ended = False
+        # The AccountsReport of an all accounts run, None outside one. Clear leaves it alone.
+        self.accounts = None
 
     def Add(self, input_) -> None:
         if isinstance(input_, str):
@@ -118,6 +120,8 @@ class ReportCore:
     def EntryText(entry) -> str:
         if isinstance(entry, str):
             return entry
+        if entry["status"] == "account":
+            return "\n" + entry["name"]
         if entry["status"] == "error":
             return ReportCore.ERROR + "\n" + entry["name"] + "\n" + entry["detail"]
         text = ReportCore.STATUS_TAGS[entry["status"]] + " " + entry["name"]
@@ -183,14 +187,23 @@ class ReportCore:
     def EndReport(self, *, forceShow: bool = False) -> None:
         from automaton_commons.gui.GuiBridge import GuiBridge
         Logger.Log("Checking the EndReport", LogLevel.VERBOSE)
+        from automaton_commons.i18n.Locale import Locale
         from automaton_commons.remote.RemoteRuns import RemoteRuns
 
+        accountName = self._AccountName()
+        if self.accounts is not None:
+            if self.accounts.Hold(self):
+                self.Clear()
+                self.ended = True
+                return
+            accountName = Locale.Get("report.all_accounts")
+            self.accounts = None
         showReport = IniValidator.ValidateBool(SettingsCache.Read(CONF_FILE, FileHelperModule.Ini.Config.Section.GENERAL, "show_report", True))
 
         endMessage = self.Dump()
         Logger.Log("-------EndReport:\n" + endMessage, LogLevel.INFO)
         if forceShow or showReport:
-            GuiBridge.Report({**self.Payload(), "account": self._AccountName()}, endMessage)
+            GuiBridge.Report({**self.Payload(), "account": accountName}, endMessage)
         self.Clear()
         self.ended = True
         RemoteRuns.ReportDone()

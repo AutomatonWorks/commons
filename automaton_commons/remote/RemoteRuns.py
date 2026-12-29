@@ -126,6 +126,8 @@ class RemoteRuns:
     _pick: dict | None = None
     # the run the queue follows with another one on this same game (the follow op), "" without one
     _followedRunId = ""
+    # an all accounts run plays another account after this one (AllAccounts)
+    accountFollows = False
     _dispatching = False
     _lastEnd: dict | None = None
     # the end screen written but not shown yet: its report is still to come
@@ -328,9 +330,12 @@ class RemoteRuns:
             cls._CloseIfOver()
             return cls._RunIsOpen()
 
-    # True while the open run is one the queue goes on from with this same game: its end screen would only be in the way.
+    # True while something goes on in this same game afterwards, the manager's queue or an all accounts run: an end
+    # screen would only be in the way.
     @classmethod
     def IsFollowed(cls) -> bool:
+        if cls.accountFollows:
+            return True
         with cls._lock:
             cls._CloseIfOver()
             return cls._RunIsOpen() and (cls._run["id"] == cls._followedRunId)
