@@ -55,18 +55,24 @@ class LastLogin:
                    f"most likely {cls._Name(likely)}", LogLevel.DEBUG)
         return likely.uid if likely else ""
 
-    # What the user calls the account; a UID that is in no slot goes by its last digits.
+    # The account slot that holds the UID, "" when none does.
     @staticmethod
-    def _Name(login: SavedLogin | None) -> str:
-        if login is None:
-            return "unknown"
+    def SlotOf(uid: str) -> str:
         file = FileHelper.GetAccountFileLocation()
         prefix = FileHelperModule.Ini.Accounts.Section.ACCOUNT.casefold()
         for section in IniReadSectionNames(file):
             slot = section.casefold().removeprefix(prefix)
-            if slot.isdecimal() and (str(IniRead(file, section, "uid", "")) == login.uid):
-                return AccountSettings.DisplayName(slot)
-        return str(login)
+            if slot.isdecimal() and (str(IniRead(file, section, "uid", "")) == uid):
+                return slot
+        return ""
+
+    # What the user calls the account; a UID that is in no slot goes by its last digits.
+    @classmethod
+    def _Name(cls, login: SavedLogin | None) -> str:
+        if login is None:
+            return "unknown"
+        slot = cls.SlotOf(login.uid)
+        return AccountSettings.DisplayName(slot) if slot else str(login)
 
     @staticmethod
     def _Newest(recorded: SavedLogin | None, gameLogin: SavedLogin | None) -> SavedLogin | None:

@@ -10,7 +10,7 @@ from automaton_commons.screen.capture.ScreenSnapshot import ScreenSnapshot
 from automaton_commons.screen.navigation.ScreenNav import IsInScreen
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.launch.ModsToggle import ModsToggle
-from automaton_commons.utils.login.LastLogin import SavedLogin
+from automaton_commons.utils.login.LastLogin import LastLogin, SavedLogin
 from automaton_commons.utils.storage.FileHelper import FileHelper
 from yorha import Sleep, TickCount
 
@@ -31,6 +31,10 @@ class AccountCheckCore:
     # the OCR may see a stray mark after the last digit
     UID = re.compile(r"(?:^|\D)(\d{8,10})\W*$")
     PICTURE = "uid_unreadable.png"
+    UNKNOWN_PICTURE = "uid_unknown.png"
+    # time for the scenery behind the text to change
+    REREAD_PAUSE_MS = 1000
+    REREADS = 3
 
     @classmethod
     def Adapter(cls) -> AccountAdapter:
@@ -46,8 +50,24 @@ class AccountCheckCore:
         if cls.LAUNCHER.EnterGame():
             # a mod can hide the UID, and a game this run opened loaded its mods after the macro turned them off
             ModsToggle.Begin()
-            return cls.ReadUid(cls.READ_MS) or cls._ReadUidInQuietScreen()
+            return cls._ReadConfirmedUid() or cls._ReadUidInQuietScreen()
         return "" if cls.LOGIN.IsShown(cls.LOGIN.LoginBox(), 500) else None
+
+    # Two transforms can share a misread: a UID in no slot counts only when the next reading repeats it.
+    @classmethod
+    def _ReadConfirmedUid(cls) -> str | None:
+        uid = cls.ReadUid(cls.READ_MS)
+        if (uid is None) or LastLogin.SlotOf(uid):
+            return uid
+        cls._KeepPicture(cls.UNKNOWN_PICTURE, f"UID {SavedLogin(uid)} is in no account slot, reading it again")
+        for _ in range(cls.REREADS):
+            Sleep(cls.REREAD_PAUSE_MS)
+            again = cls.ReadUid(cls.QUIET_READ_MS)
+            if (again is not None) and ((again == uid) or LastLogin.SlotOf(again)):
+                Logger.Log(f"Unknown UID {'confirmed' if (again == uid) else 'was a misread'}", LogLevel.DEBUG)
+                return again
+            uid = again or uid
+        return None
 
     # One look, not LOGIN.IsInGame: HSR waits a second in it, and the switcher opens only after this.
     @classmethod
@@ -61,23 +81,23 @@ class AccountCheckCore:
 
     @classmethod
     def _ReadUidInQuietScreen(cls) -> str | None:
-        cls._KeepPicture()
+        cls._KeepPicture(cls.PICTURE, "No UID read in game")
         if not cls.OpenQuietScreen():
             return None
         uid = cls.ReadUid(cls.QUIET_READ_MS)
         Logger.Log(f"UID {'read' if uid else 'not read either'} in the quiet screen", LogLevel.INFO)
         return uid if cls.LAUNCHER.EnterGame() else None
 
-    # What the reader could not read, next to the log.
+    # What the reader had in front of it, next to the log.
     @classmethod
-    def _KeepPicture(cls) -> None:
+    def _KeepPicture(cls, name: str, reason: str) -> None:
         from PySide6.QtGui import QImage
 
         area = cls.UID_AREA.Require()
         frame = ScreenSnapshot.LiveArea(*area.GetTopLeftCoords(), *area.GetBottomRightCoords())
-        path = os.path.join(os.path.dirname(FileHelper.GetLogFileLocation()), cls.PICTURE)
+        path = os.path.join(os.path.dirname(FileHelper.GetLogFileLocation()), name)
         QImage(frame.pixels.tobytes(), frame.width, frame.height, frame.width * 4, QImage.Format.Format_RGB32).save(path)
-        Logger.Log(f"No UID read in game, what it looked like: {path}", LogLevel.WARN)
+        Logger.Log(f"{reason}, what it looked like: {path}", LogLevel.WARN)
 
     @classmethod
     def ReadUid(cls, readMs: int) -> str | None:

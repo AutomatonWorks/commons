@@ -14,7 +14,16 @@ from automaton_commons.utils.login.AccountCheckCore import AccountCheckCore
 
 class Check(AccountCheckCore):
     TRANSFORMS = ({"scale": 1}, {"scale": 2}, {"scale": 3})
-    READ_MS = QUIET_READ_MS = 0
+    READ_MS = QUIET_READ_MS = REREAD_PAUSE_MS = 0
+
+
+MINE, OTHER, MISREAD, MISREAD_AGAIN = "1234567890", "1234567891", "1234561890", "1234361890"
+
+
+@pytest.fixture(autouse=True)
+def savedUids(monkeypatch):
+    slots = {MINE: "1", OTHER: "2"}
+    monkeypatch.setattr(module.LastLogin, "SlotOf", staticmethod(lambda uid: slots.get(uid, "")))
 
 
 @pytest.mark.parametrize("texts,uid", [
@@ -69,10 +78,32 @@ def test_AnUnreadUidIsPicturedAndTriedAgainInAQuietScreen(monkeypatch, hasQuietS
     monkeypatch.setattr(Check, "LAUNCHER", SimpleNamespace(EnterGame=lambda: calls.append("enter") or True))
     monkeypatch.setattr(module.ModsToggle, "Begin", classmethod(lambda cls: None))
     monkeypatch.setattr(Check, "ReadUid", classmethod(lambda cls, _ms: calls.append("read") or reads.pop(0)))
-    monkeypatch.setattr(Check, "_KeepPicture", classmethod(lambda cls: calls.append("picture")))
+    monkeypatch.setattr(Check, "_KeepPicture", classmethod(lambda cls, *_: calls.append("picture")))
     monkeypatch.setattr(Check, "OpenQuietScreen", classmethod(lambda cls: calls.append("menu") or hasQuietScreen))
     assert Check.CurrentUid() == uid
     assert calls == steps
+
+
+@pytest.mark.parametrize("reads,uid,pictures", [
+    ([MINE], MINE, []),
+    ([OTHER], OTHER, []),
+    ([MISREAD, MINE], MINE, [Check.UNKNOWN_PICTURE]),
+    ([MISREAD, MISREAD], MISREAD, [Check.UNKNOWN_PICTURE]),
+    ([MISREAD, None, MINE], MINE, [Check.UNKNOWN_PICTURE]),
+    ([MISREAD, MISREAD_AGAIN, MISREAD_AGAIN], MISREAD_AGAIN, [Check.UNKNOWN_PICTURE]),
+    ([MISREAD, MISREAD_AGAIN, MISREAD, MISREAD_AGAIN, None], None, [Check.UNKNOWN_PICTURE, Check.PICTURE]),
+])
+def test_AUidInNoSlotIsPicturedAndHasToBeReadTwice(monkeypatch, reads, uid, pictures):
+    left, kept = list(reads), []
+    monkeypatch.setattr(module.Logger, "Log", lambda *_: None)
+    monkeypatch.setattr(Check, "LAUNCHER", SimpleNamespace(EnterGame=lambda: True))
+    monkeypatch.setattr(module.ModsToggle, "Begin", classmethod(lambda cls: None))
+    monkeypatch.setattr(Check, "ReadUid", classmethod(lambda cls, _ms: left.pop(0)))
+    monkeypatch.setattr(Check, "OpenQuietScreen", classmethod(lambda cls: True))
+    monkeypatch.setattr(Check, "_KeepPicture", classmethod(lambda cls, name, _reason: kept.append(name)))
+    assert Check.CurrentUid() == uid
+    assert kept == pictures
+    assert left == []
 
 
 def test_ThePictureOfAnUnreadUidGoesNextToTheLog(monkeypatch, tmp_path):
@@ -84,7 +115,7 @@ def test_ThePictureOfAnUnreadUidGoesNextToTheLog(monkeypatch, tmp_path):
                         classmethod(lambda cls, *_: SimpleNamespace(pixels=pixels, width=4, height=2)))
     monkeypatch.setattr(module.FileHelper, "GetLogFileLocation", classmethod(lambda cls: str(tmp_path / "Game.log")))
     monkeypatch.setattr(module.Logger, "Log", lambda *_: None)
-    Check._KeepPicture()
+    Check._KeepPicture(Check.PICTURE, "No UID read in game")
     saved = QImage(str(tmp_path / Check.PICTURE))
     assert (saved.width(), saved.height()) == (4, 2)
     assert saved.pixelColor(3, 1).getRgb()[:3] == (30, 20, 10)
