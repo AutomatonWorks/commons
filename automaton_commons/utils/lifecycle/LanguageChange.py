@@ -24,6 +24,7 @@ class LanguageChange:
     def Check(cls, restart: Callable[[], None]) -> None:
         if cls._language == "":
             cls._language = Locale.Lang()
+            Locale.KeepGameLang()
         elif not cls._waiting:
             cls._RestartWhenIdle(restart)
 

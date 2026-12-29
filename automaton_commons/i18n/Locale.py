@@ -42,6 +42,9 @@ class Locale:
         "de": "de-DE",
     }
 
+    # the game language the app started with, "" until KeepGameLang
+    _gameLang = ""
+
     # Locale.conf / Locale.section / Locale.LANGS / Locale.LANG were static fields in AHK, evaluated once the
     # game's constants existed; they are read when called here because the game assigns them after import.
     @staticmethod
@@ -68,7 +71,14 @@ class Locale:
     # The language read on screen: the app's own, English in a game with no other one.
     @classmethod
     def GameLang(cls) -> str:
+        if cls._gameLang != "":
+            return cls._gameLang
         return cls.Lang() if OtherLangs else cls.DEFAULT
+
+    # A language saved during a macro is read on screen only after the restart that follows it.
+    @classmethod
+    def KeepGameLang(cls) -> None:
+        cls._gameLang = cls.GameLang()
 
     @classmethod
     def OcrLanguage(cls) -> str:

@@ -1,5 +1,6 @@
 import pytest
 
+from automaton_commons.i18n import Locale as LocaleModule
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.utils.diagnostics.Logger import Logger
 from automaton_commons.utils.lifecycle import LanguageChange as LanguageChangeModule
@@ -15,6 +16,8 @@ def app(monkeypatch):
     monkeypatch.setenv(SHOW_MENU_ENV, "")
     monkeypatch.setattr(LanguageChange, "_language", "")
     monkeypatch.setattr(LanguageChange, "_waiting", False)
+    monkeypatch.setattr(Locale, "_gameLang", "")
+    monkeypatch.setattr(LocaleModule, "OtherLangs", {"de": object})
     monkeypatch.setattr(Logger, "Log", staticmethod(lambda message, level: None))
     monkeypatch.setattr(Locale, "Lang", classmethod(lambda cls: state["language"]))
     monkeypatch.setattr(MacroStack, "Active", classmethod(lambda cls: state["macro"]))
@@ -49,6 +52,14 @@ def test_ARunningMacroFinishesFirst(app):
     app["macro"] = False
     app["timers"].pop()()
     assert app["restarts"] == 1
+
+
+def test_ARunningMacroKeepsReadingTheOldLanguage(app):
+    app.update(language="en", macro=True)
+    assert [Locale.GameLang(), Locale.OcrLanguage()] == ["de", "de-DE"]
+    app["save"]()
+    assert [Locale.GameLang(), Locale.OcrLanguage()] == ["de", "de-DE"]
+    assert Locale.Lang() == "en"
 
 
 def test_ALanguageChangedBackDuringAMacroDoesNotRestart(app):
