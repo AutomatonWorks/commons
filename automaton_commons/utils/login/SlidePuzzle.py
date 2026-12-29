@@ -11,6 +11,8 @@ from automaton_commons.utils.login.SliderMotion import DragMouse
 
 # --- geometry, native 3440x1440 -------------------------------------------------
 REFERENCE_SCREEN = (3440, 1440)
+# the popup grows with the height only up to this shape: narrower screens (16:9, 16:10) scale it by their width
+POPUP_ASPECT = 64 / 27
 DEFAULT_PUZZLE_RECT = (1450, 482, 540, 360)
 DEFAULT_TRACK_Y = 900
 DEFAULT_THUMB_TRAVEL = (1522, 1918)
@@ -58,7 +60,7 @@ class SlidePuzzleGeometry:
     accentStrip: tuple[int, int, int, int] = DEFAULT_ACCENT_STRIP
 
     def ForScreen(self, width: int, height: int) -> SlidePuzzleGeometry:
-        scale = min(height / REFERENCE_SCREEN[1], width / 2560)
+        scale = min(height, width / POPUP_ASPECT) / REFERENCE_SCREEN[1]
         centerX = width / 2
         centerY = height / 2
 

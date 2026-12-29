@@ -74,6 +74,23 @@ def test_TheDragEndsNearTheGapButNeverOnIt(distance, errors):
     assert spots == errors
 
 
+# strip top, thumb centre and picture corner measured on captures; 2560x1080 is the 3440x1440 popup x0.75
+@pytest.mark.parametrize(("screen", "stripTop", "thumb", "picture"), [
+    ((3440, 1440), 374, (1522, 900), (1450, 482)),
+    ((2560, 1080), 281, (1132, 675), (1078, 362)),
+    ((2560, 1440), 463, (1132, 855), (1078, 542)),
+    ((1920, 1200), 407, (849, 701), (808, 466)),
+])
+def test_TheGeometryFollowsThePopupOnEveryScreenShape(screen, stripTop, thumb, picture):
+    geometry = puzzle.DEFAULT_GEOMETRY.ForScreen(*screen)
+
+    stripY, stripHeight = geometry.accentStrip[1], geometry.accentStrip[3]
+    assert stripTop <= stripY
+    assert (stripY + stripHeight) <= (stripTop + 6)
+    assert (geometry.thumbTravel[0], geometry.trackY) == pytest.approx(thumb, abs=2)
+    assert geometry.puzzleRect[:2] == pytest.approx(picture, abs=2)
+
+
 def test_APictureStillLoadingIsWaitedFor():
     popup = FakePopup(lambda polls: FLAT if polls < 20 else SOLVABLE)
 
