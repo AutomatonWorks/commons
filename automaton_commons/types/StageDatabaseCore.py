@@ -72,7 +72,6 @@ class StageDatabaseCore(StageEnergyCore):
         if cleanName in self._byName:
             stage = self._byName[cleanName]
             return stage
-            # return self._byName.get(cleanName, "")
         else:
             raise RuntimeError("No StageType with name: " + name)
 
