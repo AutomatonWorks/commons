@@ -55,6 +55,8 @@ class SettingField:
             out["choices"] = [{"value": value, "label": label} for value, label in zip(s.values, s.labels)]
         if s.disabledBy:
             out["disabled_by"] = s.disabledBy
+        if s.enabledBy:
+            out["enabled_by"] = s.enabledBy
         if s.shownWhen:
             out["shown_when"] = list(s.shownWhen)
         return out
