@@ -39,16 +39,27 @@ def _SetNumLockState(on: bool) -> None:
         Send("{NumLock}")
 
 
-# The game refuses every login for a while: trying again only makes it last longer.
-class LoginLimited(Refused):
-    ERROR = "login_limit"
-    TEXT_KEY = "login.account_check.login_limit"
+class LoginStopped(Refused):
+    ERROR = ""
 
     def __init__(self) -> None:
-        super().__init__(self.ERROR, Locale.Get(self.TEXT_KEY))
+        super().__init__(self.ERROR, Locale.Get(f"login.account_check.{self.ERROR}"))
 
     def __str__(self) -> str:
         return self.detail
+
+
+# The game refuses every login for a while: trying again only makes it last longer.
+class LoginLimited(LoginStopped):
+    ERROR = "login_limit"
+
+
+class ReconnectFailed(LoginStopped):
+    ERROR = "reconnect_failed"
+
+
+class DownloadFailed(LoginStopped):
+    ERROR = "download_failed"
 
 
 class LoginCore:
@@ -212,8 +223,9 @@ class LoginCore:
             if seen is cls.InGameScreen():
                 return True
             if (seen != "") and (seen is cls.MaintenancePopup()):
-                cls.IsInMaintenance()
-                return False
+                if cls.IsInMaintenance():
+                    return False
+                continue
             cls.ExitIfGameClosed()
             if (seen != "") and (seen is cls.PuzzlePopup()):
                 if cls.IsLoginPuzzle():

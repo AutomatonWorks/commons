@@ -127,6 +127,8 @@ class LangCommons_de:
         'login.account_check.account_unreadable': 'Die UID im Spiel konnte nicht gelesen werden.',
         'login.account_check.login_not_allowed': 'Der Manager konnte die Verbindung für dieses Konto nicht vorbereiten.',
         'login.account_check.login_limit': 'Das Spiel lehnt Anmeldungen ab: zu viele Anfragen. Warte eine Weile, bevor du dich wieder anmeldest.',
+        'login.account_check.reconnect_failed': 'Das Spiel konnte sich nicht wieder mit seinem Server verbinden.',
+        'login.account_check.download_failed': 'Das Spiel will seine Dateien immer wieder herunterladen.',
         'login.account_check.account_verification_failed': 'Die Anmeldung beim gewählten Konto ist fehlgeschlagen.',
         'account_selector.heading': 'Konten',
         'account_selector.logged_in': 'Angemeldet',

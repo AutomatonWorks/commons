@@ -127,6 +127,8 @@ class LangCommons_en:
         'login.account_check.account_unreadable': 'Could not read the UID in game.',
         'login.account_check.login_not_allowed': 'The manager could not prepare the connection for this account.',
         'login.account_check.login_limit': 'The game is refusing logins: too many requests. Wait a while before logging in again.',
+        'login.account_check.reconnect_failed': 'The game could not reconnect to its server.',
+        'login.account_check.download_failed': 'The game keeps asking to download its files.',
         'login.account_check.account_verification_failed': 'Could not log into the chosen account.',
         'account_selector.heading': 'Accounts',
         'account_selector.logged_in': 'Logged in',
