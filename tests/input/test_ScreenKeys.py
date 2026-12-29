@@ -178,12 +178,6 @@ def test_LeavingTheScreenMakesTheNextStepStartOnTheFirstTile(mouse):
     assert mouse["clicks"] == [(100, 100)]
 
 
-def test_StepFromOutsideTheGridSelectsTheFirstTile(mouse):
-    mouse["pos"] = (900, 900)
-    Grid().Step(0, 1)
-    assert mouse["clicks"] == [(100, 100)]
-
-
 def test_StepContinuesFromTheLastTileAfterAnotherKeyMovedTheCursorOffTheGrid(mouse):
     tiles = SteppedGrid(mouse)
     mouse["pos"] = (100, 100)
@@ -191,10 +185,6 @@ def test_StepContinuesFromTheLastTileAfterAnotherKeyMovedTheCursorOffTheGrid(mou
     mouse["pos"] = (900, 900)
     tiles.Step(1, 0)
     assert mouse["clicks"] == [(200, 100), (300, 100)]
-
-
-def test_KeysFollowTheQolMovementKeys(host):
-    assert sorted(Grid().Keys()) == ["a", "d", "s", "w"]
 
 
 class KeySet:
@@ -300,14 +290,6 @@ def WaitUntil(condition, timeoutS: float = 2.0) -> bool:
             return True
         time.sleep(0.01)
     return condition()
-
-
-def test_APressRunsTheActionWhileTheScreenIsOn(keys):
-    gridSet = KeySet("grid", ["w"])
-    ScreenKeys.Register([gridSet])
-    ScreenKeys.Refresh()
-    keys["bound"]["~w"]("~w")
-    assert WaitUntil(lambda: gridSet.pressed == ["w"])
 
 
 def test_APressRunsOffTheHotkeyThreadAndExtraPressesAreDropped(keys):

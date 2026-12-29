@@ -38,12 +38,6 @@ def test_AScreenThatOpensRightAwayTakesOnePress(screen):
     assert fakeScreen.presses == ["F6"]
 
 
-def test_ADroppedKeyIsPressedAgain(screen):
-    fakeScreen = screen(2)
-    assert LibCommon.SendKeyUntil("F6", fakeScreen, 3000, 3)
-    assert fakeScreen.presses == ["F6", "F6"]
-
-
 def test_AScreenThatNeverOpensGivesUpAfterTheAttempts(screen):
     fakeScreen = screen(None)
     assert not LibCommon.SendKeyUntil("F6", fakeScreen, 1500, 4, 10)

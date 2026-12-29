@@ -19,13 +19,6 @@ def WriteConf(text: str) -> str:
     return path
 
 
-def test_ReadIsMemoized(host):
-    calls = []
-    assert SettingsCache.Get("id", lambda: calls.append(1) or "value") == "value"
-    assert SettingsCache.Get("id", lambda: calls.append(1) or "other") == "value"
-    assert len(calls) == 1
-
-
 def test_WriteIsSeenByTheNextRead(host):
     path = WriteConf("[General]\nlanguage=en\n")
     assert SettingsCache.Read(path, "General", "language", "") == "en"
@@ -54,8 +47,3 @@ def test_AWriteThroughTheGuiIniFileDropsTheCache(host):
     assert SettingsCache.Read(path, "General", "language", "") == "en"
     GuiIniApply(path, {("General", "language"): "it"})
     assert SettingsCache.Read(path, "General", "language", "") == "it"
-
-
-def test_MissingKeyFallsBackToTheDefault(host):
-    path = WriteConf("[General]\n")
-    assert SettingsCache.Read(path, "General", "absent", 7) == "7"

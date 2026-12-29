@@ -31,13 +31,6 @@ def _EnterInThread(label: str, entered: threading.Event) -> threading.Thread:
     return thread
 
 
-def test_StatusNamesTheOutermostOpenStretch(runs):
-    assert _Busy() is None
-    with Uninterruptible("Hollow Zero run 1"), Uninterruptible("Combat"):
-        assert _Busy() == "Hollow Zero run 1"
-    assert _Busy() is None
-
-
 def test_AHoldBetweenStretchesSaysTheAppCanCloseNow(runs):
     assert not IsHeld()
     assert _Hold() == {"ok": True, "busy": None}

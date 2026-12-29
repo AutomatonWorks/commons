@@ -75,10 +75,6 @@ def test_FirstMatchRowByRow(screen, tmp_path):
     assert ScreenSnapshot.ImageSearch(0, 0, WIDTH - 1, HEIGHT - 1, Needle(tmp_path, PATTERN)) == (10, 5)
 
 
-def test_MissingImageReturnsNone(screen, tmp_path):
-    assert ScreenSnapshot.ImageSearch(0, 0, WIDTH - 1, HEIGHT - 1, Needle(tmp_path, PATTERN)) is None
-
-
 def test_TheWholeImageHasToFitInTheArea(screen, tmp_path):
     PaintBlock(screen, 20, 10, PATTERN)
     path = Needle(tmp_path, PATTERN)

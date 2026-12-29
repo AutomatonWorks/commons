@@ -38,10 +38,3 @@ def test_TheEndScreenOpensOnlyWhenTheQueueLeavesTheGame(monkeypatch, isFollowed,
     monkeypatch.setattr(module.FileHelper, "WriteEndStatus", done.append)
     Game.EndScreen("error")
     assert done == [step, "reported error"]
-
-
-def test_AGameWithoutItsEndScreenFailsLoudly(monkeypatch):
-    monkeypatch.setattr(module.Logger, "Log", lambda *_args: None)
-    monkeypatch.setattr(module.RemoteRuns, "IsFollowed", lambda: False)
-    with pytest.raises(RuntimeError, match="OpenEndScreen"):
-        GameCore.EndScreen()

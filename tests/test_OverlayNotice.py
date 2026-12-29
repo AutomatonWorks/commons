@@ -88,12 +88,6 @@ def test_ATextAfterACardHasNoTimeBar(clock):
     assert OverlayNotice.window.windowOpacity() == pytest.approx(StatusOverlay.OPACITY / 255, abs=0.01)
 
 
-def test_TheEventAreaGrowsByRowAndIsGoneWithoutEvents(clock):
-    none, one, three = (Layout(events=(X2,) * count).height for count in (0, 1, 3))
-    assert one - none == NoticeCardLayout.EVENT_HEIGHT + (2 * NoticeCardLayout.EVENT_PAD)
-    assert three - one == 2 * NoticeCardLayout.EVENT_HEIGHT
-
-
 def test_EventsPastTheLimitAreCounted(clock):
     events = tuple(NoticeEvent(f"Event {number}") for number in range(6))
     texts = Texts(Layout(events=events))

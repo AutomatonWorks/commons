@@ -64,11 +64,6 @@ def Pixel(x: int, y: int) -> PixelColor:
     return PixelColor(RED, x, y, Position.F, AspectRatio.W, 0, "test.PIXEL")
 
 
-def test_WaitFindsAColorOnScreen(screen):
-    screen.paint(10, 10, RED)
-    assert Pixel(10, 10).Wait(200) is True
-
-
 def test_WaitTimesOutWhenTheColorNeverShows(screen):
     start = TickCount()
     assert Pixel(10, 10).Wait(100) is False

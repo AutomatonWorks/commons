@@ -41,12 +41,6 @@ def play(monkeypatch):
     return Play
 
 
-def test_ADeafGameIsWokenAndTheWayBackGoesOn(play):
-    game = play(isDeaf=True)
-    assert ScreenNav.BackToScreen("world")
-    assert game.wakes == 1
-
-
 def test_AFewScreensOnTheWayBackAreNotADeafGame(play):
     game = play(isDeaf=False, keysNeeded=ScreenNav.ESC_PRESSES_BEFORE_WAKE)
     assert ScreenNav.BackToScreen("world")

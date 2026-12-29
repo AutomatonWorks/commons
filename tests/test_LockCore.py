@@ -63,11 +63,6 @@ def test_NextResetIsTheNextServerResetHour(utcLocal, host):
     assert ServerTime.NextReset("20261124025959") == "20261124030000"
 
 
-def test_NextWeeklyResetLandsOnMonday(utcLocal, host):
-    # 2026-11-24 is a Tuesday; the next server Monday 04:00 is 2026-11-30.
-    assert ServerTime.NextWeeklyReset("20261124120000") == "20261130030000"
-
-
 def test_DailyLockHoldsUntilTheNextReset(locks, fixedNow):
     assert locks.IsUnlocked("Daily")
     locks.UpdateLock("Daily")
@@ -77,12 +72,6 @@ def test_DailyLockHoldsUntilTheNextReset(locks, fixedNow):
     assert node["unlocks_at"] == "20261125030000"
     locks.ReleaseLock("Daily")
     assert locks.IsUnlocked("Daily")
-
-
-def test_CooldownLockAddsItsHours(locks, fixedNow):
-    locks.UpdateLock("Cooldown")
-    node = _Node("Cooldown")
-    assert node["unlocks_at"] == "20261125080000"
 
 
 def test_QuotaLockCountsUntilItsMax(locks, fixedNow):

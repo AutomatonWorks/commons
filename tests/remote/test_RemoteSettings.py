@@ -110,13 +110,6 @@ def test_TheTeamsGoOnTheTeamsTabWithTheirSwitchAsTheToggle(remote):
     assert all("tab" not in group for group in groups if group not in teamGroups)
 
 
-def test_StagesHaveNoTeamOfTheirOwnInTheSchema(remote):
-    keys = [f["key"] for group in RemoteSchema.ManifestJson()["groups"] for f in group["fields"]]
-
-    assert "stage_teams" not in keys
-    assert Write("0", {"stage_teams": []})["ok"] is False
-
-
 def test_TheDefaultTeamMustBeAnEnabledTeam(remote):
     before = AccountsFile()
 

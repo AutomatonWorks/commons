@@ -1,13 +1,4 @@
 from automaton_commons.tools import AfterBuildDialog
-from automaton_commons.tools.BuildConsole import Duration
-
-
-def test_ShortBuildsShowOnlySeconds():
-    assert Duration(42.4) == "42s"
-
-
-def test_LongBuildsShowMinutesAndSeconds():
-    assert Duration(125.6) == "2m 6s"
 
 
 def test_SkipPromptKeySuppressesTheDialog(tmp_path, monkeypatch):

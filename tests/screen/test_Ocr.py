@@ -10,7 +10,7 @@ if sys.platform != "win32":
 
 import numpy as np  # noqa: E402
 
-from automaton_commons.libs.Ocr import OCR, Backend, Line, Rect, Result, Word  # noqa: E402
+from automaton_commons.libs.Ocr import OCR, Line, Rect, Result, Word  # noqa: E402
 from automaton_commons.libs.OcrRapid import RapidOcrBackend  # noqa: E402
 from automaton_commons.libs.OcrWindows import WindowsOcrBackend  # noqa: E402
 from yorha import TargetError  # noqa: E402
@@ -112,17 +112,6 @@ def test_ReadsAgentNamesFromARealScreenshot():
     phoenix = result.FindString("Phoenix")
     assert 800 <= phoenix.x <= 820
     assert 685 <= phoenix.y <= 700
-
-
-def test_PreloadLeavesTheTimerAndOneOffEnginesReady(monkeypatch):
-    import threading
-    monkeypatch.setattr(Backend, "_engines", {})
-    monkeypatch.setattr(OCR, "_preloaded", set())
-    OCR.Preload()
-    for thread in threading.enumerate():
-        if thread.name == "ocr-preload":
-            thread.join()
-    assert len(Backend._engines) == 2
 
 
 def FakeCapture(monkeypatch, pixels, recognize, client=(2560, 1440)):

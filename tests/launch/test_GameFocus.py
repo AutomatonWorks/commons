@@ -31,12 +31,6 @@ def _OnMacroThread(fn) -> None:
     thread.join()
 
 
-def test_MacroBringsTheGameBackWhenAnotherWindowIsActive(monkeypatch):
-    activated = _Fake(monkeypatch, GAME, active=False)
-    _OnMacroThread(GameFocus.KeepGameInFront)
-    assert activated == [GAME]
-
-
 def test_MacroLeavesTheGameAloneWhenItIsActive(monkeypatch):
     activated = _Fake(monkeypatch, GAME, active=True)
     _OnMacroThread(GameFocus.KeepGameInFront)

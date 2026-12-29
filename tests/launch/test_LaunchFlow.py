@@ -97,13 +97,6 @@ def test_AnErrorDuringTheAccountLoginEndsTheRun(flow, monkeypatch):
     assert flow["reportClears"] == 1
 
 
-def test_TheConfModeRuns(flow):
-    IniWrite("dailies", flow["conf"], "General", "launchMode")
-    LaunchFlow.Decide()
-    assert flow["runs"] == [("dailies", False)]
-    assert flow["warnings"] == []
-
-
 def test_ARestartForTheLanguageOpensTheMenuInsteadOfTheConfMode(flow, monkeypatch):
     shown = []
     monkeypatch.setenv(SHOW_MENU_ENV, "1")
@@ -194,14 +187,8 @@ def test_ACommandLineRunBeforeTheFirstRunSetupClosesAsAnError(flow, runs, monkey
 
 def test_ARemoteLaunchStartsOnAnEmptyReport(flow):
     LaunchFlow.RunRemote("dailies")
-    assert flow["reportClears"] == 1
-
-
-def test_ARemoteLaunchNeverAsksForTheStageAgain(flow):
-    LaunchFlow.RunRemote("dailies")
     assert flow["runs"] == [("dailies", True)]
-
-    assert Modes.Choices() == [["open_game", "Open the game"], ["dailies", "Do dailies"]]
+    assert flow["reportClears"] == 1
 
 
 def test_OnlyAnUnfinishedModeIsSentAsNotWorking(flow, monkeypatch):

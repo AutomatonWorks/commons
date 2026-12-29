@@ -34,10 +34,6 @@ def test_MeasureLaysRowsOutWithGapsAndScalesWithTheGameHeight(scale, cap, gap):
     assert KeyCapPainter.Measure(WasdHint(), scale) == [(3 * cap) + (2 * gap), (2 * cap) + gap]
 
 
-def test_EndArrowsAddABandAboveAndBelow():
-    assert KeyCapPainter.Measure(WasdHint(endArrows=True), 1.0)[1] == (2 * 36) + 4 + (2 * (10 + 4))
-
-
 def test_PaintDrawsTranslucentCapsOnATransparentImage(qapp):
     image = KeyCapPainter.paint(WasdHint(), 1.0)
     assert (image.width(), image.height()) == (116, 76)

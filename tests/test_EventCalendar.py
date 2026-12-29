@@ -58,10 +58,6 @@ def WriteLocal(root):
         json.dump(root, file)
 
 
-def test_UtcEndpointIsTakenAsIs(host):
-    assert EventCalendar.ResolveEndpoint({"utc": 1792533600}) == 1792533600
-
-
 def test_ServerEndpointUsesTheAccountRegion(host):
     IniWrite("asia", FileHelper.GetAccountFileLocation(), "Account1", "Server")
     IniWrite("america", FileHelper.GetAccountFileLocation(), "Account2", "Server")

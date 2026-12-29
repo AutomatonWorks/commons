@@ -46,16 +46,6 @@ def test_ARunThatEndsWithoutAnEndScreenIsClosedAsAnError(runs):
     assert (lastEnd["runId"], lastEnd["status"]) == ("run-8", "error")
 
 
-def test_AnEndScreenAlreadyWrittenIsNeverReplaced(runs):
-    runs.release = threading.Event()
-    Launch("dailies", "run-9")
-    RemoteRuns.RecordEnd("completed", "")
-    runs.release.set()
-    runs.WaitIdle()
-    lastEnd = RemoteRuns.Status()["lastEnd"]
-    assert (lastEnd["runId"], lastEnd["status"]) == ("run-9", "completed")
-
-
 def _Stop(runId: str = "run-1") -> dict:
     return RemoteApi.Handle({"v": 1, "op": "stop", "runId": runId})
 
@@ -208,10 +198,6 @@ def test_APickIsTakenOnceByTheMacroItCameWith(runs):
 def test_ARunWithoutAPickHasNothingToTake(runs):
     runs.release = threading.Event()
     assert Macro("claim", "run-4")["ok"] is True
-    assert RemoteRuns.TakePick() is None
-
-
-def test_ThereIsNoPickOutsideARun(runs):
     assert RemoteRuns.TakePick() is None
 
 

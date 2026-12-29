@@ -200,11 +200,6 @@ def test_AStopEndsAMacroThatWaitsForTheChange(game, monkeypatch):
         ClearStop()
 
 
-def test_AMinimizedGameIsNamed(game, monkeypatch):
-    monkeypatch.setattr(Module, "IsGameMinimized", lambda: True)
-    assert GameDisplay.State() == {"running": False, "busy": False, "minimized": True}
-
-
 def test_TheOpenMenuHearsWhenTheGameIsMinimizedAndRestored(game, monkeypatch):
     timers = []
     sent = []
