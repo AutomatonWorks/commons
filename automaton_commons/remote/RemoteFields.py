@@ -78,6 +78,8 @@ class SettingField:
             out["shown_when"] = list(s.shownWhen)
         if s.fixedWhen:
             out["fixed_when"] = list(s.fixedWhen)
+        if s.choiceWhen:
+            out["choice_when"] = list(s.choiceWhen)
         return out
 
     def Current(self, values: dict[str, str]):
