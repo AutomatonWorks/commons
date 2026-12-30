@@ -17,6 +17,8 @@ STAGES = {
 
 
 class _Types:
+    presetAllowed = True
+
     @classmethod
     def GetInstance(cls):
         return cls
@@ -24,6 +26,10 @@ class _Types:
     @staticmethod
     def GetAll():
         return [BOSS]
+
+    @staticmethod
+    def PresetAllowed(typeID):
+        return _Types.presetAllowed
 
 
 class _Stages:
@@ -48,3 +54,19 @@ def test_AStageCarriesItsImageKeyOnlyWhenItHasOne(monkeypatch):
         {"id": 5, "name": "Dragon", "image": "Boss-005"},
         {"id": 6, "name": "Slime"},
     ]}]}
+
+
+def test_ATypeThePresetCannotFarmSaysSo(monkeypatch):
+    monkeypatch.setattr(_Types, "presetAllowed", False)
+    monkeypatch.setattr(ConfigPayloadCore, "StageTypeDatabase", _Types)
+    monkeypatch.setattr(ConfigPayloadCore, "StageDatabase", _Stages)
+
+    assert RemoteSchema.StageCatalog()["types"][0]["preset_allowed"] is False
+
+
+def test_ATypeWithQuickFarmSaysSo(monkeypatch):
+    monkeypatch.setattr(_Types, "GetAll", staticmethod(lambda: [SimpleNamespace(id=2, name="Boss", quickFarm=True)]))
+    monkeypatch.setattr(ConfigPayloadCore, "StageTypeDatabase", _Types)
+    monkeypatch.setattr(ConfigPayloadCore, "StageDatabase", _Stages)
+
+    assert RemoteSchema.StageCatalog()["types"][0]["quick_farm"] is True

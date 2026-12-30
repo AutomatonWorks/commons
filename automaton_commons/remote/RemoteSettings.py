@@ -4,8 +4,12 @@ objects, checked by RemoteProtocol.
 
   {"v": 1, "op": "accounts"}                                  -> {"ok": true, "accounts": [{"id": "0", "name": "Main"}],
                                                                  "active": "0"}   (the account macros run on)
+                                                                 "uid" on an account that has one, for display and
+                                                                 matching only: read and write never carry it
   {"v": 1, "op": "schema"}                                    -> {"ok": true, "schema": RemoteSchema.ManifestJson()}
   {"v": 1, "op": "read", "account": "0"}                      -> {"ok": true, "values": {...}, "pending": false}
+                                                                 "counts" when the game keeps some (LastCounts): what
+                                                                 it last read in game, never written from here
   {"v": 1, "op": "write", "account": "0", "values": {...}, "source": "..."}  -> {"ok": true, "applied": "now"}
   any refusal                                                 -> {"ok": false, "error": <code>, "detail": "..."}
 
@@ -23,10 +27,12 @@ from collections.abc import Callable
 from automaton_commons.remote import RemoteSchema
 from automaton_commons.remote.AccountLaunch import AccountLaunch
 from automaton_commons.remote.RemoteFields import InvalidValue
+from automaton_commons.remote.RemoteLockLimits import CheckOrder, ReleaseChanged
 from automaton_commons.remote.RemoteProtocol import CheckFlag, CheckRequest, Refused
 from automaton_commons.utils.config.IniFile import IniApply, IniReadSection, IniReadSectionNames
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.login.AccountSettings import AccountSettings
+from automaton_commons.utils.login.LastCounts import LastCounts
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
 from automaton_gui.runtime import Game
@@ -81,6 +87,7 @@ class RemoteSettings:
             pending = cls._pending
             if not pending:
                 return
+            cls._ReleaseLocks(pending)
             IniApply(FileHelper.GetAccountFileLocation(),
                      {(section, key): value for section, values in pending.items() for key, value in values.items()})
             cls._pending = {}
@@ -100,9 +107,14 @@ class RemoteSettings:
             number = section[len(prefix):]
             if (section[:len(prefix)].casefold() != prefix.casefold()) or (not ACCOUNT_ID.fullmatch(number)):
                 continue
-            name = cls._Values(section).get(Game.Module().ACCOUNT_NAME_KEY.casefold(), "").strip()
+            values = cls._Values(section)
+            name = values.get(Game.Module().ACCOUNT_NAME_KEY.casefold(), "").strip()
+            uid = values.get("uid", "").strip()
             fallback = T(RemoteSchema.Strings(), "remote_settings.account_number", "Account {number}", number=number)
             entry = {"id": number, "name": name or fallback}
+            # digits only, so nothing else typed into the field leaves the PC
+            if uid.isascii() and uid.isdecimal():
+                entry["uid"] = uid
             if AccountLaunch.adapter is not None:
                 entry["canLogin"] = AccountLaunch.Ready(number)
             accounts.append(entry)
@@ -133,7 +145,11 @@ class RemoteSettings:
         current = {key: f.Current(values) for key, f in RemoteSchema.Build().Fields().items()}
         with cls._lock:
             pending = section in cls._pending
-        return {"ok": True, "values": current, "pending": pending}
+        reply = {"ok": True, "values": current, "pending": pending}
+        counts = LastCounts.Of(section[len(FileHelperModule.Ini.Accounts.Section.ACCOUNT):])
+        if counts:
+            reply["counts"] = counts
+        return reply
 
     @classmethod
     def _Write(cls, section: str, changes, source) -> dict:
@@ -153,6 +169,10 @@ class RemoteSettings:
                 raise Refused("invalid_value", key) from None
         before = cls._Values(section)
         cls._CheckTeams(schema.teamRules, before, updates)
+        try:
+            CheckOrder(fields, before | {key.casefold(): value for key, value in updates.items()}, updates)
+        except InvalidValue as crossed:
+            raise Refused("invalid_value", str(crossed)) from None
         applied = cls._Apply(section, updates)
         for key, value in updates.items():
             Logger.Log(f"Remote settings ({source or 'manager'}): {section} {key}: {before.get(key.casefold(), '')!r} -> "
@@ -182,8 +202,20 @@ class RemoteSettings:
                 cls._StartFlusher()
                 return "next_run"
             cls.FlushPending()
+            cls._ReleaseLocks({section: updates})
             IniApply(FileHelper.GetAccountFileLocation(), {(section, key): value for key, value in updates.items()})
         return "now"
+
+    # Before the write: a write that fails is tried again, and would find no change the second time.
+    @staticmethod
+    def _ReleaseLocks(changes: dict[str, dict[str, str]]) -> None:
+        if not RemoteSchema.LockLimits:
+            return
+        fields = RemoteSchema.Build().Fields()
+        for section, updates in changes.items():
+            saved = IniReadSection(FileHelper.GetAccountFileLocation(), section)
+            ReleaseChanged(fields, {key.casefold(): value for key, value in saved.items()}, updates,
+                           section[len(FileHelperModule.Ini.Accounts.Section.ACCOUNT):])
 
     @classmethod
     def _StartFlusher(cls) -> None:

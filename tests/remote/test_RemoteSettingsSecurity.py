@@ -12,6 +12,8 @@ from RemoteFixtures import AccountGroups, AccountsFile, Read, Write  # noqa: E40
 
 from automaton_commons.remote import RemoteSchema  # noqa: E402
 from automaton_commons.remote.RemoteSettings import RemoteSettings  # noqa: E402
+from automaton_commons.utils.config.IniFile import IniWrite  # noqa: E402
+from automaton_commons.utils.storage.FileHelper import FileHelper  # noqa: E402
 from automaton_gui.screens.settings.schema.SettingsSchema import ChoiceSetting, Group  # noqa: E402
 
 IDENTITY_KEYS = ["AccountName", "mail", "passwd", "uid", "Server"]
@@ -59,6 +61,17 @@ def test_TheSchemaOffersNoIdentityTextPasswordFileOrHotkeyField(remote, monkeypa
 
     assert not (set(IDENTITY_KEYS) & set(_SchemaKeys()))
     assert fieldTypes <= {"bool", "number", "choice", "stage"}
+
+
+def test_TheAccountListCarriesTheUidAndNothingElseDoes(remote):
+    path = FileHelper.GetAccountFileLocation()
+    IniWrite("800000001", path, "Account0", "uid")
+    IniWrite("alt@example.com", path, "Account1", "uid")
+
+    accounts = RemoteSettings.Handle({"v": 1, "op": "accounts"})["accounts"]
+
+    assert accounts == [{"id": "0", "name": "Main", "uid": "800000001"}, {"id": "1", "name": "Account 1"}]
+    assert "800000001" not in json.dumps(Read("0"))
 
 
 def test_AnAccountWithoutANameIsListedByNumberNotByMail(remote):

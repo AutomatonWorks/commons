@@ -5,13 +5,13 @@ import pytest
 if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
-from RemoteFixtures import AccountsFile, Read, Write
+from RemoteFixtures import STAGES, AccountsFile, Read, Write
 
 from automaton_commons.remote import RemoteSchema
 from automaton_commons.remote.RemoteSettings import RemoteSettings
 from automaton_commons.utils.config.IniFile import IniRead
 from automaton_commons.utils.storage.FileHelper import FileHelper
-from automaton_gui.screens.settings.schema.SettingsSchema import ChoiceSetting
+from automaton_gui.screens.settings.schema.SettingsSchema import BoolSetting, ChoiceSetting, Group
 
 
 def _Ini(key: str, account: str = "0") -> str:
@@ -110,6 +110,27 @@ def test_PresetStageRoundTrips(remote):
     assert Read("0")["values"]["preset_stage"] == {"type": 1, "stage": 2}
     assert Write("0", {"preset_stage": None})["ok"]
     assert (_Ini("PresetType"), _Ini("PresetStage")) == ("0", "0")
+
+
+def test_ATypeThePresetCannotFarmIsRefusedAsThePresetStage(remote, monkeypatch):
+    combat, boss = STAGES["types"]
+    monkeypatch.setattr(RemoteSchema, "StageCatalog", lambda: {"types": [combat, {**boss, "preset_allowed": False}]})
+    reply = Write("0", {"preset_stage": {"type": 2, "stage": 5}})
+    assert (reply["error"], reply["detail"]) == ("invalid_value", "preset_stage")
+    assert Write("0", {"preset_stage": {"type": 1, "stage": 2}})["ok"] is True
+
+
+def test_ASwitchWithAStageOffersTheStagesOfItsType(remote, monkeypatch):
+    switch = BoolSetting("WeeklyBoss", "Weekly boss", default=0, stageKey="WeeklyBossStage", stageType=2)
+    monkeypatch.setattr(RemoteSchema, "AccountGroups", lambda strings: [Group("Weekly", [switch])])
+    fields = RemoteSchema.ManifestJson()["groups"][0]["fields"]
+    assert [field["key"] for field in fields] == ["WeeklyBoss", "WeeklyBossStage"]
+    assert (fields[1]["type"], fields[1]["label"], fields[1]["enabled_by"]) == ("choice", "Boss", "WeeklyBoss")
+    assert fields[1]["choices"] == [{"value": 0, "label": "None"}, {"value": 5, "label": "Dragon"}]
+    assert Read("0")["values"]["WeeklyBossStage"] == 0
+    assert Write("0", {"WeeklyBossStage": 5})["ok"] is True
+    assert Read("0")["values"]["WeeklyBossStage"] == 5
+    assert Write("0", {"WeeklyBossStage": 1})["error"] == "invalid_value"
 
 
 def test_TheTeamsGoOnTheTeamsTabWithTheirSwitchAsTheToggle(remote):

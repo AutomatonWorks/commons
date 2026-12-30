@@ -3,9 +3,10 @@
 Only the game's account form is offered, never the general, hotkey or dev settings. From that form only
 bools, numbers and choices go out, and never the account's identity or login (name, mail, password, UID, server).
 The teams and the preset stage are added when the game has them, the preset stage with the game's PresetFields beside
-it. A group goes on the manager tab its SettingGroup names (its shown name, "" = General). The teams' groups go on a
-Teams tab: the default team first in a group with no title, then one group per team whose "I have it" switch is the
-group's toggle.
+it. A switch with a stage of its own (stageKey) is followed by a choice of that type's stages. The numbers of a lock's
+rule (LockLimits) get a group named like the lock. A group goes on the manager tab its SettingGroup names (its shown
+name, "" = General). The teams' groups go on a Teams tab: the default team first in a group with no title, then one
+group per team whose "I have it" switch is the group's toggle.
 """
 
 from __future__ import annotations
@@ -24,9 +25,16 @@ from automaton_commons.remote.RemoteFields import (
     PresetStageField,
     SettingField,
 )
+from automaton_commons.remote.RemoteLockLimits import LimitFields
 from automaton_gui.runtime import Game
 from automaton_gui.runtime.I18n import T
-from automaton_gui.screens.settings.schema.SettingsSchema import BoolSetting, ChoiceSetting, NumberSetting, SettingType
+from automaton_gui.screens.settings.schema.SettingsSchema import (
+    BoolSetting,
+    ChoiceSetting,
+    NumberSetting,
+    Setting,
+    SettingType,
+)
 
 SCHEMA_VERSION = 1
 # never offered, whatever type the game gives them
@@ -40,6 +48,8 @@ StageTeams: Callable[[], dict] | None = None
 # @host: account settings with no row in the game's own form that the manager's stage modal still edits beside the
 # preset stage (ZZZ's preset coffee), (strings) -> list[Setting]; None for a game without them.
 PresetFields: Callable[[dict | None], list] | None = None
+# @host: the lock_limits of the game's config block, {} for a game without them.
+LockLimits: dict[str, list[dict]] = {}
 
 
 def _StageCatalogFromDatabase() -> dict | None:
@@ -59,7 +69,12 @@ def _StageCatalogFromDatabase() -> dict | None:
             if image:
                 item["image"] = image
             items.append(item)
-        types.append({"id": typeEntry.id, "name": typeEntry.name, "stages": items})
+        described = {"id": typeEntry.id, "name": typeEntry.name, "stages": items}
+        if not stageTypeDB.GetInstance().PresetAllowed(typeEntry.id):
+            described["preset_allowed"] = False
+        if getattr(typeEntry, "quickFarm", False):
+            described["quick_farm"] = True
+        types.append(described)
     return {"types": types}
 
 
@@ -108,7 +123,9 @@ def Build() -> Schema:
     strings = Strings()
     raw = StageCatalog()
     catalog = None if (raw is None) else Catalog(raw)
-    groups = _AccountGroups(strings)
+    groups = _AccountGroups(strings, raw)
+    groups += [RemoteGroup(T(strings, f"config_menu.lock_name.{lockId}", lockId), LimitFields(lockId, limits, strings))
+               for lockId, limits in LockLimits.items()]
     hasPreset = (catalog is not None) and _AddPresetStage(groups, catalog, strings)
     teamRules = None if (StageTeams is None) else _AddTeams(groups, StageTeams(), strings)
     # the stage list only goes out when a field picks from it
@@ -128,7 +145,7 @@ def ManifestJson() -> dict:
     return out
 
 
-def _AccountGroups(strings: dict | None) -> list[RemoteGroup]:
+def _AccountGroups(strings: dict | None, stages: dict | None) -> list[RemoteGroup]:
     groups = []
     for settingGroup in AccountGroups(strings):
         remote = RemoteGroup(settingGroup.title, tab=settingGroup.tab)
@@ -136,8 +153,18 @@ def _AccountGroups(strings: dict | None) -> list[RemoteGroup]:
             for setting in row:
                 if (setting.type in REMOTE_TYPES) and (setting.key.casefold() not in IDENTITY_KEYS) and (not setting.transient):
                     remote.fields.append(SettingField(setting))
+                    if setting.stageKey and (stages is not None):
+                        remote.fields.append(_SwitchStage(setting, stages, strings))
         groups.append(remote)
     return groups
+
+
+# The stage of a switch with a stageKey, 0 for none; greyed out while the switch is off.
+def _SwitchStage(switch: Setting, stages: dict, strings: dict | None) -> SettingField:
+    stageType = next(entry for entry in stages["types"] if (entry["id"] == switch.stageType))
+    choices = [(0, T(strings, "remote_settings.no_team", "None"))]
+    choices += [(stage["id"], stage["name"]) for stage in stageType["stages"]]
+    return SettingField(ChoiceSetting(switch.stageKey, stageType["name"], choices, default=0, enabledBy=switch.key))
 
 
 # Returns whether the game has a preset stage (its GameConf leaves the keys blank when not).

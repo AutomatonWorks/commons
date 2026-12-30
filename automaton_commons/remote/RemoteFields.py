@@ -102,9 +102,13 @@ class Catalog:
     def __init__(self, raw: dict) -> None:
         self.raw = raw
         self._stages = {entry["id"]: {stage["id"] for stage in entry["stages"]} for entry in raw.get("types", [])}
+        self._notPreset = {entry["id"] for entry in raw.get("types", []) if (not entry.get("preset_allowed", True))}
 
     def Has(self, typeID: int, stageID: int) -> bool:
         return stageID in self._stages.get(typeID, set())
+
+    def CanBePreset(self, typeID: int, stageID: int) -> bool:
+        return self.Has(typeID, stageID) and (typeID not in self._notPreset)
 
 
 class PresetStageField:
@@ -132,6 +136,6 @@ class PresetStageField:
         if value is None:
             return {self.typeKey: "0", self.stageKey: "0"}
         value = _Exact(value, {"type", "stage"})
-        if not self.catalog.Has(value["type"], value["stage"]):
+        if not self.catalog.CanBePreset(value["type"], value["stage"]):
             raise InvalidValue
         return {self.typeKey: str(value["type"]), self.stageKey: str(value["stage"])}
