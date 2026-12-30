@@ -148,6 +148,7 @@ class LangCommons_en:
         'gui.all_accounts.start': 'Start',
         'gui.all_accounts.no_password': 'This account has no password in its settings.',
         'gui.all_accounts.no_stage': 'This account has no preset stage.',
+        'gui.all_accounts.stage_not_allowed': 'The preset stage of this account cannot be played in preset runs.',
         'login.human.puzzle': 'PUZZLE blocking the login - solve it by hand!',
         'login.human.eula': 'EULA not accepted - accept it by hand to continue!',
         'login.human.terms': 'Terms not accepted - accept them by hand to continue!',

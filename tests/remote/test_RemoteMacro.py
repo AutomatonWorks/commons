@@ -155,6 +155,14 @@ def test_AnAlertInAManagerRunBecomesAReportedError(events, monkeypatch):
     assert report.EndStatus("completed") == "error"
 
 
+def test_AnAlertInAnAllAccountsRunBecomesAReportedError(events, monkeypatch):
+    monkeypatch.setattr(RemoteRuns, "allAccountsRun", True)
+    report = LauncherCoreModule.GlobalReport
+    report.AlertOrError("Combat is not ported yet")
+    assert events == []
+    assert report.HasError()
+
+
 @pytest.mark.parametrize(("entered", "status"), [(True, "completed"), (False, "error")])
 def test_LogInClosesTheRunWithItsEndStatus(events, monkeypatch, entered, status):
     written = []

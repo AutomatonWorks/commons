@@ -83,6 +83,8 @@ class AllAccounts:
     # Why the account cannot be played with nobody there to answer, "" when it can.
     @staticmethod
     def _Problem(slot: int, mode: str) -> str:
+        from automaton_commons.gui import ConfigPayloadCore
+
         account = str(slot)
         try:
             AccountLaunch.Check(account, mode)
@@ -90,8 +92,11 @@ class AllAccounts:
             return Locale.Get(f"login.account_check.{refused.error}")
         if not AccountLaunch.Ready(account):
             return Locale.Get("gui.all_accounts.no_password")
-        if 0 in PresetStageIDs(slot):
+        typeID, stageID = PresetStageIDs(slot)
+        if 0 in (typeID, stageID):
             return Locale.Get("gui.all_accounts.no_stage")
+        if not ConfigPayloadCore.StageTypeDatabase.GetInstance().PresetAllowed(typeID):
+            return Locale.Get("gui.all_accounts.stage_not_allowed")
         return ""
 
     @staticmethod
@@ -118,6 +123,7 @@ class AllAccounts:
         report = LauncherCoreModule.GlobalReport
         accounts = AccountsReport()
         report.accounts = accounts
+        RemoteRuns.allAccountsRun = True
         LauncherCore.accountVerified = True
         try:
             for index, slot in enumerate(slots):
@@ -132,6 +138,7 @@ class AllAccounts:
         finally:
             # also when the run is stopped by hand
             RemoteRuns.accountFollows = False
+            RemoteRuns.allAccountsRun = False
             LauncherCore.accountVerified = False
             LoginCore.onLeftWorld = None
             report.accounts = None

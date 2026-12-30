@@ -8,6 +8,7 @@ import pytest
 if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
+from automaton_commons.gui import ConfigPayloadCore
 from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.i18n.LangCommons_en import LangCommons_en
 from automaton_commons.i18n.Locale import Locale
@@ -84,6 +85,14 @@ def test_OnlyTheLastAccountEndsTheRunAndShowsOneReport(run):
     assert [_Lines(report) for report in run.reports] == [[
         ("account", "A1"), ("done", "Dailies"), ("account", "A2"), ("done", "Dailies"), ("account", "A0"), ("done", "Dailies")]]
     assert run.reports[0]["account"] == "All accounts"
+
+
+def test_NobodyIsAskedOnAnyAccountTheLastOneIncluded(run):
+    unattended = []
+    run.Play = lambda: unattended.append(RemoteRuns.IsUnattended())
+    _Run(run, 1, 0)
+    assert unattended == [True, True]
+    assert not RemoteRuns.IsUnattended()
 
 
 def test_AnAccountThatCannotLogInDoesNotStopTheOthers(run):
@@ -173,6 +182,7 @@ def test_AStoppedRunLeavesNothingBehind(run):
     with pytest.raises(MacroStopped):
         _Run(run, 1, 0)
     assert not RemoteRuns.accountFollows
+    assert not RemoteRuns.IsUnattended()
     assert not LauncherCoreModule.LauncherCore.accountVerified
     assert run.report.accounts is None
     assert LoginCore.onLeftWorld is None
@@ -203,6 +213,7 @@ def test_AClosedWindowStartsNothing(run, monkeypatch):
     (Refused("missing_account_uid"), True, [1, 2], "login.account_check.missing_account_uid"),
     (None, False, [1, 2], "gui.all_accounts.no_password"),
     (None, True, [0, 0], "gui.all_accounts.no_stage"),
+    (None, True, [9, 1], "gui.all_accounts.stage_not_allowed"),
 ])
 def test_WhatKeepsAnAccountOutIsTold(run, monkeypatch, refusal, isReady, stage, problem):
     def Check(account, mode):
@@ -212,4 +223,6 @@ def test_WhatKeepsAnAccountOutIsTold(run, monkeypatch, refusal, isReady, stage, 
     monkeypatch.setattr(module.AccountLaunch, "Check", Check)
     monkeypatch.setattr(module.AccountLaunch, "Ready", lambda account: isReady)
     monkeypatch.setattr(module, "PresetStageIDs", lambda account: stage)
+    stageTypes = SimpleNamespace(PresetAllowed=lambda typeID: typeID != 9)
+    monkeypatch.setattr(ConfigPayloadCore, "StageTypeDatabase", SimpleNamespace(GetInstance=lambda: stageTypes))
     assert AllAccounts._Problem(1, "everything") == (LangCommons_en.STRINGS[problem] if problem else "")

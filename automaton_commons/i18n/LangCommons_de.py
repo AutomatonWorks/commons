@@ -148,6 +148,7 @@ class LangCommons_de:
         'gui.all_accounts.start': 'Starten',
         'gui.all_accounts.no_password': 'Dieses Konto hat kein Passwort in seinen Einstellungen.',
         'gui.all_accounts.no_stage': 'Dieses Konto hat keinen voreingestellten Kampf.',
+        'gui.all_accounts.stage_not_allowed': 'Der voreingestellte Kampf dieses Kontos kann nicht automatisch gespielt werden.',
         'login.human.puzzle': 'Ein PUZZLE blockiert die Anmeldung - löse es von Hand!',
         'login.human.eula': 'EULA nicht akzeptiert - akzeptiere sie von Hand, um fortzufahren!',
         'login.human.terms': 'Nutzungsbedingungen nicht akzeptiert - akzeptiere sie von Hand, um fortzufahren!',

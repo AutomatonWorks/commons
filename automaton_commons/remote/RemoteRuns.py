@@ -128,6 +128,8 @@ class RemoteRuns:
     _followedRunId = ""
     # an all accounts run plays another account after this one (AllAccounts)
     accountFollows = False
+    # an all accounts run is on, its last account included
+    allAccountsRun = False
     _dispatching = False
     _lastEnd: dict | None = None
     # the end screen written but not shown yet: its report is still to come
@@ -329,6 +331,11 @@ class RemoteRuns:
         with cls._lock:
             cls._CloseIfOver()
             return cls._RunIsOpen()
+
+    # True when nobody is there to answer a window: a manager run or an all accounts run.
+    @classmethod
+    def IsUnattended(cls) -> bool:
+        return cls.allAccountsRun or cls.IsRemoteRun()
 
     # True while something goes on in this same game afterwards, the manager's queue or an all accounts run: an end
     # screen would only be in the way.

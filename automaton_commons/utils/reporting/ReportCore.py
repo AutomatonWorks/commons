@@ -63,13 +63,13 @@ class ReportCore:
         stack = "".join(traceback.format_exception(type(err), err, err.__traceback__)).rstrip()
         self.AddItem("error", str(err), stack)
 
-    # Someone at the PC gets an alert; a manager run has nobody to click it, so the problem goes into the report
-    # as an error and the run ends as one.
+    # Someone at the PC gets an alert; a manager or all accounts run has nobody to click it, so the problem goes
+    # into the report as an error and the run ends as one.
     def AlertOrError(self, message: str) -> None:
         from automaton_commons.gui.GuiBridge import GuiBridge
         from automaton_commons.remote.RemoteRuns import RemoteRuns
 
-        if RemoteRuns.IsRemoteRun():
+        if RemoteRuns.IsUnattended():
             Logger.Log(message, LogLevel.ERROR)
             self.AddItem("error", message)
             return
