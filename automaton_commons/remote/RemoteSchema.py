@@ -1,7 +1,7 @@
 """RemoteSchema: which account settings the manager may read and write, and how the manifest describes them.
 
 Only the game's account form is offered, never the general, hotkey or dev settings. From that form only
-bools, numbers and choices go out, and never the account's identity or login (name, mail, password, UID, server).
+bools, numbers, choices and rosters go out, and never the account's identity or login (name, mail, password, UID, server).
 The teams and the preset stage are added when the game has them, the preset stage with the game's PresetFields beside
 it. A switch with a stage of its own (stageKey) is followed by a choice of that type's stages. The numbers of a lock's
 rule (LockLimits) get a group named like the lock. A group goes on the manager tab its SettingGroup names (its shown
@@ -19,6 +19,7 @@ from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.remote.RemoteFields import (
     MINDSCAPE_MAX,
     MINDSCAPE_MIN,
+    REMOTE_CONTROLS,
     SLOT_MAX,
     SLOT_MIN,
     Catalog,
@@ -39,7 +40,6 @@ from automaton_gui.screens.settings.schema.SettingsSchema import (
 SCHEMA_VERSION = 1
 # never offered, whatever type the game gives them
 IDENTITY_KEYS = {"accountname", "mail", "passwd", "uid", "server"}
-REMOTE_TYPES = {SettingType.BOOL, SettingType.NUMBER, SettingType.CHOICE}
 
 # @host: the game's account form, (strings) -> list[SettingGroup], assigned by the game's main.
 AccountGroups: Callable | None = None
@@ -92,6 +92,7 @@ class RemoteGroup:
     tab: str = ""
     # the key of a bool field the manager shows in the group's header, greying the rest of the group while it is off
     toggle: str = ""
+    team: dict | None = None
 
     def Describe(self) -> dict:
         out = {"title": self.title, "fields": [f.Describe() for f in self.fields]}
@@ -99,6 +100,8 @@ class RemoteGroup:
             out["tab"] = self.tab
         if self.toggle:
             out["toggle"] = self.toggle
+        if self.team:
+            out["team"] = self.team
         return out
 
 
@@ -145,15 +148,25 @@ def ManifestJson() -> dict:
     return out
 
 
+def Excluded(setting: Setting) -> bool:
+    return (setting.key.casefold() in IDENTITY_KEYS) or setting.localOnly or setting.transient or (
+        setting.type in (SettingType.INFO, SettingType.PASSWORD)
+    )
+
+
+def _Editable(setting: Setting) -> bool:
+    return (not Excluded(setting)) and (setting.type in REMOTE_CONTROLS)
+
+
 def _AccountGroups(strings: dict | None, stages: dict | None) -> list[RemoteGroup]:
     groups = []
     for settingGroup in AccountGroups(strings):
         remote = RemoteGroup(settingGroup.title, tab=settingGroup.tab)
         for row in settingGroup.rows:
             for setting in row:
-                if (setting.type in REMOTE_TYPES) and (setting.key.casefold() not in IDENTITY_KEYS) and (not setting.transient):
+                if _Editable(setting):
                     remote.fields.append(SettingField(setting))
-                    if setting.stageKey and (stages is not None):
+                    if setting.stageKey and (setting.stageKey.casefold() not in IDENTITY_KEYS) and (stages is not None):
                         remote.fields.append(_SwitchStage(setting, stages, strings))
         groups.append(remote)
     return groups
@@ -174,7 +187,7 @@ def _AddPresetStage(groups: list[RemoteGroup], catalog, strings: dict | None) ->
         return False
     label = T(strings, "remote_settings.preset_stage", "Preset stage")
     stageField = PresetStageField(conf.PRESET_TYPE_KEY, conf.PRESET_STAGE_KEY, catalog, label)
-    extras = [] if (PresetFields is None) else [SettingField(setting) for setting in PresetFields(strings)]
+    extras = [] if (PresetFields is None) else [SettingField(s) for s in PresetFields(strings) if _Editable(s)]
     for group in groups:
         if any(f.key == conf.PRESET_SKIP_KEY for f in group.fields):
             group.fields[0:0] = [stageField, *extras]
@@ -198,5 +211,9 @@ def _AddTeams(groups: list[RemoteGroup], payload: dict, strings: dict | None) ->
                                        default=SLOT_MIN, min=SLOT_MIN, max=SLOT_MAX)),
             SettingField(NumberSetting(team["mindscape_key"], mindscapeLabel, default=MINDSCAPE_MIN,
                                        min=MINDSCAPE_MIN, max=MINDSCAPE_MAX)),
-        ], tab=teamsTab, toggle=team["enabled_key"]))
+        ], tab=teamsTab, toggle=team["enabled_key"], team={
+            "id": team["id"], "default_key": payload["default_key"], "slot_key": team["slot_key"],
+            "mindscape_key": team["mindscape_key"],
+            "labels": [variant["label"] for variant in team.get("by_mindscape", [])],
+        }))
     return TeamRules(payload["default_key"], {team["id"]: team["enabled_key"] for team in teams})

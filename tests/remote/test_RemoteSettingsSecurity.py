@@ -31,6 +31,15 @@ def _SchemaKeys() -> list[str]:
     return keys
 
 
+def test_LocalOnlyFieldsAreAbsentFromTheSchemaAndBothOperations(remote, monkeypatch):
+    private = ChoiceSetting("Private", "Local choice", [1, 2], default=1, localOnly=True)
+    monkeypatch.setattr(RemoteSchema, "AccountGroups", lambda strings: [Group("Local", [private])])
+    monkeypatch.setattr(RemoteSchema, "PresetFields", lambda strings: [private])
+    assert "Private" not in _SchemaKeys()
+    assert "Private" not in Read("0")["values"]
+    assert Write("0", {"Private": 2})["error"] == "unknown_key"
+
+
 @pytest.mark.parametrize("key", IDENTITY_KEYS)
 def test_IdentityAndCredentialsCannotBeWritten(remote, monkeypatch, key):
     monkeypatch.setattr(RemoteSchema, "AccountGroups", _WithServer)

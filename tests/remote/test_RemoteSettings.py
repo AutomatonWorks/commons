@@ -9,9 +9,10 @@ from RemoteFixtures import STAGES, AccountsFile, Read, Write
 
 from automaton_commons.remote import RemoteSchema
 from automaton_commons.remote.RemoteSettings import RemoteSettings
+from automaton_commons.tools.RemoteSettingsAudit import CheckCoverage
 from automaton_commons.utils.config.IniFile import IniRead
 from automaton_commons.utils.storage.FileHelper import FileHelper
-from automaton_gui.screens.settings.schema.SettingsSchema import BoolSetting, ChoiceSetting, Group
+from automaton_gui.screens.settings.schema.SettingsSchema import BoolSetting, ChoiceSetting, Group, RosterItem, RosterSetting
 
 
 def _Ini(key: str, account: str = "0") -> str:
@@ -20,6 +21,36 @@ def _Ini(key: str, account: str = "0") -> str:
 
 def _Groups() -> dict[str, list[str]]:
     return {group["title"]: [f["key"] for f in group["fields"]] for group in RemoteSchema.ManifestJson()["groups"]}
+
+
+def test_CoverageNamesMissingUnsupportedAndPrivateSettings(remote):
+    settings = [BoolSetting("NewOption", "New option"), BoolSetting("Private", "Private", localOnly=True)]
+    manifest = {"groups": [{"fields": [{"key": "Private", "type": "bool"}, {"key": "Fancy", "type": "dial"}]}]}
+    with pytest.raises(AssertionError) as error:
+        CheckCoverage(settings, manifest, set())
+    for key in ("NewOption", "Private", "Fancy"):
+        assert key in str(error.value)
+
+
+def test_RosterUsesEachAccountsChangesFromTheGamesDefaults(remote, monkeypatch):
+    roster = RosterSetting("Agents", "Agents", [
+        RosterItem(11, "First", "", "", True), RosterItem(22, "Second", "", "", False),
+    ], default="", enabledBy="Run")
+    monkeypatch.setattr(RemoteSchema, "AccountGroups", lambda strings: [Group("Run", [roster])])
+    field = RemoteSchema.ManifestJson()["groups"][0]["fields"][0]
+    assert field["fallback"] == "multi_choice"
+    CheckCoverage([roster], RemoteSchema.ManifestJson(), set())
+    assert field["choices"] == [{"value": 11, "label": "First"}, {"value": 22, "label": "Second"}]
+    assert field["default"] == [11]
+    assert field["enabled_by"] == "Run"
+    for bad in ([True], [11, 11], [33], ["22"], [{}], "+22"):
+        assert Write("1", {"Agents": bad})["error"] == "invalid_value"
+    assert Write("1", {"Agents": [22]})["ok"]
+    assert _Ini("Agents", "1") == "+22,-11"
+    assert Read("1")["values"]["Agents"] == [22]
+    assert Read("0")["values"]["Agents"] == [11]
+    assert Write("1", {"Agents": []})["ok"]
+    assert Read("1")["values"]["Agents"] == []
 
 
 def test_TheSchemaOffersTheAccountFormTeamsAndStages(remote):
@@ -136,6 +167,9 @@ def test_ASwitchWithAStageOffersTheStagesOfItsType(remote, monkeypatch):
 def test_TheTeamsGoOnTheTeamsTabWithTheirSwitchAsTheToggle(remote):
     groups = RemoteSchema.ManifestJson()["groups"]
     teamGroups = [group for group in groups if group.get("tab") == "Teams"]
+    assert teamGroups[1]["team"] == {
+        "id": 1, "default_key": "DefaultTeam", "slot_key": "TeamASlot", "mindscape_key": "Hero", "labels": [],
+    }
 
     assert [(group["title"], group.get("toggle")) for group in teamGroups] == [
         ("", None), ("Team A", "TeamAEnabled"), ("Team B", "TeamBEnabled")]

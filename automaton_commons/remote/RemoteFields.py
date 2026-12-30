@@ -3,6 +3,7 @@ keys it writes and refuses anything else, so a value never reaches the file the 
 
 from __future__ import annotations
 
+from automaton_gui.config.Roster import ChangesFrom, EnabledIds
 from automaton_gui.screens.settings.schema.SettingsSchema import Setting, SettingType
 
 # Squad preset slots the team settings offer (NewTeamPrompt.PRESET_MAX)
@@ -10,6 +11,14 @@ SLOT_MIN = 1
 SLOT_MAX = 20
 MINDSCAPE_MIN = 0
 MINDSCAPE_MAX = 6
+
+# Desktop widget -> wire format and generic Manager control.
+REMOTE_CONTROLS = {
+    SettingType.BOOL: "bool",
+    SettingType.NUMBER: "number",
+    SettingType.CHOICE: "choice",
+    SettingType.ROSTER: "multi_choice",
+}
 
 
 class InvalidValue(Exception):
@@ -37,22 +46,30 @@ def _Exact(value, keys: set[str]) -> dict:
 
 
 class SettingField:
-    """A bool, number or choice of the game's account form."""
+    """A bool, number, choice or roster of the game's account form."""
 
     def __init__(self, setting: Setting) -> None:
         self.setting = setting
         self.key = setting.key
+        self.control = REMOTE_CONTROLS[setting.type]
+        if self.control == "multi_choice":
+            self.rosterIds = {item.id for item in setting.roster}
+            self.defaults = {item.id for item in setting.roster if item.isDefault}
 
     def Describe(self) -> dict:
         s = self.setting
         out = {"key": s.key, "type": s.type, "label": s.label, "default": self._Typed(s.default)}
+        if self.control != s.type:
+            out["fallback"] = self.control
         if s.help:
             out["help"] = s.help
-        if s.type == SettingType.NUMBER:
+        if self.control == "number":
             out["min"] = s.min
             out["max"] = s.max
-        if s.type == SettingType.CHOICE:
+        if self.control == "choice":
             out["choices"] = [{"value": value, "label": label} for value, label in zip(s.values, s.labels)]
+        if self.control == "multi_choice":
+            out["choices"] = [{"value": item.id, "label": item.name} for item in s.roster]
         if s.disabledBy:
             out["disabled_by"] = s.disabledBy
         if s.enabledBy:
@@ -69,16 +86,23 @@ class SettingField:
 
     def Updates(self, value) -> dict[str, str]:
         s = self.setting
-        if s.type == SettingType.BOOL:
+        if self.control == "bool":
             if isinstance(value, bool) or (IsInt(value) and (value in (0, 1))):
                 return {s.key: "1" if value else "0"}
             raise InvalidValue
-        if s.type == SettingType.NUMBER:
+        if self.control == "number":
             tooLow = (s.min is not None) and IsInt(value) and (value < s.min)
             tooHigh = (s.max is not None) and IsInt(value) and (value > s.max)
             if (not IsInt(value)) or tooLow or tooHigh:
                 raise InvalidValue
             return {s.key: str(value)}
+        if self.control == "multi_choice":
+            if (not isinstance(value, list)) or (not all(IsInt(item) for item in value)):
+                raise InvalidValue
+            selected = set(value)
+            if (len(selected) != len(value)) or (not selected.issubset(self.rosterIds)):
+                raise InvalidValue
+            return {s.key: ChangesFrom(self.defaults, selected)}
         for choice in s.values:
             if (type(choice) is type(value)) and (choice == value):
                 return {s.key: str(choice)}
@@ -86,9 +110,11 @@ class SettingField:
 
     def _Typed(self, raw):
         s = self.setting
-        if s.type == SettingType.BOOL:
+        if self.control == "multi_choice":
+            return sorted(EnabledIds(self.defaults, raw) & self.rosterIds)
+        if self.control == "bool":
             return _IniInt(str(raw), 0) == 1
-        if s.type == SettingType.NUMBER:
+        if self.control == "number":
             return _IniInt(str(raw), _IniInt(str(s.default), 0))
         for choice in s.values:
             if str(choice) == str(raw):
