@@ -34,6 +34,9 @@ from yorha import (
 # @host: the game's ResetRules class (HOUR, WEEK_START, DEFAULT_REGION, REGION_UTC_OFFSETS), assigned by the game's main.
 ResetRules = None
 
+ZOOM_BURST_NOTCHES = 10
+ZOOM_BURST_PAUSE_MS = 20
+
 
 # Throws when the process stays alive but its window cannot be activated within timeoutMs.
 def ActivateGame(timeoutMs: int = 120000) -> None:
@@ -185,12 +188,19 @@ def MouseWheel(wheel: str, amount) -> None:
     Send("{" + wheel + " " + str(amount) + "}")
 
 
+# Windows beeps when one burst holds more wheel events than the game's input queue takes
+def _ZoomWheel(wheel: str, amount: int) -> None:
+    for sent in range(0, amount, ZOOM_BURST_NOTCHES):
+        MouseWheel(wheel, min(ZOOM_BURST_NOTCHES, amount - sent))
+        Sleep(ZOOM_BURST_PAUSE_MS)
+
+
 def ZoomOut(amount=None) -> None:
     if amount is None:
         amount = FileHelperModule.App.ZOOM_AMOUNT
     Logger.Log(f"+=+=+ ZoomOut {amount}+=+=+", LogLevel.DEBUG)
     MouseMove(int(LibScreen.GetGameCenter()[0]), int(LibScreen.GetGameCenter()[1]), 0)
-    MouseWheel("WheelDown", amount)
+    _ZoomWheel("WheelDown", amount)
     Sleep(500)
 
 
@@ -199,7 +209,7 @@ def ZoomIn(amount=None) -> None:
         amount = FileHelperModule.App.ZOOM_AMOUNT
     Logger.Log(f"+=+=+ ZoomIn {amount} +=+=+", LogLevel.DEBUG)
     MouseMove(int(LibScreen.GetGameCenter()[0]), int(LibScreen.GetGameCenter()[1]), 0)
-    MouseWheel("WheelUp", amount)
+    _ZoomWheel("WheelUp", amount)
     Sleep(500)
 
 
