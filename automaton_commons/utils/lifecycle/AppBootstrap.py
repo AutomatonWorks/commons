@@ -429,8 +429,11 @@ class AppBootstrap:
     # Creates the app folders and the manifest Ultra-Automaton reads. A manifest run ends here.
     @classmethod
     def _ExportManifest(cls) -> None:
+        from automaton_commons.utils.launch import LaunchFlow
+
         try:
             FileHelper.GenerateFolderStructure()
+            RemoteApi.canVerifyOverworld = bool(LaunchFlow.LauncherSuites.InGameScreen())
             Manifest.Export(LaunchOption, MacroMenu, Lock)
         except Exception as e:
             Logger.LogException(e)

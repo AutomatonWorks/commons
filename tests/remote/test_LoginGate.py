@@ -76,8 +76,9 @@ def test_TheAnswerIsOnlyEverABoolean(runs):
 def test_TheCommandLineCanAskToo(runs, monkeypatch):
     monkeypatch.setattr(AccountLaunch, "Check", classmethod(lambda cls, account, mode: ""))
     args = ["app.exe", "--remote-launch", "dailies", "run-1", "--remote-account", "4", "--remote-confirm-login",
-            "--remote-ignore-locks"]
+            "--remote-wait-for-user", "--remote-ignore-locks"]
     monkeypatch.setattr(sys, "argv", args)
     start = RemoteRuns.CommandLineRun()
     assert (start.account, start.confirmLogin, start.ignoreLocks, start.refusal) == ("4", True, True, "")
+    assert start.waitForUser
     assert RemoteRuns.WithoutRunArgs(args) == ["app.exe"]

@@ -299,13 +299,14 @@ class LauncherCore:
     def HelperPaths(cls) -> list:
         return []
 
-    # Gets back to the open world before a failed remote macro closes its run.
+    # Also used to verify the open world before a paused queue can change accounts.
     @classmethod
-    def BackToGame(cls) -> None:
+    def BackToGame(cls) -> bool:
         try:
-            BackToScreen(cls.InGameScreen(), cls.BACK_LOOPS, cls.BACK_DELAY_MS, cls.BACK_STEP_MS)
+            return BackToScreen(cls.InGameScreen(), cls.BACK_LOOPS, cls.BACK_DELAY_MS, cls.BACK_STEP_MS)
         except ScreenNavError as navErr:
             GlobalReport.AddError(navErr)
+            return False
 
     # Runs just before the macro of a remote run.
     @classmethod

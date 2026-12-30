@@ -21,10 +21,14 @@ from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 
 _server: RemotePipe.RemotePipeServer | None = None
+canVerifyOverworld = True
 
 
 def Ops() -> list[str]:
-    return [*SETTINGS_FIELDS, *RemoteLocks.REQUEST_FIELDS, *RUN_FIELDS]
+    ops = [*SETTINGS_FIELDS, *RemoteLocks.REQUEST_FIELDS, *RUN_FIELDS]
+    if not canVerifyOverworld:
+        ops.remove("queueWait")
+    return ops
 
 
 def _Op(request) -> object:

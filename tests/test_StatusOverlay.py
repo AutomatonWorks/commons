@@ -2,14 +2,18 @@ import threading
 
 import pytest
 from HostStubs import App, Ini
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from automaton_commons.gui.overlay import OverlayAccountCell
+from automaton_commons.gui.overlay import QueuePause as QueuePauseModule
 from automaton_commons.gui.overlay import StatusOverlay as StatusOverlayModule
 from automaton_commons.gui.overlay.OverlayDarken import OverlayDarken
 from automaton_commons.gui.overlay.OverlayLegend import OverlayLegend
 from automaton_commons.gui.overlay.OverlayMessage import OverlayMessage
 from automaton_commons.gui.overlay.OverlayWindow import OverlayWindow
+from automaton_commons.gui.overlay.QueuePause import QueuePause
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.i18n import Locale
 from automaton_commons.i18n.LangCommons_de import LangCommons_de
@@ -154,6 +158,58 @@ def test_DarkenedNeverAllowsCapture(overlay, monkeypatch):
     monkeypatch.setattr(DevMode, "CaptureOverlay", staticmethod(lambda: True))
     monkeypatch.setattr(OverlayDarken, "_active", True)
     assert not overlay.CaptureAllowed()
+
+
+@pytest.fixture(name="paused")
+def _Paused(overlay, monkeypatch):
+    monkeypatch.setattr(QueuePauseModule, "WinActive", lambda title: 1)
+    monkeypatch.setattr(QueuePause, "_key", "Ctrl+Shift+Enter")
+    MacroStack._macros.clear()
+    resumed = []
+    QueuePause.Show("Alt 1", "Alt 2", lambda: resumed.append(True))
+    overlay.Refresh()
+    yield resumed
+    QueuePause.Dismiss()
+    overlay.Refresh()
+
+
+def test_QueueHoldCancelsOnReleaseAndResumesOnlyOnce(paused, monkeypatch):
+    button = QueuePause._button
+    assert QueuePause._card.windowFlags() & Qt.WindowType.WindowTransparentForInput
+    assert not (button.windowFlags() & Qt.WindowType.WindowTransparentForInput)
+    assert any(line.value == "Ctrl+Shift+Enter" for line in button.texts)
+    now = 100
+    monkeypatch.setattr(QueuePauseModule, "TickCount", lambda: now)
+    QTest.mousePress(button, Qt.MouseButton.LeftButton)
+    now += 750
+    button._Advance()
+    assert 0 < button.fill.w < button.w
+    QTest.mouseRelease(button, Qt.MouseButton.LeftButton)
+    assert (not paused) and (button.fill.w == 0) and (not button.frames.isActive())
+    QTest.mousePress(button, Qt.MouseButton.LeftButton)
+    now += 1500
+    button._Advance()
+    QTest.mouseRelease(button, Qt.MouseButton.LeftButton)
+    QueuePause.Resume()
+    assert paused == [True]
+
+
+def test_QueueControlsYieldToMacrosAndIgnoreOldHolds(overlay, paused):
+    original = QueuePause._button.prompt
+    MacroStack._macros.append(_Entry("Mail", TickCount(), ""))
+    overlay.Refresh()
+    assert QueuePause._button is None
+    QueuePause.Resume()
+    assert not paused
+    MacroStack._macros.clear()
+    QueuePause.Show("Alt 2", "Main", lambda: paused.append("Main"))
+    QueuePause.Resume(original)
+    assert not paused
+    QueuePause.Resume()
+    assert paused == ["Main"]
+    QueuePause.Dismiss()
+    overlay.Refresh()
+    assert QueuePause._card is None
 
 
 @pytest.mark.parametrize("texts", [LangCommons_en, LangCommons_de])

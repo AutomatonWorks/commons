@@ -7,10 +7,12 @@
   {"v": 1, "op": "stop", "runId": <id>}                   -> {"ok": true, "stopped": true | false, "busy": "..." | null}
   {"v": 1, "op": "login", "runId": <id>, "allowed": true} -> {"ok": true}
   {"v": 1, "op": "follow", "runId": <id>}                 -> {"ok": true}
+  {"v": 1, "op": "queueWait", "runId": <id>, "nextGame": <app>, "nextAccount": <optional slot>} -> {"ok": true, "ready": bool}
   {"v": 1, "op": "launch", "mode": <key>, "runId": <id>}  -> {"ok": true, "runId": <id>}
   {"v": 1, "op": "macro", "id": <id>, "runId": <id>}      -> {"ok": true, "runId": <id>}
   {"v": 1, "op": "macro", "id": <id>, "runId": <id>, "pick": {"typeId": 3, ...}}   (a macro with a stage picker)
   launch optionally takes "account": a local slot id, also --remote-account <id> after the run id on the CLI.
+  "waitForUser": true (--remote-wait-for-user) keeps the game open for queueWait, even on a very short run.
   Only modes in account_modes allow it. The launch callback waits for a verified in-game UID.
   launch and macro take "ignoreLocks": true too: every lock reads as open for that run only (the manager's
   "Run anyway"); nothing in Locks.json changes, and a run that caps something still takes its lock.
@@ -74,7 +76,8 @@ REQUEST_FIELDS = {
     "stop": ({"v", "op", "runId"}, set()),
     "login": ({"v", "op", "runId", "allowed"}, set()),
     "follow": ({"v", "op", "runId"}, set()),
-    "launch": ({"v", "op", "mode", "runId"}, {"ignoreLocks", "account", "confirmLogin"}),
+    "queueWait": ({"v", "op", "runId", "nextGame"}, {"nextAccount"}),
+    "launch": ({"v", "op", "mode", "runId"}, {"ignoreLocks", "account", "confirmLogin", "waitForUser"}),
     "macro": ({"v", "op", "id", "runId"}, {"pick", "ignoreLocks"}),
 }
 HALTED_BY_USER = "user"
@@ -85,6 +88,7 @@ PICK_ARG = "--remote-pick"
 ACCOUNT_ARG = "--remote-account"
 IGNORE_LOCKS_ARG = "--remote-ignore-locks"
 CONFIRM_LOGIN_ARG = "--remote-confirm-login"
+WAIT_ARG = "--remote-wait-for-user"
 LAUNCH_MENU = "launch_menu"
 # the argument counts after the program name: flag + target + run id, and the same + --remote-pick + its value
 RUN_ARGS_LENGTH = 3
@@ -106,6 +110,7 @@ class RunStart:
     refusal: str = ""
     account: str | None = None
     confirmLogin: bool = False
+    waitForUser: bool = False
 
 
 class RemoteRuns:
@@ -126,6 +131,7 @@ class RemoteRuns:
     _pick: dict | None = None
     # the run the queue follows with another one on this same game (the follow op), "" without one
     _followedRunId = ""
+    _queueWait = None
     # an all accounts run plays another account after this one (AllAccounts)
     accountFollows = False
     # an all accounts run is on, its last account included
@@ -150,6 +156,7 @@ class RemoteRuns:
     @classmethod
     def Reset(cls) -> None:
         with cls._lock:
+            cls._DismissWait()
             cls._run = None
             cls._pick = None
             cls._followedRunId = ""
@@ -170,6 +177,8 @@ class RemoteRuns:
             runId = CheckName(request, "runId")
             if op == "stop":
                 return cls._Stop(runId)
+            if op == "queueWait":
+                return cls._WaitForUser(runId, request)
             if op == "login":
                 LoginGate.Answer(runId, CheckFlag(request, "allowed"))
                 return {"ok": True}
@@ -182,7 +191,7 @@ class RemoteRuns:
                 mode = cls._KnownMode(CheckName(request, "mode"))
                 account = CheckName(request, "account") if "account" in request else None
                 start = RunStart("launch", mode, runId, ignoreLocks=ignoreLocks, account=account,
-                                 confirmLogin=CheckFlag(request, "confirmLogin"))
+                                 confirmLogin=CheckFlag(request, "confirmLogin"), waitForUser=CheckFlag(request, "waitForUser"))
                 if account is None:
                     cls._Start(start, lambda: cls._launch(mode))
                 else:
@@ -198,9 +207,38 @@ class RemoteRuns:
             return {"ok": False, "error": refused.error, "detail": refused.detail}
 
     @classmethod
+    def _WaitForUser(cls, runId: str, request: dict) -> dict:
+        from automaton_commons.remote.QueueWait import QueueWait
+
+        game = CheckName(request, "nextGame")
+        account = CheckName(request, "nextAccount") if "nextAccount" in request else None
+        with cls._lock:
+            cls._CloseIfOver()
+            if (cls._run is None) or (cls._run["id"] != runId) or cls._RunIsOpen() or ("haltedBy" in cls._run):
+                raise Refused("wrong_run", runId)
+            if not cls._run.get("waitForUser"):
+                raise Refused("not_waiting", runId)
+            if cls._queueWait is None:
+                cls._queueWait = QueueWait(game, account)
+            ready = cls._queueWait.Poll()
+            if ready:
+                cls._DismissWait()
+            return {"ok": True, "ready": ready}
+
+    @classmethod
+    def _DismissWait(cls) -> None:
+        if cls._queueWait is not None:
+            cls._queueWait.Cancel()
+            cls._queueWait = None
+            cls._run.pop("waitForUser", None)
+
+    @classmethod
     def _Stop(cls, runId: str) -> dict:
         with cls._lock:
             cls._CloseIfOver()
+            if (cls._queueWait is not None) and (cls._run["id"] == runId):
+                cls._DismissWait()
+                return {"ok": True, "stopped": True, "busy": None}
             isOpen = cls._RunIsOpen() and (cls._run["id"] == runId)
         busy = Uninterruptible.Busy() if isOpen else None
         if busy is not None:
@@ -307,7 +345,7 @@ class RemoteRuns:
                 skip = 2
             elif arg.lower() in (PICK_ARG, ACCOUNT_ARG):
                 skip = 1
-            elif arg.lower() not in (IGNORE_LOCKS_ARG, CONFIRM_LOGIN_ARG):
+            elif arg.lower() not in (IGNORE_LOCKS_ARG, CONFIRM_LOGIN_ARG, WAIT_ARG):
                 kept.append(arg)
         return kept
 
@@ -352,8 +390,9 @@ class RemoteRuns:
     def MarkHalted(cls, haltedBy: str) -> None:
         with cls._lock:
             cls._CloseIfOver()
-            if cls._RunIsOpen():
+            if cls._RunIsOpen() or (cls._queueWait is not None):
                 cls._run.setdefault("haltedBy", haltedBy)
+                cls._DismissWait()
 
     @classmethod
     def IsHalted(cls) -> bool:
@@ -380,6 +419,9 @@ class RemoteRuns:
         ignoreLocks = args[-1].lower() == IGNORE_LOCKS_ARG
         if ignoreLocks:
             args = args[:-1]
+        waitForUser = (kind == "launch") and (args[-1].lower() == WAIT_ARG)
+        if waitForUser:
+            args = args[:-1]
         confirmLogin = args[-1].lower() == CONFIRM_LOGIN_ARG
         if confirmLogin:
             args = args[:-1]
@@ -391,11 +433,11 @@ class RemoteRuns:
         if len(args) == RUN_WITH_PICK_ARGS_LENGTH:
             if (kind == "launch") and (args[3].lower() == ACCOUNT_ARG):
                 return RunStart(kind, args[1], args[2], ignoreLocks=ignoreLocks, account=args[4],
-                                confirmLogin=confirmLogin)
+                                confirmLogin=confirmLogin, waitForUser=waitForUser)
             if (kind != "macro") or (args[3].lower() != PICK_ARG):
                 raise Refused("bad_request", "arguments")
             pick = ParsePick(args[4])
-        return RunStart(kind, args[1], args[2], pick, ignoreLocks)
+        return RunStart(kind, args[1], args[2], pick, ignoreLocks, waitForUser=waitForUser)
 
     @classmethod
     def _KnownMode(cls, mode: str) -> str:
@@ -427,8 +469,13 @@ class RemoteRuns:
 
     @classmethod
     def _Begin(cls, start: RunStart) -> None:
+        cls._DismissWait()
         cls._run = {"id": start.runId, "kind": start.kind, "target": start.target, "ignoreLocks": start.ignoreLocks,
                     "startedAt": time.time(), "endedAt": None}
+        if start.waitForUser:
+            # A short run can reach EndScreen before Manager's first status poll.
+            cls._followedRunId = start.runId
+            cls._run["waitForUser"] = True
         if start.account is not None:
             cls._run["account"] = start.account
             cls._run["accountVerified"] = False

@@ -35,6 +35,7 @@ from automaton_commons.gui.overlay.OverlayLegend import OverlayLegend
 from automaton_commons.gui.overlay.OverlayMessage import OverlayMessage
 from automaton_commons.gui.overlay.OverlayNotice import Invoker, OverlayNotice
 from automaton_commons.gui.overlay.OverlayWindow import OverlayCanvas, OverlayText, OverlayWindow
+from automaton_commons.gui.overlay.QueuePause import QueuePause
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.screen.resolution.ResolutionWatch import ResolutionWatch
 from automaton_commons.screen.window.GameOcclusion import IsAreaCovered
@@ -139,6 +140,7 @@ class StatusOverlay:
             {"name": hide["name"], "default": hide["default"], "opt": "P10 T1", "func": lambda *_: StatusOverlay.ToggleVisible()},
         ])
         OverlayDarken.RegisterHotkey()
+        QueuePause.RegisterHotkey()
         BossKey.RegisterHotkey()
         GameAudio.RegisterHotkey()
         OverlayLegend.Load()
@@ -282,9 +284,11 @@ class StatusOverlay:
             cls._HideAll()
             return
         if OverlayDarken.Active():
+            QueuePause.Hide()
             cls._ShowDarkened(clientX, clientY, clientW, clientH, scale)
             return
         OverlayDarken.Hide()
+        QueuePause.Update(clientX, clientY, clientW, clientH, scale)
         if cls._disabled:
             cls._HideStrip()
             return
@@ -335,6 +339,7 @@ class StatusOverlay:
 
     @classmethod
     def _HideAll(cls) -> None:
+        QueuePause.Hide()
         OverlayDarken.Hide()
         cls._HideStrip()
 
