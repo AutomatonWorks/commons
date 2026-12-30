@@ -187,7 +187,7 @@ class LauncherCore:
             except TargetError:
                 pass
             try:
-                BackToScreen(cls.InGameScreen(), cls.BACK_LOOPS, cls.BACK_DELAY_MS, cls.BACK_STEP_MS)
+                cls.ReturnToWorld()
             except ScreenNavError as navErr:
                 Logger.Log(str(navErr), LogLevel.WARN)
             if IsInScreen(cls.InGameScreen(), 500):
@@ -298,6 +298,11 @@ class LauncherCore:
     @classmethod
     def HelperPaths(cls) -> list:
         return []
+
+    # Backs out of whatever a game that was already running shows when a run starts.
+    @classmethod
+    def ReturnToWorld(cls) -> None:
+        BackToScreen(cls.InGameScreen(), cls.BACK_LOOPS, cls.BACK_DELAY_MS, cls.BACK_STEP_MS)
 
     # Also used to verify the open world before a paused queue can change accounts.
     @classmethod
