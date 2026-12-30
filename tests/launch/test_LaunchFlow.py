@@ -105,6 +105,20 @@ def test_ARestartForTheLanguageOpensTheMenuInsteadOfTheConfMode(flow, monkeypatc
     assert shown == ["menu"]
 
 
+@pytest.mark.parametrize("remoteLaunch", ["", "dailies"])
+def test_ALanguageRestartThatNeedsNoMenuLeavesNoneForTheNextRestart(flow, monkeypatch, remoteLaunch):
+    monkeypatch.setenv(SHOW_MENU_ENV, "1")
+    monkeypatch.setattr(LaunchFlowModule, "ActivateGame", lambda: None)
+    monkeypatch.setattr(LaunchFlowModule, "ProcessExist", lambda pid: 1)
+    IniWrite("open_game", flow["conf"], "General", "launchMode")
+    IniWrite(remoteLaunch, flow["conf"], "General", "remoteLaunch")
+    LaunchFlow.Decide()
+    flow["runs"].clear()
+    monkeypatch.setattr(LaunchFlowModule, "ProcessExist", lambda pid: 0)
+    LaunchFlow.Decide()
+    assert flow["runs"] == [("open_game", False)]
+
+
 def test_AnUnknownConfModeOpensTheMenuAndWarns(flow):
     IniWrite("7", flow["conf"], "General", "launchMode")
     LaunchFlow.Decide()

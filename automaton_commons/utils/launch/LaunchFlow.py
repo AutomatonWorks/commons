@@ -68,6 +68,8 @@ class LaunchFlow:
     @classmethod
     def Decide(cls, mode="") -> None:
         commandLineRun = RemoteRuns.CommandLineRun()
+        # taken before any return: a later restart inherits the environment and would open the menu too
+        isMenuWanted = LanguageChange.TakeShowMenu()
         if not FirstRun.IsDone():
             if commandLineRun is not None:
                 RemoteRuns.RefuseCommandLine(commandLineRun, "the first run setup is not done")
@@ -111,7 +113,7 @@ class LaunchFlow:
             ActivateGame()
             return
 
-        if (mode == "") and LanguageChange.TakeShowMenu():
+        if (mode == "") and isMenuWanted:
             cls.ShowMenu()
             return
 
