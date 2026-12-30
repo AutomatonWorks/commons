@@ -76,6 +76,8 @@ class SettingField:
             out["enabled_by"] = s.enabledBy
         if s.shownWhen:
             out["shown_when"] = list(s.shownWhen)
+        if s.fixedWhen:
+            out["fixed_when"] = list(s.fixedWhen)
         return out
 
     def Current(self, values: dict[str, str]):

@@ -75,6 +75,15 @@ def test_FieldsDescribeTheirTypeRangeAndChoices(remote):
                                                 {"value": 2, "label": "Team B"}]
 
 
+@pytest.mark.parametrize(("rule", "sent"), [("shownWhen", "shown_when"), ("fixedWhen", "fixed_when")])
+def test_ARowTiedToAChoiceTellsTheManager(remote, monkeypatch, rule, sent):
+    tied = ChoiceSetting("PresetCoffee", "Preset coffee", [80, 60], default=80, **{rule: ("column", 2)})
+    monkeypatch.setattr(RemoteSchema, "PresetFields", lambda strings: [tied])
+    fields = {f["key"]: f for group in RemoteSchema.ManifestJson()["groups"] for f in group["fields"]}
+    assert {name: fields["PresetCoffee"].get(name) for name in ("shown_when", "fixed_when")} == {
+        "shown_when": None, "fixed_when": None, sent: ["column", 2]}
+
+
 def test_PresetFieldsGoOutBesideThePresetStage(remote, monkeypatch):
     coffee = ChoiceSetting("PresetCoffee", "Preset coffee", [80, 60], default=80)
     monkeypatch.setattr(RemoteSchema, "PresetFields", lambda strings: [coffee])
