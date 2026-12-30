@@ -8,6 +8,7 @@
   {"v": 1, "op": "login", "runId": <id>, "allowed": true} -> {"ok": true}
   {"v": 1, "op": "follow", "runId": <id>}                 -> {"ok": true}
   {"v": 1, "op": "queueWait", "runId": <id>, "nextGame": <app>, "nextAccount": <optional slot>} -> {"ok": true, "ready": bool}
+  {"v": 1, "op": "report", "runId": <id>}                 -> {"ok": true, "reports": [...]}
   {"v": 1, "op": "launch", "mode": <key>, "runId": <id>}  -> {"ok": true, "runId": <id>}
   {"v": 1, "op": "macro", "id": <id>, "runId": <id>}      -> {"ok": true, "runId": <id>}
   {"v": 1, "op": "macro", "id": <id>, "runId": <id>, "pick": {"typeId": 3, ...}}   (a macro with a stage picker)
@@ -36,6 +37,8 @@ busy     the uninterruptible stretch still open (Uninterruptible), null between 
 hold     past the run time limit: no new stretch starts, the open one ends first; the manager closes the app once busy
          is null. A new run releases it.
 follow   the queue goes on with this same game after that run: its end screen is not opened, only reported.
+report   the end reports of that run (ReportCore.RemoteJson), in order: usually one, none for a run that only logs in.
+         They do not depend on show_report. Asked for once the run is over; status leaves them out, it is polled.
 lastEnd  the last end screen: {"runId": the run it closed or null, "status": "completed" | "error", "action", "at"}.
          It shows only once its end report is done (ReportDone) or nothing runs any more: the game writes the end
          screen before its report, and a manager acting on it at once (sleep, close) cut the report off.
@@ -77,6 +80,7 @@ REQUEST_FIELDS = {
     "login": ({"v", "op", "runId", "allowed"}, set()),
     "follow": ({"v", "op", "runId"}, set()),
     "queueWait": ({"v", "op", "runId", "nextGame"}, {"nextAccount"}),
+    "report": ({"v", "op", "runId"}, set()),
     "launch": ({"v", "op", "mode", "runId"}, {"ignoreLocks", "account", "confirmLogin", "waitForUser"}),
     "macro": ({"v", "op", "id", "runId"}, {"pick", "ignoreLocks"}),
 }
@@ -90,6 +94,8 @@ IGNORE_LOCKS_ARG = "--remote-ignore-locks"
 CONFIRM_LOGIN_ARG = "--remote-confirm-login"
 WAIT_ARG = "--remote-wait-for-user"
 LAUNCH_MENU = "launch_menu"
+# the modes that do no task: their report could only be a failed login, which their end status already tells
+LOGIN_ONLY_MODES = ("open_game", "log_in")
 # the argument counts after the program name: flag + target + run id, and the same + --remote-pick + its value
 RUN_ARGS_LENGTH = 3
 RUN_WITH_PICK_ARGS_LENGTH = 5
@@ -129,6 +135,8 @@ class RemoteRuns:
     _run: dict | None = None
     # the open run's pick, kept apart from _run: Status hands _run to the manager
     _pick: dict | None = None
+    # the run's end reports, kept apart from _run for the same reason
+    _reports: list[dict] = []
     # the run the queue follows with another one on this same game (the follow op), "" without one
     _followedRunId = ""
     _queueWait = None
@@ -159,6 +167,7 @@ class RemoteRuns:
             cls._DismissWait()
             cls._run = None
             cls._pick = None
+            cls._reports = []
             cls._followedRunId = ""
             cls._dispatching = False
             cls._lastEnd = None
@@ -179,6 +188,8 @@ class RemoteRuns:
                 return cls._Stop(runId)
             if op == "queueWait":
                 return cls._WaitForUser(runId, request)
+            if op == "report":
+                return cls._Reports(runId)
             if op == "login":
                 LoginGate.Answer(runId, CheckFlag(request, "allowed"))
                 return {"ok": True}
@@ -227,6 +238,13 @@ class RemoteRuns:
             return {"ok": True, "ready": ready}
 
     @classmethod
+    def _Reports(cls, runId: str) -> dict:
+        with cls._lock:
+            if (cls._run is None) or (cls._run["id"] != runId):
+                raise Refused("wrong_run", runId)
+            return {"ok": True, "reports": list(cls._reports)}
+
+    @classmethod
     def _DismissWait(cls) -> None:
         if cls._queueWait is not None:
             cls._queueWait.Cancel()
@@ -272,6 +290,14 @@ class RemoteRuns:
             cls._CloseIfOver()
             runId = cls._run["id"] if cls._RunIsOpen() else None
             cls._pendingEnd = {"runId": runId, "status": status, "action": action, "at": time.time()}
+
+    # The open run's end report, for the manager.
+    @classmethod
+    def RecordReport(cls, report: dict) -> None:
+        with cls._lock:
+            cls._CloseIfOver()
+            if cls._RunIsOpen() and (cls._run["target"] not in LOGIN_ONLY_MODES):
+                cls._reports.append(report)
 
     # Called once the game's end report is done (ReportCore.EndReport): the end screen before it shows now.
     @classmethod
@@ -481,6 +507,7 @@ class RemoteRuns:
             cls._run["account"] = start.account
             cls._run["accountVerified"] = False
         cls._pick = start.pick
+        cls._reports = []
         cls._dispatching = True
         LoginGate.Arm(start.runId if start.confirmLogin else "")
         Uninterruptible.Release()

@@ -53,7 +53,7 @@ def test_ManifestListsModesMacrosLocksAndRemoteSettings(monkeypatch):
     assert built["remote_api"]["protocol"] == 1
     assert built["remote_api"]["pipe"].endswith(f"AutomatonWorks.{App.name}.remote")
     assert set(built["remote_api"]["ops"]) == {"accounts", "schema", "read", "write", "locks", "status", "hold",
-                                               "stop", "login", "follow", "queueWait", "launch", "macro"}
+                                               "stop", "login", "follow", "queueWait", "report", "launch", "macro"}
 
 
 def test_ExportWritesTheBuiltManifestAtomically(monkeypatch, tmp_path):

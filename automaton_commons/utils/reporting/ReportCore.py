@@ -173,6 +173,15 @@ class ReportCore:
             "keeps_app_open": not isRemoteRun,
         }
 
+    # What the manager shows of this report: no pictures, paths or texts of this PC's window.
+    def RemoteJson(self, account: str) -> dict:
+        payload = self.Payload()
+        header = payload["header"]
+        if header is not None:
+            rows = [{"label": row["label"], "value": row["value"]} for row in header["rows"]]
+            header = {"heading": header["heading"], "subheading": header["subheading"], "rows": rows}
+        return {"account": account, "header": header, "items": payload["items"], "error": payload["error"]}
+
     @staticmethod
     def ItemJson(status: str, name: str, detail: str) -> dict:
         return {"status": status, "name": name, "detail": detail}
@@ -202,6 +211,8 @@ class ReportCore:
 
         endMessage = self.Dump()
         Logger.Log("-------EndReport:\n" + endMessage, LogLevel.INFO)
+        if RemoteRuns.IsRemoteRun() and (len(self.message) > 0):
+            RemoteRuns.RecordReport(self.RemoteJson(accountName))
         if forceShow or showReport:
             GuiBridge.Report({**self.Payload(), "account": accountName}, endMessage)
         self.Clear()
