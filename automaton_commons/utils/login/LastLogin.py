@@ -11,6 +11,7 @@ from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.login.AccountSettings import AccountSettings
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,7 @@ class LastLogin:
         Logger.Log(f"Account in game: {cls._Name(login)}", LogLevel.DEBUG)
 
     @classmethod
+    @BatchIniReads()
     def Recorded(cls) -> SavedLogin | None:
         file = FileHelper.GetSavFileLocation()
         section = FileHelperModule.Ini.Save.Section.STATE
@@ -48,6 +50,7 @@ class LastLogin:
 
     # The UID, or "" when it cannot be told. Our record alone does not count: it misses every login made without us.
     @classmethod
+    @BatchIniReads()
     def Likely(cls, gameLogin: SavedLogin | None) -> str:
         recorded = cls.Recorded()
         likely = cls._Newest(recorded, gameLogin)
@@ -57,6 +60,7 @@ class LastLogin:
 
     # The account slot that holds the UID, "" when none does.
     @staticmethod
+    @BatchIniReads()
     def SlotOf(uid: str) -> str:
         file = FileHelper.GetAccountFileLocation()
         prefix = FileHelperModule.Ini.Accounts.Section.ACCOUNT.casefold()

@@ -1,4 +1,4 @@
-"""SettingsCache: memoizes what is read from the conf and accounts files, and the validation
+"""SettingsCache: keeps one snapshot per conf or accounts file without passwords, and the validation
 done on it. Everything is dropped when the app writes an ini file (commons IniFile and the GUI's
 IniFile tell it), when a macro starts, or when invalidate() is called. An edit made outside the app is
 picked up by a reload or a restart, never by watching the files. The sav file is left out on purpose:
@@ -11,7 +11,7 @@ import threading
 from collections.abc import Callable
 
 from automaton_commons.utils.config import IniFile as CommonsIniFile
-from automaton_commons.utils.config.IniFile import IniRead, IniWrite
+from automaton_commons.utils.config.IniFile import PASSWORD_KEYS, IniRead, IniWrite, SettingsSnapshot
 from automaton_gui.screens.settings.schema import IniFile as GuiIniFile
 
 
@@ -37,7 +37,10 @@ class SettingsCache:
 
     @classmethod
     def Read(cls, file: str, section: str, key: str, default=""):
-        return cls.Get(f"ini|{file}|{section}|{key}|{default}", lambda: IniRead(file, section, key, default))
+        if str(file).casefold().endswith(".sav") or (key.casefold() in PASSWORD_KEYS):
+            return IniRead(file, section, key, default)
+        snapshot = cls.Get(("ini", str(file)), lambda: SettingsSnapshot(file))
+        return snapshot.Read(section, key, default)
 
     # Under the lock, so no read lands between the write and the invalidate its hook runs.
     @classmethod
@@ -48,6 +51,7 @@ class SettingsCache:
     @classmethod
     def Invalidate(cls) -> None:
         with cls._lock:
+            GuiIniFile.InvalidateIniReads()
             cls._values.clear()
             cls._generation += 1
 

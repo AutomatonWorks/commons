@@ -15,6 +15,7 @@ from automaton_commons.utils.login.AccountSettings import AccountSettings
 from automaton_commons.utils.screen.ImageLoader import ImageLoader
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 from yorha import TargetError
 
 # @host: the game's State, StageSelectHooks, StageDatabase, StageTypeDatabase and config_block(), assigned by the game's main.
@@ -52,6 +53,7 @@ def ReadIniSection(iniFile: str, section: str) -> dict:
     return dict(IniReadSection(iniFile, section))
 
 
+@BatchIniReads()
 def LoadState() -> None:
     gameState = State.GetInstance()
 

@@ -16,6 +16,7 @@ from automaton_commons.utils.config.IniFile import IniRead
 from automaton_commons.utils.config.IniValidator import IniValidator
 from automaton_commons.utils.config.SettingsCache import SettingsCache
 from automaton_commons.utils.storage import FileHelper
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 
 # @host: the game's conf file path, assigned by the game's main.
 CONF_FILE = None
@@ -38,10 +39,12 @@ class DevMode:
         return IniValidator.ValidateBool(SettingsCache.Read(CONF_FILE, _DevSection(), "Dev", 0))
 
     @classmethod
+    @BatchIniReads()
     def ShowConsole(cls) -> bool:
         return cls.IsEnabled() and IniValidator.ValidateBool(IniRead(CONF_FILE, _DevSection(), "console_enabled", 1))
 
     @classmethod
+    @BatchIniReads()
     def FullReload(cls) -> bool:
         return cls.IsEnabled() and IniValidator.ValidateBool(IniRead(CONF_FILE, _DevSection(), "full_reload", 0))
 
@@ -67,6 +70,7 @@ class DevMode:
         SettingsCache.Write(0 if captureOn else 1, CONF_FILE, _DevSection(), "capture_overlay")
 
     @classmethod
+    @BatchIniReads()
     def RegisterHotkeys(cls, testFunction) -> None:
         from automaton_commons.LibCommon import ShowPixelInfo
         IniValidator.MakeHotkey([

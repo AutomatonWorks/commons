@@ -3,6 +3,11 @@
 
 class LangCommons_en:
     STRINGS = {
+        'gui.account.import': 'Import',
+        'gui.account.export': 'Export',
+        'gui.account.file_filter': 'Account (*.json)',
+        'gui.account.import_error': 'Could not import the account.',
+        'gui.account.export_error': 'Could not export the account.',
         'gui.common.on': 'ON',
         'gui.common.off': 'OFF',
         'gui.common.exe_filter': 'Executable (*.exe)',

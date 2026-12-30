@@ -15,7 +15,10 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
+from automaton_gui.screens.settings.schema.IniFile import InvalidateIniReads, LoadIni, ReadIniFile
+
 _MISSING = object()
+PASSWORD_KEYS = {"passwd", "password"}
 _QUOTES = ("'", '"')
 # the GUI's writer has its own suffix: it does not take _lock
 TEMPORARY = ".tmp"
@@ -33,6 +36,7 @@ def OnWrite(fn: Callable[[], None]) -> None:
 
 
 def _Written() -> None:
+    InvalidateIniReads()
     for fn in _afterWrite:
         fn()
 
@@ -45,21 +49,6 @@ def _WhenFree[T](action: Callable[[], T]) -> T:
         except PermissionError:
             time.sleep(BUSY_PAUSE_S)
     return action()
-
-
-def _Load(file: str | Path) -> configparser.ConfigParser:
-    # Values may hold a literal %, and key case is kept as written.
-    parser = configparser.ConfigParser(interpolation=None, strict=False)
-    parser.optionxform = str
-    # "" stands for no file, and Path("") is the current folder
-    if Path(file).is_dir():
-        return parser
-    # not parser.read: it takes a busy file for an empty one, and the next write would save it so
-    try:
-        parser.read_string(_WhenFree(lambda: Path(file).read_text(encoding="utf-8-sig")), str(file))
-    except FileNotFoundError:
-        pass
-    return parser
 
 
 # Written beside the file and swapped in: the app can be killed at any point of a write.
@@ -101,10 +90,13 @@ def _SectionValues(parser: configparser.ConfigParser, section: str) -> dict[str,
 def IniRead(file: str | Path, section: str, key: str, default: object = _MISSING) -> str:
     """The value of `key`; `default` when the file, section or key is missing, OSError without one."""
     with _lock:
-        values = _SectionValues(_Load(file), section) or {}
-    keyName = _Find(list(values), key)
-    if keyName is not None:
-        return values[keyName]
+        parser = ReadIniFile(file)
+        sectionName = _Find(parser.sections(), section)
+        if sectionName is not None:
+            values = parser[sectionName]
+            keyName = _Find(list(values), key)
+            if keyName is not None:
+                return _Unquoted(values[keyName])
     if default is _MISSING:
         raise OSError(f"Key not found: [{section}] {key} in {file}")
     return _Text(default)
@@ -113,7 +105,7 @@ def IniRead(file: str | Path, section: str, key: str, default: object = _MISSING
 def IniApply(file: str | Path, updates: dict[tuple[str, str], object]) -> None:
     """Writes every {(section, key): value} of `updates` in one rewrite of the file."""
     with _lock:
-        parser = _Load(file)
+        parser = LoadIni(file)
         for (section, key), value in updates.items():
             sectionName = _Find(parser.sections(), section)
             if sectionName is None:
@@ -148,7 +140,7 @@ def ReplaceFiles(contents: dict[str, bytes]) -> None:
 def IniDelete(file: str | Path, section: str, key: str | None = None) -> None:
     """Deletes `key` from `section`, or the whole section when no key is given."""
     with _lock:
-        parser = _Load(file)
+        parser = LoadIni(file)
         sectionName = _Find(parser.sections(), section)
         if sectionName is None:
             return
@@ -165,10 +157,30 @@ def IniDelete(file: str | Path, section: str, key: str | None = None) -> None:
 
 def IniReadSectionNames(file: str | Path) -> list[str]:
     with _lock:
-        return _Load(file).sections()
+        return ReadIniFile(file).sections()
 
 
 def IniReadSection(file: str | Path, section: str) -> dict[str, str]:
     """The keys of `section` in file order; empty when the file or section is missing."""
     with _lock:
-        return _SectionValues(_Load(file), section) or {}
+        return _SectionValues(ReadIniFile(file), section) or {}
+
+
+class SettingsSnapshot:
+    """Case-insensitive runtime settings without the parser or password fields."""
+
+    def __init__(self, file: str | Path) -> None:
+        self._sections: dict[str, dict[str, str]] = {}
+        with _lock:
+            parser = ReadIniFile(file)
+            for section in parser.sections():
+                if section.casefold() in self._sections:
+                    continue
+                values = {}
+                for key, value in parser[section].items():
+                    if key.casefold() not in PASSWORD_KEYS:
+                        values.setdefault(key.casefold(), _Unquoted(value))
+                self._sections[section.casefold()] = values
+
+    def Read(self, section: str, key: str, default: object) -> str:
+        return self._sections.get(section.casefold(), {}).get(key.casefold(), _Text(default))

@@ -22,6 +22,7 @@ from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.launch import LauncherCore
 from automaton_commons.utils.login.AccountSettings import AccountSettings
 from automaton_commons.utils.login.LastUsed import LastUsed
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 
 # @host: the game's account details fn (see the module docstring).
 AccountDetails = None
@@ -108,6 +109,7 @@ class AccountSelectorCore:
 
     # Every slot with an account saved, in slot order.
     @classmethod
+    @BatchIniReads()
     def Accounts(cls) -> list[dict]:
         # for the accounts added since the start
         LastUsed.StartCounting()

@@ -23,7 +23,7 @@ from collections.abc import Callable
 from automaton_commons.remote import RemoteSchema
 from automaton_commons.remote.AccountLaunch import AccountLaunch
 from automaton_commons.remote.RemoteFields import InvalidValue
-from automaton_commons.remote.RemoteProtocol import CheckRequest, Refused
+from automaton_commons.remote.RemoteProtocol import CheckFlag, CheckRequest, Refused
 from automaton_commons.utils.config.IniFile import IniApply, IniReadSection, IniReadSectionNames
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.login.AccountSettings import AccountSettings
@@ -31,9 +31,10 @@ from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
 from automaton_gui.runtime import Game
 from automaton_gui.runtime.I18n import T
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 
 REQUEST_FIELDS = {
-    "accounts": ({"v", "op"}, set()),
+    "accounts": ({"v", "op"}, {"includeFirst"}),
     "schema": ({"v", "op"}, set()),
     "read": ({"v", "op", "account"}, set()),
     "write": ({"v", "op", "account", "values"}, {"source"}),
@@ -53,11 +54,17 @@ class RemoteSettings:
     _flusher: threading.Thread | None = None
 
     @classmethod
+    @BatchIniReads()
     def Handle(cls, request) -> dict:
         try:
             op = CheckRequest(request, REQUEST_FIELDS)
             if op == "accounts":
-                return {"ok": True, "accounts": cls._Accounts(), "active": str(AccountSettings.GetActive())}
+                includeFirst = CheckFlag(request, "includeFirst")
+                accounts = cls._Accounts()
+                reply = {"ok": True, "accounts": accounts, "active": str(AccountSettings.GetActive())}
+                if includeFirst and accounts:
+                    reply["first"] = cls._Read(cls.AccountSection(accounts[0]["id"]))
+                return reply
             if op == "schema":
                 return {"ok": True, "schema": RemoteSchema.ManifestJson()}
             section = cls.AccountSection(request["account"])

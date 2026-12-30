@@ -23,6 +23,7 @@ from automaton_commons.utils.login.AccountSettings import AccountSettings
 from automaton_commons.utils.login.LoginCore import LoginCore, LoginLimited
 from automaton_commons.utils.reporting.AccountsReport import AccountsReport
 from automaton_commons.utils.storage.FileHelper import FileHelper
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 from yorha import ProcessExist
 
 END_SCREEN_KEY = "end_screen"
@@ -63,6 +64,7 @@ class AllAccounts:
     # The window
     # =======================================
     @classmethod
+    @BatchIniReads()
     def Payload(cls, mode: str) -> dict:
         setting = cls._EndScreenSetting()
         active = AccountSettings.GetActive()

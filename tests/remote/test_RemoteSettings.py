@@ -5,13 +5,13 @@ import pytest
 if sys.platform != "win32":
     pytest.skip("commons runtime is Windows-only", allow_module_level=True)
 
-from RemoteFixtures import AccountsFile, Read, Write  # noqa: E402
+from RemoteFixtures import AccountsFile, Read, Write
 
-from automaton_commons.remote import RemoteSchema  # noqa: E402
-from automaton_commons.remote.RemoteSettings import RemoteSettings  # noqa: E402
-from automaton_commons.utils.config.IniFile import IniRead  # noqa: E402
-from automaton_commons.utils.storage.FileHelper import FileHelper  # noqa: E402
-from automaton_gui.screens.settings.schema.SettingsSchema import ChoiceSetting  # noqa: E402
+from automaton_commons.remote import RemoteSchema
+from automaton_commons.remote.RemoteSettings import RemoteSettings
+from automaton_commons.utils.config.IniFile import IniRead
+from automaton_commons.utils.storage.FileHelper import FileHelper
+from automaton_gui.screens.settings.schema.SettingsSchema import ChoiceSetting
 
 
 def _Ini(key: str, account: str = "0") -> str:
@@ -62,6 +62,17 @@ def test_AGameWithoutStagesOrTeamsOffersOnlyItsAccountForm(remote, monkeypatch):
     assert list(_Groups()) == ["Daily run", "Preset stage"]
     assert _Groups()["Preset stage"] == ["PresetSkip"]
     assert "stages" not in RemoteSchema.ManifestJson()
+
+
+def test_AccountsCanIncludeOnlyTheFirstEditorsPublicFields(remote):
+    request = {"v": 1, "op": "accounts"}
+    plain = RemoteSettings.Handle(request)
+    assert "first" not in plain
+    assert RemoteSchema.ManifestJson()["includeFirst"] is True
+    reply = RemoteSettings.Handle({**request, "includeFirst": True})
+    assert reply == {**plain, "first": Read(plain["accounts"][0]["id"])}
+    assert not ({"uid", "mail", "passwd", "AccountName"} & reply["first"]["values"].keys())
+    assert RemoteSettings.Handle({**request, "includeFirst": 1})["error"] == "bad_request"
 
 
 def test_ReadGivesTypedValues(remote):

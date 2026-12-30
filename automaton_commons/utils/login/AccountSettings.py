@@ -18,11 +18,12 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from automaton_commons.utils.config.IniFile import IniRead, IniReadSectionNames
+from automaton_commons.utils.config.IniFile import IniReadSectionNames
 from automaton_commons.utils.config.IniValidator import IniValidator
 from automaton_commons.utils.config.SettingsCache import SettingsCache
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 from yorha import Sleep
 
 ACCOUNT_NUMBER = re.compile(r"0|[1-9][0-9]?")
@@ -41,7 +42,7 @@ class AccountSettings:
         if readAs is not None:
             return readAs
         return SettingsCache.Get("activeAccount", lambda: IniValidator.ValidateNumberOption(
-            IniRead(FileHelper.GetConfFileLocation(), FileHelperModule.Ini.Config.Section.GENERAL, "activeAccount", AccountSettings.MIN),
+            SettingsCache.Read(FileHelper.GetConfFileLocation(), FileHelperModule.Ini.Config.Section.GENERAL, "activeAccount", AccountSettings.MIN),
             AccountSettings.MAX, AccountSettings.MIN))
 
     # `num` counts as the active account for this thread alone, to read about an account before it is logged in.
@@ -71,6 +72,7 @@ class AccountSettings:
 
     # In slot order. A slot is never reused, so ten accounts can have numbers up to MAX.
     @staticmethod
+    @BatchIniReads()
     def DefinedSlots() -> list[int]:
         prefix = FileHelperModule.Ini.Accounts.Section.ACCOUNT.casefold()
         numbers = [section.casefold().removeprefix(prefix) for section in IniReadSectionNames(FileHelper.GetAccountFileLocation())

@@ -120,6 +120,7 @@ def ManifestJson() -> dict:
     schema = Build()
     out = {
         "version": SCHEMA_VERSION,
+        "includeFirst": True,
         "groups": [group.Describe() for group in schema.groups],
     }
     if schema.stages is not None:

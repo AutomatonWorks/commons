@@ -70,6 +70,7 @@ from automaton_commons.utils.storage.DataActions import DataActions
 from automaton_commons.utils.storage.FileHelper import FileHelper
 from automaton_commons.utils.updates.AppVersion import AppVersion
 from automaton_commons.utils.updates.Manifest import Manifest
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 from yorha import (
     ClearHotkeys,
     HookDropped,
@@ -514,6 +515,7 @@ class AppBootstrap:
 
     # On a monitor the game is not on; nothing when there is no console.
     @classmethod
+    @BatchIniReads()
     def PlaceConsole(cls) -> None:
         if not cls._console:
             return
@@ -529,6 +531,7 @@ class AppBootstrap:
 
     # A saved settings window: the AHK app reloaded here; this applies the new values in place.
     @classmethod
+    @BatchIniReads()
     def ApplySettings(cls) -> None:
         SettingsCache.Invalidate()
         cls._ReadLogLevel()

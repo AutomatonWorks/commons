@@ -31,6 +31,7 @@ from automaton_commons.utils.login.LastUsed import LastUsed
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
 from automaton_gui.config import Secrets
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 from yorha import Checkpoint, GetKeyState, Sleep, TickCount, WinExist
 from yorha.vision.PixelGroup import AnyOf
 
@@ -127,8 +128,9 @@ class LoginCore:
         Sleep(550)
         accountFile = FileHelper.GetAccountFileLocation()
         section = FileHelperModule.Ini.Accounts.Section.ACCOUNT + str(num)
-        mail = IniRead(accountFile, section, "mail", "")
-        storedPasswd = IniRead(accountFile, section, "passwd", "")
+        with BatchIniReads():
+            mail = IniRead(accountFile, section, "mail", "")
+            storedPasswd = IniRead(accountFile, section, "passwd", "")
         passwd = Secrets.Reveal(storedPasswd)
         if (storedPasswd != "") and (passwd == ""):
             Logger.Log(f"The password of account {num} was saved by another Windows user or PC;"

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from automaton_commons.remote.RemoteProtocol import Refused
 from automaton_commons.utils.login.LastLogin import LastLogin, SavedLogin
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,7 @@ class AccountLaunch:
 
     # The UID saved in the slot. The same UID in two slots means one of them is wrong, so neither is trusted.
     @staticmethod
+    @BatchIniReads()
     def _BoundUid(account: str) -> str:
         from automaton_commons.utils.config.IniFile import IniRead, IniReadSectionNames
         from automaton_commons.utils.storage import FileHelper as FileHelperModule

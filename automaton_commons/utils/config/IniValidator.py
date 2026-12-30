@@ -14,6 +14,7 @@ from automaton_commons.utils.diagnostics import Logger as LoggerModule
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 from yorha import DateAdd, Hotkey
 
 # @host: the game's StageDatabase, StageTypeDatabase and ResetRules classes, assigned by the game's main.
@@ -173,6 +174,7 @@ class IniValidator:
         return "~" + hotkeyName
 
     @classmethod
+    @BatchIniReads()
     def MakeHotkey(cls, hotkeys, section=None) -> None:
         """hotkeys: dicts {name, default, opt, func}."""
         if section is None:

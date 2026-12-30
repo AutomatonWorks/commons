@@ -57,6 +57,17 @@ def test_AnAccountNeverUsedSaysNothing(host, monkeypatch):
     assert LastUsed.Texts(2) == ("", "")
 
 
+def test_MissingDatesAreWrittenTogetherOnce(host, monkeypatch):
+    for slot in (1, 2, 3):
+        IniWrite(f"{slot}@example.com", FileHelper.GetAccountFileLocation(), f"Account{slot}", "mail")
+    write = Mock(wraps=LastUsedModule.IniApply)
+    monkeypatch.setattr(LastUsedModule, "IniApply", write)
+    LastUsed.StartCounting()
+    LastUsed.StartCounting()
+    write.assert_called_once()
+    assert all(LastUsed.At(slot) is not None for slot in (1, 2, 3))
+
+
 def test_OnlySavedAccountsWithoutADateStartCountingNow(host, monkeypatch):
     for slot in (1, 3):
         IniWrite(f"{slot}@example.com", FileHelper.GetAccountFileLocation(), f"Account{slot}", "mail")

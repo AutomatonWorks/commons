@@ -16,6 +16,7 @@ from automaton_commons.i18n.Locale import Locale
 from automaton_commons.utils.config.IniFile import IniRead
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 
 
 class OverlayLegend:
@@ -38,6 +39,7 @@ class OverlayLegend:
         raise RuntimeError("No overlay hotkey with id: " + id_)
 
     @classmethod
+    @BatchIniReads()
     def Load(cls) -> None:
         confFile = FileHelper.GetConfFileLocation()
         for hint in cls.HINTS:

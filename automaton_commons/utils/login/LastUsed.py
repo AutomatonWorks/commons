@@ -6,11 +6,12 @@ import datetime
 
 from automaton_commons.i18n.Locale import Locale
 from automaton_commons.remote.AccountLaunch import AccountLaunch
-from automaton_commons.utils.config.IniFile import IniRead, IniWrite
+from automaton_commons.utils.config.IniFile import IniApply, IniRead
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.login.AccountSettings import AccountSettings
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
+from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
 from yorha import WinExist
 
 
@@ -36,18 +37,24 @@ class LastUsed:
 
     @classmethod
     def Stamp(cls, slot) -> None:
+        cls._StampSlots([slot])
+
+    @classmethod
+    def _StampSlots(cls, slots: list) -> None:
+        timestamp = int(_Now().timestamp())
         # a macro that went fine must not end in an error because the file was busy
         try:
-            IniWrite(int(_Now().timestamp()), FileHelper.GetSavFileLocation(), cls._Section(slot), cls.KEY)
+            IniApply(FileHelper.GetSavFileLocation(), {(cls._Section(slot), cls.KEY): timestamp for slot in slots})
         except OSError as error:
-            Logger.Log(f"Last use of account {slot} not saved: {error}", LogLevel.WARN)
+            Logger.Log(f"Last use of accounts {slots} not saved: {error}", LogLevel.WARN)
 
     # An account with no date counts from now, so the switcher has days to show for every one.
     @classmethod
+    @BatchIniReads()
     def StartCounting(cls) -> None:
-        for slot in AccountSettings.DefinedSlots():
-            if cls.At(slot) is None:
-                cls.Stamp(slot)
+        missing = [slot for slot in AccountSettings.DefinedSlots() if cls.At(slot) is None]
+        if missing:
+            cls._StampSlots(missing)
 
     # The active account while the game is open, None while it is closed.
     @staticmethod
