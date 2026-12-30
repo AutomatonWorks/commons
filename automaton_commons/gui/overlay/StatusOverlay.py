@@ -288,11 +288,15 @@ class StatusOverlay:
             cls._ShowDarkened(clientX, clientY, clientW, clientH, scale)
             return
         OverlayDarken.Hide()
-        QueuePause.Update(clientX, clientY, clientW, clientH, scale)
         if cls._disabled:
+            QueuePause.Hide()
             cls._HideStrip()
             return
         cls._ShowStrip(clientX, clientY, clientW)
+        if cls._shown is cls._pill:
+            QueuePause.Hide()
+        else:
+            QueuePause.Update(clientX, clientY, clientW, clientH, scale)
         OverlayNotice.Update(clientX, clientY, clientW, clientH, scale)
 
     @classmethod

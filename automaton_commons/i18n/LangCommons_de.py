@@ -313,7 +313,7 @@ class LangCommons_de:
         'overlay.legend.hide': 'Ausblenden',
         'overlay.queue.paused': 'Warteschlange bei {account} pausiert',
         'overlay.queue.return': 'Zum Fortfahren zur Spielwelt zurückkehren.',
-        'overlay.queue.hold': '1,5 s halten, um zu {target} zu wechseln',
+        'overlay.queue.hold': 'Gedrückt halten, um die Warteschlange fortzusetzen',
         'overlay.queue.checking': 'Spielwelt wird überprüft...',
         'overlay.queue.busy': 'Vor dem Fortfahren das laufende Makro beenden.',
         'overlay.queue.retry': 'Spielwelt nicht erkannt. Zur Spielwelt zurückkehren und erneut versuchen.',

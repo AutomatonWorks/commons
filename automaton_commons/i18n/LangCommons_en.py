@@ -313,7 +313,7 @@ class LangCommons_en:
         'overlay.legend.hide': 'Hide overlay',
         'overlay.queue.paused': 'Queue paused on {account}',
         'overlay.queue.return': 'Return to the overworld to continue.',
-        'overlay.queue.hold': 'Hold 1.5s to switch to {target}',
+        'overlay.queue.hold': 'Hold to continue queue',
         'overlay.queue.checking': 'Checking the overworld...',
         'overlay.queue.busy': 'Finish the current macro before continuing.',
         'overlay.queue.retry': 'Overworld not found. Return to the overworld and try again.',

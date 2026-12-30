@@ -15,7 +15,7 @@ from automaton_commons.utils.storage.FileHelper import FileHelper
 
 
 class QueueWait:
-    def __init__(self, nextGame: str, nextAccount: str | None) -> None:
+    def __init__(self) -> None:
         if not LaunchFlow.LauncherSuites.InGameScreen():
             raise Refused("no_overworld_check", "This game cannot verify the overworld")
         self._lock = threading.Lock()
@@ -23,13 +23,11 @@ class QueueWait:
         self._verified = False
         self._cancelled = False
         self._current = AccountSettings.DisplayName(AccountSettings.GetActive())
-        self._target = (AccountSettings.DisplayName(nextAccount) if nextAccount is not None
-                        else nextGame.removesuffix("-Automaton"))
         self._Show()
         Chime.Attention()
 
     def _Show(self, message: str = "") -> None:
-        QueuePause.Show(self._current, self._target, self._Resume, message)
+        QueuePause.Show(self._current, self._Resume, message)
 
     def _Resume(self) -> None:
         with self._lock:
@@ -40,7 +38,7 @@ class QueueWait:
                 return
             self._checking = True
             message = Locale.Get("overlay.queue.checking")
-            QueuePause.Show(self._current, self._target, None, message)
+            QueuePause.Show(self._current, None, message)
             MacroStack.RunMacro(message, self._Check)
 
     def _Check(self) -> None:

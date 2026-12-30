@@ -21,7 +21,6 @@ from yorha import TickCount, WinActive
 @dataclass(frozen=True, eq=False)
 class _Prompt:
     current: str
-    target: str
     resume: Callable[[], None] | None
     message: str
 
@@ -29,8 +28,8 @@ class _Prompt:
 class _HoldButton(OverlayCanvas):
     HOLD_MS = 1500
 
-    def __init__(self, prompt: _Prompt, key: str, scale: float, limit: int):
-        super().__init__("5ee6c0")
+    def __init__(self, prompt: _Prompt, key: str, scale: float, limit: int, cardColor: str):
+        super().__init__(cardColor)
         self.setWindowFlag(Qt.WindowType.WindowTransparentForInput, False)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.prompt = prompt
@@ -39,7 +38,7 @@ class _HoldButton(OverlayCanvas):
         self.h = round(56 * scale)
         pad = round(12 * scale)
         self.SetFont(max(8, round(11 * scale)), True, "FFFFFF")
-        label = Locale.Get("overlay.queue.hold").format(target=prompt.target)
+        label = Locale.Get("overlay.queue.hold")
         title = self.AddText(pad, round(5 * scale), 0, round(25 * scale), "Center", True)
         self.SetFont(max(8, round(10 * scale)), False, "D0DFEB")
         binding = self.AddText(pad, round(30 * scale), 0, round(20 * scale), "Center", True)
@@ -50,11 +49,13 @@ class _HoldButton(OverlayCanvas):
             line.value = QFontMetrics(line.font).elidedText(text, Qt.TextElideMode.ElideRight, line.w)
         if not key:
             title.Move(None, 0, None, self.h)
-        edge = max(1, round(scale))
+        # Paint both curves together. The native window mask rounds to logical pixels and clips a thin border.
+        edge = max(1, round(1.5 * scale))
         radius = round(4 * scale)
+        border = self.AddText(0, 0, self.w, self.h, background="5ee6c0", radius=radius + edge)
         face = self.AddText(edge, edge, self.w - (2 * edge), self.h - (2 * edge), background="30364A", radius=radius)
         self.fill = self.AddText(edge, edge, 0, face.h, background="137663", radius=radius)
-        self.texts = [face, self.fill, title, binding]
+        self.texts = [border, face, self.fill, title, binding]
         OverlayWindow.ApplyCaptureAffinity(self)
 
     def mousePressEvent(self, event) -> None:
@@ -108,9 +109,9 @@ class QueuePause:
         cls._key = OverlayLegend.FormatKey(IniValidator.registeredKeys.get(name, ""))
 
     @classmethod
-    def Show(cls, current: str, nextTarget: str, resume: Callable[[], None] | None, message: str = "") -> None:
+    def Show(cls, current: str, resume: Callable[[], None] | None, message: str = "") -> None:
         with cls._lock:
-            cls._prompt = _Prompt(current, nextTarget, resume, message)
+            cls._prompt = _Prompt(current, resume, message)
 
     @classmethod
     def Dismiss(cls) -> None:
@@ -170,7 +171,7 @@ class QueuePause:
                         else (prompt.message or Locale.Get("overlay.queue.return")))
         buttonSpace = 0
         if (prompt.resume is not None) and (not busy):
-            cls._button = _HoldButton(prompt, cls._key, scale, width // 2)
+            cls._button = _HoldButton(prompt, cls._key, scale, width // 2, card.backColor)
             buttonSpace = cls._button.w + pad
         textEnd = max(line.x + OverlayWindow.TextWidth(line, line.value) for line in (title, detail))
         textEnd = min(textEnd + 2, width - (3 * pad) - buttonSpace)
@@ -185,4 +186,3 @@ class QueuePause:
         if cls._button is not None:
             button = cls._button
             OverlayWindow.Show(button, left + textEnd + pad, top + ((cardH - button.h) // 2), button.w, button.h)
-            OverlayWindow.Round(button, button.w, button.h, scale)

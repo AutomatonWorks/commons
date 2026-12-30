@@ -166,11 +166,37 @@ def _Paused(overlay, monkeypatch):
     monkeypatch.setattr(QueuePause, "_key", "Ctrl+Shift+Enter")
     MacroStack._macros.clear()
     resumed = []
-    QueuePause.Show("Alt 1", "Alt 2", lambda: resumed.append(True))
+    QueuePause.Show("Alt 1", lambda: resumed.append(True))
     overlay.Refresh()
     yield resumed
     QueuePause.Dismiss()
     overlay.Refresh()
+
+
+@pytest.mark.parametrize("toggle", ["Toggle", "ToggleVisible"])
+def test_QueueFollowsTheStripWithoutLosingTheResumeHotkey(overlay, paused, toggle):
+    switch = getattr(overlay, toggle)
+    button = QueuePause._button
+    QTest.mousePress(button, Qt.MouseButton.LeftButton)
+    switch()
+    assert (QueuePause._card is None) and (QueuePause._button is None)
+    assert not button.frames.isActive()
+    switch()
+    assert QueuePause._card.isVisible() and QueuePause._button.isVisible()
+    assert not paused
+    switch()
+    QueuePause.Resume()
+    assert paused == [True]
+
+
+def test_BothQueueWindowsFollowCaptureOverlay(overlay, paused, monkeypatch):
+    affinities = {}
+    monkeypatch.setattr(OverlayWindow, "SetDisplayAffinity", staticmethod(affinities.__setitem__))
+    for capture in (True, False):
+        monkeypatch.setattr(DevMode, "CaptureOverlay", staticmethod(lambda enabled=capture: enabled))
+        overlay.Refresh()
+        expected = OverlayWindow.WDA_NONE if capture else OverlayWindow.WDA_EXCLUDEFROMCAPTURE
+        assert affinities[QueuePause._card] == affinities[QueuePause._button] == expected
 
 
 def test_QueueHoldCancelsOnReleaseAndResumesOnlyOnce(paused, monkeypatch):
@@ -178,6 +204,7 @@ def test_QueueHoldCancelsOnReleaseAndResumesOnlyOnce(paused, monkeypatch):
     assert QueuePause._card.windowFlags() & Qt.WindowType.WindowTransparentForInput
     assert not (button.windowFlags() & Qt.WindowType.WindowTransparentForInput)
     assert any(line.value == "Ctrl+Shift+Enter" for line in button.texts)
+    assert any(line.value == "Hold to continue queue" for line in button.texts)
     now = 100
     monkeypatch.setattr(QueuePauseModule, "TickCount", lambda: now)
     QTest.mousePress(button, Qt.MouseButton.LeftButton)
@@ -202,7 +229,7 @@ def test_QueueControlsYieldToMacrosAndIgnoreOldHolds(overlay, paused):
     QueuePause.Resume()
     assert not paused
     MacroStack._macros.clear()
-    QueuePause.Show("Alt 2", "Main", lambda: paused.append("Main"))
+    QueuePause.Show("Alt 2", lambda: paused.append("Main"))
     QueuePause.Resume(original)
     assert not paused
     QueuePause.Resume()

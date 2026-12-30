@@ -210,8 +210,9 @@ class RemoteRuns:
     def _WaitForUser(cls, runId: str, request: dict) -> dict:
         from automaton_commons.remote.QueueWait import QueueWait
 
-        game = CheckName(request, "nextGame")
-        account = CheckName(request, "nextAccount") if "nextAccount" in request else None
+        CheckName(request, "nextGame")
+        if "nextAccount" in request:
+            CheckName(request, "nextAccount")
         with cls._lock:
             cls._CloseIfOver()
             if (cls._run is None) or (cls._run["id"] != runId) or cls._RunIsOpen() or ("haltedBy" in cls._run):
@@ -219,7 +220,7 @@ class RemoteRuns:
             if not cls._run.get("waitForUser"):
                 raise Refused("not_waiting", runId)
             if cls._queueWait is None:
-                cls._queueWait = QueueWait(game, account)
+                cls._queueWait = QueueWait()
             ready = cls._queueWait.Poll()
             if ready:
                 cls._DismissWait()

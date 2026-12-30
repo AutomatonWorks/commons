@@ -41,17 +41,17 @@ def test_RepeatedPollsAndManualMacrosNeverResumeTheQueue(prompt):
     for _ in range(2):
         assert RemoteApi.Handle(REQUEST) == {"ok": True, "ready": False}
     assert prompt.chimes == [True]
-    assert prompt.shown[-1][:2] == ("Alt 1", "Alt 2")
+    assert prompt.shown[-1][0] == "Alt 1"
     assert not RemoteRuns.IsRemoteRun()
     prompt.checks = [False, True]
     prompt.busy = True
-    prompt.shown[-1][2]()
+    prompt.shown[-1][1]()
     assert not RemoteApi.Handle(REQUEST)["ready"]
     prompt.busy = False
-    prompt.shown[-1][2]()
+    prompt.shown[-1][1]()
     assert not RemoteApi.Handle(REQUEST)["ready"]
-    assert prompt.shown[-1][3] == "overlay.queue.retry"
-    prompt.shown[-1][2]()
+    assert prompt.shown[-1][2] == "overlay.queue.retry"
+    prompt.shown[-1][1]()
     assert RemoteApi.Handle(REQUEST)["ready"]
     assert not prompt.shown
     assert prompt.chimes == [True]
