@@ -8,6 +8,7 @@ NOT_THE_MACRO = {
     "screen/input/LastInputDevice.py:_PollForever": "pad poller thread",
     "screen/navigation/ScreenKeys.py:_Work": "key press worker",
     "screen/navigation/ScrollShift.py:_LocalMinimum": "pure computation",
+    "tools/launcher/LauncherExe.py:_OneCompileAtATime": "exe build, no macro running",
     "utils/lifecycle/GameWatcher.py:_WaitForGame": "game watcher thread",
     "worker/Capture.py:_Loop": "capture thread, own stop",
 }
