@@ -13,6 +13,7 @@ from RemoteRunFixtures import Launch
 from automaton_commons.remote import QueueWait as module
 from automaton_commons.remote import RemoteApi
 from automaton_commons.remote.RemoteRuns import RemoteRuns
+from automaton_commons.utils.launch import LauncherCore as LauncherCoreModule
 
 REQUEST = {"v": 1, "op": "queueWait", "runId": "run-1", "nextGame": "ZZZ-Automaton", "nextAccount": "2"}
 
@@ -73,3 +74,15 @@ def test_TheEndScreenIsSuppressedBeforeTheFirstPoll(runs, monkeypatch):
     assert Launch("dailies", waitForUser=True)["ok"]
     runs.WaitIdle()
     assert seen == [True]
+
+
+@pytest.mark.parametrize("behind,isBack", [("hud", True), ("arena", False)])
+def test_TheWayBackIsTheGamesOwnAndIsChecked(monkeypatch, behind, isBack):
+    state = SimpleNamespace(screen="menu")
+
+    class Launcher(LauncherCoreModule.LauncherCore):
+        InGameScreen = classmethod(lambda cls: "hud")
+        ReturnToWorld = classmethod(lambda cls: setattr(state, "screen", behind))
+
+    monkeypatch.setattr(LauncherCoreModule, "IsInScreen", lambda screen, _delay: state.screen == screen)
+    assert Launcher.BackToGame() is isBack

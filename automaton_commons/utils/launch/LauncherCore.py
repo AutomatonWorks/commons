@@ -308,7 +308,8 @@ class LauncherCore:
     @classmethod
     def BackToGame(cls) -> bool:
         try:
-            return BackToScreen(cls.InGameScreen(), cls.BACK_LOOPS, cls.BACK_DELAY_MS, cls.BACK_STEP_MS)
+            cls.ReturnToWorld()
+            return bool(IsInScreen(cls.InGameScreen(), 500))
         except ScreenNavError as navErr:
             GlobalReport.AddError(navErr)
             return False

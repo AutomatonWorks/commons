@@ -166,6 +166,7 @@ def test_TheSelectorOnlyLogsOutOfAnotherAccount(remote, monkeypatch, uids, inWor
 
     class Login(LoginCore):
         IsInGame = classmethod(lambda cls, delay: inWorld)
+        IsInLoginScreen = classmethod(lambda cls, delay: not inWorld)
         LoginBox = classmethod(lambda cls: "")
         ExitGame = classmethod(lambda cls: calls.append("log out"))
         SwitchAccount = classmethod(lambda cls, num: calls.append(num))

@@ -2,6 +2,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from automaton_commons.utils.launch import LaunchFlow
 from automaton_commons.utils.login import LoginCore as login
 from yorha.vision import PixelGroup
 
@@ -102,3 +103,71 @@ def test_ABlockedLoginIsTriedOnceAndHaltsTheQueue(monkeypatch):
 
     assert clicks == ["start"]
     assert halted == ["login_limit"]
+
+
+class _Switcher(login.LoginCore):
+    """screen: where the game is. The menu leads to `behindMenu`."""
+    screen = "menu"
+    behindMenu = "world"
+    inGame = 1
+    steps = []
+
+    IsInGame = classmethod(lambda cls, delay: cls.screen == "world")
+    IsInLoginScreen = classmethod(lambda cls, delay: cls.screen == "title")
+    IsShown = classmethod(lambda cls, popup, delay: cls.screen == popup)
+    LoginBox = classmethod(lambda cls: "form")
+    _IsAlreadyOn = classmethod(lambda cls, num: cls.inGame == num)
+    LogOutAccount = classmethod(lambda cls: cls.steps.append("log out"))
+    _LoginSlot = classmethod(lambda cls, num: cls.steps.append(f"log into {num}"))
+
+    @classmethod
+    def ReturnToWorld(cls):
+        cls.steps.append("back")
+        cls.screen = cls.behindMenu
+
+    @classmethod
+    def LeaveToLoginScreen(cls):
+        cls.steps.append("leave")
+        cls.screen = "title"
+
+
+@pytest.fixture
+def switcher(monkeypatch):
+    class Game(_Switcher):
+        steps = []
+
+    for name in ("StatusOverlay", "Logger", "OverlayNotice", "AccountSettings", "LastUsed", "Locale",
+                 "_SetNumLockState"):
+        monkeypatch.setattr(login, name, Mock())
+    monkeypatch.setattr(LaunchFlow, "LauncherSuites", Game)
+    return Game
+
+
+@pytest.mark.parametrize("screen,steps", [
+    ("menu", ["back", "leave", "log out", "log into 2"]),
+    ("world", ["leave", "log out", "log into 2"]),
+    ("title", ["log out", "log into 2"]),
+    ("form", ["log into 2"]),
+])
+def test_TheSwitcherLeavesAMenuButNotALoginScreen(switcher, screen, steps):
+    switcher.screen = screen
+    switcher.SwitchToAccount(2)
+    assert switcher.steps == steps
+
+
+def test_TheAccountInGameIsNotLoggedOutFromAMenu(switcher):
+    switcher.SwitchToAccount(1)
+    assert switcher.steps == ["back"]
+
+
+def test_AMenuThatCannotBeLeftStopsBeforeTheAccountIsMarked(switcher):
+    switcher.behindMenu = "arena"
+    with pytest.raises(login.ScreenNavError):
+        switcher.SwitchToAccount(2)
+    assert switcher.steps == ["back"]
+    login.AccountSettings.SetActive.assert_not_called()
+
+
+def test_LogOutLeavesAMenuFirst(switcher):
+    switcher.ExitGame()
+    assert switcher.steps == ["back", "leave", "log out"]

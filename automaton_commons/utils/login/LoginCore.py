@@ -21,7 +21,7 @@ from automaton_commons.remote.RemoteProtocol import Refused
 from automaton_commons.remote.RemoteRuns import HALTED_BY_LOGIN_LIMIT, RemoteRuns
 from automaton_commons.screen.capture.LibOCR import LibOCR
 from automaton_commons.screen.input.GameInput import Send, SendText
-from automaton_commons.screen.navigation.ScreenNav import IsInScreen
+from automaton_commons.screen.navigation.ScreenNav import IsInScreen, ScreenNavError
 from automaton_commons.utils.config.IniFile import IniRead
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.login.AccountSettings import AccountSettings
@@ -91,8 +91,23 @@ class LoginCore:
     def GoToLoginScreen(cls) -> None:
         StatusOverlay.Step(Locale.Get("login.step.going_to_login_screen"))
         Logger.Log("+=+=+ GoToLoginScreen +=+=+", LogLevel.DEBUG)
-        if cls.IsInGame(500):
+        if cls._ReachWorld():
             cls.LeaveToLoginScreen()
+
+    # Only the world leads to the login screen, so a menu is left first. False when the game is at the login already.
+    @classmethod
+    def _ReachWorld(cls) -> bool:
+        # LaunchFlow imports this module
+        from automaton_commons.utils.launch import LaunchFlow
+
+        if cls.IsInGame(500):
+            return True
+        if cls.IsShown(cls.LoginBox(), 50) or cls.IsInLoginScreen(250):
+            return False
+        LaunchFlow.LauncherSuites.ReturnToWorld()
+        if not cls.IsInGame(500):
+            raise ScreenNavError("Couldn't get back to the world to log out")
+        return True
 
     @classmethod
     def WaitLogOutReload(cls, loops: int = 10) -> None:
@@ -348,7 +363,7 @@ class LoginCore:
     # that account is the one in game.
     @classmethod
     def SwitchToAccount(cls, num) -> None:
-        if cls.IsInGame(500) and cls._IsAlreadyOn(num):
+        if cls._ReachWorld() and cls._IsAlreadyOn(num):
             Logger.Log(f"{AccountSettings.DisplayName(num)} is already in game, no login needed", LogLevel.DEBUG)
             AccountSettings.SetActive(num)
             LastUsed.Record(num)
