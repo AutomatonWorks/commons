@@ -55,10 +55,11 @@ def _ExtraKeys(conf, block: dict) -> set[str]:
     if conf.PRESET_TYPE_KEY and conf.PRESET_STAGE_KEY:
         keys.add("preset_stage")
     if teams := block.get("stage_teams"):
-        keys.add(teams["default_key"])
+        if teams.get("default_key"):
+            keys.add(teams["default_key"])
         for team in teams["teams"]:
-            if not team["dev_only"]:
-                keys.update(team[name] for name in ("enabled_key", "slot_key", "mindscape_key") if team[name])
+            if not team.get("dev_only"):
+                keys.update(team[name] for name in ("enabled_key", "slot_key", "mindscape_key") if team.get(name))
     return keys
 
 
