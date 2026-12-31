@@ -12,6 +12,7 @@ from HostStubs import Ini, ResetRules  # noqa: E402
 
 from automaton_commons.LibCommon import ServerTime  # noqa: E402
 from automaton_commons.utils.config.IniFile import IniWrite  # noqa: E402
+from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel  # noqa: E402
 from automaton_commons.utils.locks.LockCore import LockCore, LockDef  # noqa: E402
 from automaton_commons.utils.storage.FileHelper import FileHelper  # noqa: E402
 from yorha import ANow, DateAdd, DateDiff, FormatTime, ParseTimestamp  # noqa: E402
@@ -234,6 +235,22 @@ def test_ExpiredLockReadsAsUnlocked(locks):
     locks.UpdateLock("Daily")
     EditNode("Daily", "unlocks_at", DateAdd(ANow(), -1, "Minutes"))
     assert locks.IsUnlocked("Daily")
+
+
+def test_AGroupOfLocksLogsOneSummary(locks, monkeypatch):
+    lines = []
+    monkeypatch.setattr(Logger, "Log", staticmethod(lambda text, level=LogLevel.DEBUG, *_args: lines.append((level, text))))
+    for id_ in ("Daily", "Weekly"):
+        locks.UpdateLock(id_)
+    locks.SetIgnored("Weekly", True)
+    lines.clear()
+    assert locks.LockedOf(["Daily", "Weekly", "Cooldown"], "Some locks") == ["Daily"]
+    assert lines == [
+        (LogLevel.VERYVERBOSE, "|+|+| Daily: locked"),
+        (LogLevel.VERYVERBOSE, "|+|+| Weekly: unlocked (the lock is ignored)"),
+        (LogLevel.VERYVERBOSE, "|+|+| Cooldown: unlocked"),
+        (LogLevel.VERBOSE, "|+|+| Some locks: 1 of 3 locked (Daily), 1 treated as unlocked: the lock is ignored"),
+    ]
 
 
 def test_UnknownLockThrows(locks):

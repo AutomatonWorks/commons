@@ -11,6 +11,7 @@ import json
 import os
 import re
 import threading
+from collections import Counter
 
 from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.utils.config.SettingsCache import SettingsCache
@@ -313,29 +314,51 @@ class LockCore:
         ignoreLocks = SettingsCache.Read(FileHelper.GetConfFileLocation(), FileHelperModule.Ini.Config.Section.DEV, "ignore_locks", 0)
         return str(ignoreLocks) == "1"
 
+    # Whether the lock is free, and why it counts as free when that is not the clock's doing ("" otherwise).
     @classmethod
-    def IsUnlocked(cls, id_: str) -> bool:
-        Logger.Log("|+|+| IsUnlocked: " + id_, LogLevel.VERBOSE)
-
+    def _Answer(cls, id_: str) -> tuple[bool, str]:
         if cls._DevIgnoresLocks() and cls.Def_(id_).devIgnorable:
-            Logger.Log(f"|+|+| ignore_locks=1, treating {id_} as unlocked", LogLevel.DEBUG)
-            return True
+            return True, "ignore_locks=1"
         if DryRun.active:
-            Logger.Log(f"|+|+| dry run walks every path, treating {id_} as unlocked", LogLevel.DEBUG)
-            return True
+            return True, "dry run walks every path"
         if RemoteRuns.IgnoresLocks():
-            Logger.Log(f"|+|+| the manager's run ignores the locks, treating {id_} as unlocked", LogLevel.DEBUG)
-            return True
+            return True, "the manager's run ignores the locks"
 
         cls.Def_(id_)
         with _fileLock:
             node = cls._Node(cls._Load(), id_, "")
         if not node:
-            return True
+            return True, ""
         if node["ignore_enabled"]:
-            Logger.Log(f"|+|+| {id_} is ignored, treating it as unlocked", LogLevel.DEBUG)
-            return True
-        return not cls._IsHeld(node, ANow())
+            return True, "the lock is ignored"
+        return not cls._IsHeld(node, ANow()), ""
+
+    @classmethod
+    def IsUnlocked(cls, id_: str) -> bool:
+        Logger.Log("|+|+| IsUnlocked: " + id_, LogLevel.VERBOSE)
+        unlocked, reason = cls._Answer(id_)
+        if reason != "":
+            Logger.Log(f"|+|+| {reason}, treating {id_} as unlocked", LogLevel.DEBUG)
+        return unlocked
+
+    @classmethod
+    def LockedOf(cls, ids, summary: str = "") -> list[str]:
+        """The locked ones of `ids`: each check logs at VERYVERBOSE, and one VERBOSE line when `summary` names the group."""
+        locked = []
+        reasons = Counter()
+        for id_ in ids:
+            unlocked, reason = cls._Answer(id_)
+            state = "unlocked" if unlocked else "locked"
+            Logger.Log(f"|+|+| {id_}: {state}{f' ({reason})' if (reason != '') else ''}", LogLevel.VERYVERBOSE)
+            if reason != "":
+                reasons[reason] += 1
+            if not unlocked:
+                locked.append(id_)
+        if summary != "":
+            names = f" ({', '.join(locked)})" if (len(locked) > 0) else ""
+            ignored = "".join(f", {count} treated as unlocked: {reason}" for reason, count in reasons.items())
+            Logger.Log(f"|+|+| {summary}: {len(locked)} of {len(ids)} locked{names}{ignored}", LogLevel.VERBOSE)
+        return locked
 
     @classmethod
     def IsLocked(cls, id_: str) -> bool:
