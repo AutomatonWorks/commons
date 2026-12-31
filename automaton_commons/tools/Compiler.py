@@ -6,10 +6,11 @@ Run from the game repo's root, in its environment (PyInstaller is a dev dependen
     python -m automaton_commons.tools.Compiler --console    # keeps a console window
     python -m automaton_commons.tools.Compiler --no-admin   # no UAC prompt at start
     python -m automaton_commons.tools.Compiler --no-prompt  # no run/open folder dialog after the build
+    python -m automaton_commons.tools.Compiler --onefile    # PyInstaller's own exe, unpacked on every start
 
-The exe unpacks itself to a temporary folder on every start and keeps its data (conf, accounts, sav, logs) next to
-itself, like the AHK compiled build. The game comes from the pyproject's only [project.scripts] entry
-("package.Module:Function") and its name from the game's Constants.App.name.
+The exe unpacks itself on its first start and runs from those files afterwards (launcher/LauncherExe.py). It keeps its
+data (conf, accounts, sav, logs) next to itself, like the AHK compiled build. The game comes from the pyproject's
+only [project.scripts] entry ("package.Module:Function") and its name from the game's Constants.App.name.
 
 The exe is for players: it carries only the code the game imports, never the dev tools, the test fixtures or the
 libraries only those use.
@@ -31,6 +32,7 @@ from pathlib import Path
 from automaton_commons.tools.AfterBuildDialog import OfferAfterBuild
 from automaton_commons.tools.BuildConsole import CYAN, GREEN, RED, BuildTimer, Colored, ColorLogging
 from automaton_commons.tools.BuildProgress import PREPARE_STEP, BuildProgress
+from automaton_commons.tools.launcher import LauncherExe
 
 SHARED_PACKAGES = ("automaton_commons", "automaton_gui", "yorha")
 # Loaded by file path (automaton_gui.config.Inischema.FindSchema), so it must exist on disk inside the exe too
@@ -83,10 +85,17 @@ a = Analysis({scripts!r}, pathex={pathex!r}, datas={datas!r}, excludes={excludes
 a.binaries = ShippedOnly(a.binaries)
 a.datas = ShippedOnly(a.datas)
 pyz = PYZ(a.pure)
+"""
+SPEC_ONEFILE = """\
 exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], name={name!r}, console={console!r}, uac_admin={uacAdmin!r},
           icon={icon!r}, version={version!r},
           # UPX, when installed, breaks Qt DLLs
           upx=False)
+"""
+SPEC_LAUNCHER = """\
+from automaton_commons.tools.launcher.LauncherExe import BuildLauncher
+
+BuildLauncher(a, pyz, name={name!r}, icon={icon!r}, version={version!r}, uacAdmin={uacAdmin!r}, target={target!r})
 """
 
 COMPANY = "AutomatonWorks"
@@ -169,20 +178,29 @@ def _VersionFile(root: Path, build: Path, game: dict) -> Path:
     return path
 
 
+def _BuildDir(options: argparse.Namespace, root: Path) -> Path:
+    return root / "build" / ("compiler" if options.onefile else "launcher")
+
+
+def _ExePath(root: Path, name: str) -> Path:
+    return root / ".compiled" / f"{name}.exe"
+
+
 def _WriteSpec(options: argparse.Namespace, root: Path, game: dict) -> Path:
-    build = root / "build" / "compiler"
+    build = _BuildDir(options, root)
     build.mkdir(parents=True, exist_ok=True)
     packages = [game["package"], *SHARED_PACKAGES]
     launcher = build / f"{game['name']}.py"
     launcher.write_text(f"from {game['module']} import {game['function']}\n\nraise SystemExit({game['function']}())\n",
                         encoding="utf-8")
     spec = build / f"{game['name']}.spec"
-    spec.write_text(SPEC.format(
+    template = SPEC + (SPEC_ONEFILE if options.onefile else SPEC_LAUNCHER)
+    spec.write_text(template.format(
         scripts=[str(launcher)], pathex=[], datas=_DataFiles(packages),
         excludes=Excludes(root), hiddenImports=list(VISION_PACK_IMPORTS),
         name=game["name"], console=options.console, uacAdmin=(not options.noAdmin),
         icon=str(_PackageDir(game["package"]) / ".img" / "game.ico"),
-        version=str(_VersionFile(root, build, game)),
+        version=str(_VersionFile(root, build, game)), target=str(_ExePath(root, game["name"])),
     ), encoding="utf-8")
     return spec
 
@@ -201,8 +219,10 @@ def _Build(options: argparse.Namespace, root: Path, timer: BuildTimer) -> str:
     progress.Attach()
     progress.Next(PREPARE_STEP)
     spec = _WriteSpec(options, root, game)
+    if not options.onefile:
+        LauncherExe.StartCompile(_BuildDir(options, root), name, options.console)
     run([str(spec), "--noconfirm", "--clean",
-         "--distpath", str(root / ".compiled"), "--workpath", str(root / "build" / "compiler" / "work")])
+         "--distpath", str(root / ".compiled"), "--workpath", str(_BuildDir(options, root) / "work")])
     return name
 
 
@@ -212,6 +232,8 @@ def Main() -> int:
     parser.add_argument("--no-admin", dest="noAdmin", action="store_true", help="do not ask for admin at start")
     parser.add_argument("--no-prompt", dest="noPrompt", action="store_true",
                         help="do not offer to run the exe or open its folder after the build")
+    parser.add_argument("--onefile", action="store_true",
+                        help="PyInstaller's own single exe, which unpacks itself on every start")
     options = parser.parse_args()
     root = Path.cwd()
     timer = BuildTimer()
@@ -226,7 +248,7 @@ def Main() -> int:
             print(Colored(f"Build FAILED after {timer.Elapsed()}: {failure.code}", RED))
             return 1
         raise
-    exe = root / ".compiled" / f"{name}.exe"
+    exe = _ExePath(root, name)
     duration = timer.Elapsed()
     print(Colored(f"Build succeeded in {duration}: {exe}", GREEN))
     if not options.noPrompt:

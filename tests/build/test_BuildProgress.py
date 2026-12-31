@@ -1,11 +1,18 @@
 import logging
 
 from automaton_commons.tools.BuildConsole import BuildTimer
-from automaton_commons.tools.BuildProgress import PREPARE_STEP, BuildProgress
+from automaton_commons.tools.BuildProgress import PREPARE_STEP, BuildProgress, ProgressLine
 
 
 def _Record(level: int, message: str) -> logging.LogRecord:
     return logging.LogRecord("PyInstaller", level, __file__, 1, message, None, None)
+
+
+def test_BarMatchesTheDisplayedStepAndFillsOnTheLastOne():
+    for step, filled in enumerate((2, 5, 7, 10, 12, 15, 17, 20), start=1):
+        line = ProgressLine(step, 8, "Building", "1s")
+        assert f"[{'#' * filled}{'-' * (20 - filled)}]" in line
+        assert f"{step}/8" in line
 
 
 def test_InfoLinesAreHiddenAndStepMarkersAdvanceTheProgress(capsys):

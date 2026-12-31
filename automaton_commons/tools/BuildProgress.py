@@ -24,7 +24,7 @@ PYINSTALLER_STEPS = (
 
 
 def ProgressLine(number: int, total: int, step: str, elapsed: str) -> str:
-    filled = (BAR_WIDTH * (number - 1)) // total
+    filled = (BAR_WIDTH * number) // total
     bar = ("#" * filled) + ("-" * (BAR_WIDTH - filled))
     return f"{Colored(f'[{bar}]', CYAN)} {number}/{total} {step} ({elapsed})"
 
