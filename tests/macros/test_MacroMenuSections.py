@@ -35,6 +35,16 @@ def test_BalancedSectionEvensOutItsShownButtons(shown, rows):
     assert len(section["items"]) == shown
 
 
+def test_OnlyAnUnfinishedMacroIsSentAsNotWorking():
+    class Menu(MacroMenuCore):
+        @classmethod
+        def Sections(cls) -> list[dict]:
+            return [{"title": "Combo", "cols": 2, "items": [
+                {"id": "mail", "run": lambda: None}, {"id": "farm", "run": lambda: None, "notWorking": True}]}]
+
+    assert [item["id"] for item in Menu._SectionsJson()[0]["items"] if "notWorking" in item] == ["farm"]
+
+
 def test_AGameCanLeaveTheAccountSwitcherOut(monkeypatch):
     monkeypatch.setattr(MacroMenuCoreModule, "configBlock", dict)
     menu = _Menu(1, 1)

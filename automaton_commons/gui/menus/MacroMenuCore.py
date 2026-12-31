@@ -13,6 +13,7 @@
   lock        the lock id the macro checks before it starts (the manager warns before running it, see RemoteLocks);
               only combination macros carry one
   lockSetting the account setting that turns that check on, when the macro only checks its lock while it is on
+  notWorking  true when the macro is not finished yet, its menu button is red
 """
 
 from __future__ import annotations
@@ -134,6 +135,17 @@ class MacroMenuCore:
                 "account_switcher": bool(cls.AccountSwitcher), "config": configBlock()}
 
     @classmethod
+    def _ItemJson(cls, item: dict) -> dict:
+        entry = {"id": item["id"], "label": cls._Label(item)}
+        if "portraits" in item:
+            entry["portraits"] = item["portraits"]()
+        if "tooltip" in item:
+            entry["tooltip"] = item["tooltip"]()
+        if item.get("notWorking", False):
+            entry["notWorking"] = 1
+        return entry
+
+    @classmethod
     def _SectionsJson(cls) -> list[dict]:
         sections = []
         for section in cls.Sections():
@@ -151,12 +163,7 @@ class MacroMenuCore:
                     if len(rows) > rowIndex:
                         rows[rowIndex] -= 1
                     continue
-                entry = {"id": item["id"], "label": cls._Label(item)}
-                if "portraits" in item:
-                    entry["portraits"] = item["portraits"]()
-                if "tooltip" in item:
-                    entry["tooltip"] = item["tooltip"]()
-                items.append(entry)
+                items.append(cls._ItemJson(item))
             if section.get("balance", False):
                 rows = _BalancedRows(len(items), section["cols"])
             sections.append({"title": section["title"], "columns": section["cols"],
