@@ -81,6 +81,7 @@ class MacroStack:
             cls._RunOnMacroThread(label, fn, queuedAt)
         except MacroStopped:
             Logger.Log(f"{label} stopped", LogLevel.INFO)
+            GlobalReport.RecordStopped()
         except Exception as error:
             Logger.Log(f"{label} failed: {error!r}", LogLevel.ERROR)
             Logger.LogException(error)

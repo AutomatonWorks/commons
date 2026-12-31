@@ -24,7 +24,7 @@ from automaton_commons.utils.login.LoginCore import LoginCore, LoginLimited
 from automaton_commons.utils.reporting.AccountsReport import AccountsReport
 from automaton_commons.utils.storage.FileHelper import FileHelper
 from automaton_gui.screens.settings.schema.IniFile import BatchIniReads
-from yorha import ProcessExist
+from yorha import MacroStopped, ProcessExist
 
 END_SCREEN_KEY = "end_screen"
 
@@ -137,6 +137,10 @@ class AllAccounts:
                 if not cls._PlayOn(slot, mode, play, _AccountCard(slot, showCard)):
                     cls._ReportNotPlayed(accounts, slots[index + 1:])
                     return
+        except MacroStopped:
+            # before the accounts' reports are let go below
+            report.RecordStopped()
+            raise
         finally:
             # also when the run is stopped by hand
             RemoteRuns.accountFollows = False

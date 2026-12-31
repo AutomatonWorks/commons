@@ -19,18 +19,29 @@ class AccountsReport:
 
     # True while more accounts follow: the report is kept and must not show yet.
     def Hold(self, report) -> bool:
+        self._Take(report)
+        if not self._isLast:
+            return True
+        self._PutIn(report)
+        return False
+
+    # The run stops here, whichever account it is on.
+    def MergeInto(self, report) -> None:
+        self._Take(report)
+        self._PutIn(report)
+
+    def _Take(self, report) -> None:
         self._AddHeading()
         # the picture and rows of the combat have no room here, only the stage
         if report.headerJson is not None:
             self._entries.append({"status": "info", "name": report.headerJson["heading"], "detail": ""})
         for entry in report.message:
             self._Add(entry)
-        if not self._isLast:
-            return True
+
+    def _PutIn(self, report) -> None:
         report.message = self._entries
         report.beforeStart = ""
         report.headerJson = None
-        return False
 
     def _AddHeading(self) -> None:
         if self._isHeaded:

@@ -7,6 +7,7 @@
   {"v": 1, "op": "stop", "runId": <id>}                   -> {"ok": true, "stopped": true | false, "busy": "..." | null}
   {"v": 1, "op": "login", "runId": <id>, "allowed": true} -> {"ok": true}
   {"v": 1, "op": "follow", "runId": <id>}                 -> {"ok": true}
+  {"v": 1, "op": "hideReport", "runId": <id>}             -> {"ok": true}
   {"v": 1, "op": "queueWait", "runId": <id>, "nextGame": <app>, "nextAccount": <optional slot>} -> {"ok": true, "ready": bool}
   {"v": 1, "op": "report", "runId": <id>}                 -> {"ok": true, "reports": [...]}
   {"v": 1, "op": "launch", "mode": <key>, "runId": <id>}  -> {"ok": true, "runId": <id>}
@@ -37,7 +38,10 @@ busy     the uninterruptible stretch still open (Uninterruptible), null between 
 hold     past the run time limit: no new stretch starts, the open one ends first; the manager closes the app once busy
          is null. A new run releases it.
 follow   the queue goes on with this same game after that run: its end screen is not opened, only reported.
+hideReport  that run belongs to a queue, whose reports the manager shows: its report window does not open here.
+         One halted here (haltedBy) still opens it: it is the warning.
 report   the end reports of that run (ReportCore.RemoteJson), in order: usually one, none for a run that only logs in.
+         A run stopped halfway has what it had done until then.
          They do not depend on show_report. Asked for once the run is over; status leaves them out, it is polled.
 lastEnd  the last end screen: {"runId": the run it closed or null, "status": "completed" | "error", "action", "at"}.
          It shows only once its end report is done (ReportDone) or nothing runs any more: the game writes the end
@@ -79,6 +83,7 @@ REQUEST_FIELDS = {
     "stop": ({"v", "op", "runId"}, set()),
     "login": ({"v", "op", "runId", "allowed"}, set()),
     "follow": ({"v", "op", "runId"}, set()),
+    "hideReport": ({"v", "op", "runId"}, set()),
     "queueWait": ({"v", "op", "runId", "nextGame"}, {"nextAccount"}),
     "report": ({"v", "op", "runId"}, set()),
     "launch": ({"v", "op", "mode", "runId"}, {"ignoreLocks", "account", "confirmLogin", "waitForUser"}),
@@ -139,6 +144,8 @@ class RemoteRuns:
     _reports: list[dict] = []
     # the run the queue follows with another one on this same game (the follow op), "" without one
     _followedRunId = ""
+    # the run whose report window stays shut (the hideReport op), "" without one
+    _hiddenReportRunId = ""
     _queueWait = None
     # an all accounts run plays another account after this one (AllAccounts)
     accountFollows = False
@@ -169,6 +176,7 @@ class RemoteRuns:
             cls._pick = None
             cls._reports = []
             cls._followedRunId = ""
+            cls._hiddenReportRunId = ""
             cls._dispatching = False
             cls._lastEnd = None
             cls._pendingEnd = None
@@ -196,6 +204,10 @@ class RemoteRuns:
             if op == "follow":
                 with cls._lock:
                     cls._followedRunId = runId
+                return {"ok": True}
+            if op == "hideReport":
+                with cls._lock:
+                    cls._hiddenReportRunId = runId
                 return {"ok": True}
             ignoreLocks = CheckFlag(request, "ignoreLocks")
             if op == "launch":
@@ -411,6 +423,13 @@ class RemoteRuns:
         with cls._lock:
             cls._CloseIfOver()
             return cls._RunIsOpen() and (cls._run["id"] == cls._followedRunId)
+
+    # True while the open run's report is only for the manager to show.
+    @classmethod
+    def HidesReport(cls) -> bool:
+        with cls._lock:
+            cls._CloseIfOver()
+            return cls._RunIsOpen() and (cls._run["id"] == cls._hiddenReportRunId) and ("haltedBy" not in cls._run)
 
     # The open run ends here and so must the manager's queue; without a remote run it does nothing.
     @classmethod

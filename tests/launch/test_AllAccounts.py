@@ -95,6 +95,28 @@ def test_NobodyIsAskedOnAnyAccountTheLastOneIncluded(run):
     assert not RemoteRuns.IsUnattended()
 
 
+def test_AStoppedRunSendsTheManagerEveryAccountSoFar(run, monkeypatch):
+    sent = []
+    monkeypatch.setattr(RemoteRuns, "IsRemoteRun", lambda: True)
+    monkeypatch.setattr(RemoteRuns, "RecordReport", sent.append)
+    playFirst = run.Play
+
+    def Play():
+        if run.inGame != 2:
+            playFirst()
+            return
+        run.report.AddItem("done", "Coffee")
+        raise MacroStopped()
+
+    run.Play = Play
+    with pytest.raises(MacroStopped):
+        _Run(run, 1, 2, 0)
+    assert [_Lines(report) for report in sent] == [[
+        ("account", "A1"), ("done", "Dailies"), ("account", "A2"), ("done", "Coffee")]]
+    assert run.reports == []
+    assert run.report.accounts is None
+
+
 def test_AnAccountThatCannotLogInDoesNotStopTheOthers(run):
     run.refusals[1] = Refused("account_verification_failed", "1")
     _Run(run, 1, 0)

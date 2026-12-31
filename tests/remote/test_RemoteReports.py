@@ -15,6 +15,8 @@ from automaton_commons.i18n.Locale import Locale
 from automaton_commons.remote import RemoteApi
 from automaton_commons.remote.RemoteRuns import RemoteRuns
 from automaton_commons.utils.config.IniFile import IniApply
+from automaton_commons.utils.macros import MacroStack as MacroStackModule
+from automaton_commons.utils.macros.MacroStack import MacroStack, MacroStopped
 from automaton_commons.utils.reporting import ReportCore as ReportModule
 from automaton_commons.utils.reporting.ReportCore import ReportCore
 from automaton_commons.utils.storage.FileHelper import FileHelper
@@ -34,8 +36,13 @@ def shown(runs, monkeypatch):
     return windows
 
 
-def _RunEnding(runs, monkeypatch, report: ReportCore, mode: str = "dailies", runId: str = "run-1") -> None:
+def _RunEnding(runs, monkeypatch, report: ReportCore, mode: str = "dailies", runId: str = "run-1",
+               hiddenRunId: str = "", haltedBy: str = "") -> None:
     def Play(_mode):
+        if hiddenRunId:
+            assert RemoteApi.Handle({"v": 1, "op": "hideReport", "runId": hiddenRunId}) == {"ok": True}
+        if haltedBy:
+            RemoteRuns.MarkHalted(haltedBy)
         RemoteRuns.RecordEnd("completed", "")
         report.EndReport()
 
@@ -65,6 +72,47 @@ def test_TheManagerGetsTheReportWhetherOrNotItsWindowShows(runs, shown, monkeypa
                   {"status": "nothing", "name": "Mail", "detail": ""}],
         "error": None}]}
     json.dumps(reply)
+
+
+@pytest.mark.parametrize(("hiddenRunId", "haltedBy", "windows"),
+                         [("run-1", "", 0), ("another-run", "", 1), ("run-1", "user", 1)])
+def test_AQueuedRunKeepsItsWindowShutUnlessItWasHaltedHere(runs, shown, monkeypatch, hiddenRunId, haltedBy, windows):
+    report = ReportCore()
+    report.AddItem("done", "Coffee")
+    _RunEnding(runs, monkeypatch, report, hiddenRunId=hiddenRunId, haltedBy=haltedBy)
+    assert len(shown) == windows
+    assert [item["name"] for item in _Reports()["reports"][0]["items"]] == ["Coffee"]
+
+
+def test_ALaterRunOpensItsWindowAgain(runs, shown, monkeypatch):
+    for runId, hiddenRunId in (("run-1", "run-1"), ("run-2", "")):
+        report = ReportCore()
+        report.AddItem("done", runId)
+        _RunEnding(runs, monkeypatch, report, runId=runId, hiddenRunId=hiddenRunId)
+    assert [window["items"][0]["name"] for window in shown] == ["run-2"]
+
+
+@pytest.mark.parametrize("tasks", [["Coffee", "Mail"], []])
+def test_AStoppedRunLeavesWhatItHadDoneWithoutAWindow(runs, shown, monkeypatch, tasks):
+    report = ReportCore()
+    monkeypatch.setattr(MacroStackModule, "GlobalReport", report)
+
+    def Dailies():
+        for task in tasks:
+            report.AddItem("done", task)
+        RemoteRuns.MarkHalted("user")
+        raise MacroStopped()
+
+    def Play(_mode):
+        MacroStack.RunMacro("Dailies", Dailies)
+        assert MacroStack.WaitUntilStopped(5000)
+
+    monkeypatch.setattr(RemoteRuns, "_launch", staticmethod(Play))
+    assert Launch("dailies")["ok"]
+    runs.WaitIdle()
+    assert [[item["name"] for item in sent["items"]] for sent in _Reports()["reports"]] == ([tasks] if tasks else [])
+    assert shown == []
+    assert report.message == []
 
 
 def test_AnErrorTravelsWithItsDetails(runs, shown, monkeypatch):

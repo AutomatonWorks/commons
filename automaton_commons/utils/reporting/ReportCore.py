@@ -213,11 +213,27 @@ class ReportCore:
         Logger.Log("-------EndReport:\n" + endMessage, LogLevel.INFO)
         if RemoteRuns.IsRemoteRun() and (len(self.message) > 0):
             RemoteRuns.RecordReport(self.RemoteJson(accountName))
-        if forceShow or showReport:
+        if (forceShow or showReport) and (not RemoteRuns.HidesReport()):
             GuiBridge.Report({**self.Payload(), "account": accountName}, endMessage)
         self.Clear()
         self.ended = True
         RemoteRuns.ReportDone()
+
+    # A stopped macro never reaches EndReport: what it had done so far goes to the manager, with no window here.
+    def RecordStopped(self) -> None:
+        from automaton_commons.i18n.Locale import Locale
+        from automaton_commons.remote.RemoteRuns import RemoteRuns
+
+        if not RemoteRuns.IsRemoteRun():
+            return
+        accountName = self._AccountName()
+        if self.accounts is not None:
+            self.accounts.MergeInto(self)
+            accountName = Locale.Get("report.all_accounts")
+            self.accounts = None
+        if len(self.message) > 0:
+            RemoteRuns.RecordReport(self.RemoteJson(accountName))
+        self.Clear()
 
     # A manager run that could not log into its account still has the previous one as the active account.
     @staticmethod
