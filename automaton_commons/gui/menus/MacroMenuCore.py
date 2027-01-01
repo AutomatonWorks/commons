@@ -13,7 +13,7 @@
   lock        the lock id the macro checks before it starts (the manager warns before running it, see RemoteLocks);
               only combination macros carry one
   lockSetting the account setting that turns that check on, when the macro only checks its lock while it is on
-  notWorking  true when the macro is not finished yet, its menu button is red
+  notWorking  true when the macro is not finished yet, its menu button is red and only there in dev mode
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from automaton_commons.gui.GuiBridge import GuiBridge
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.LibCommon import ActivateGame
 from automaton_commons.screen.window.GameDisplay import GameDisplay
+from automaton_commons.utils.diagnostics.DevMode import DevMode
 from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 
 # @host: the game's config_block(), assigned by the game's main.
@@ -159,7 +160,8 @@ class MacroMenuCore:
                     rowIndex += 1
                     rowSlot = 1
                 isVisible = item.get("visible", lambda: True)
-                if not isVisible():
+                isHiddenUnfinished = item.get("notWorking", False) and (not DevMode.IsEnabled())
+                if isHiddenUnfinished or (not isVisible()):
                     if len(rows) > rowIndex:
                         rows[rowIndex] -= 1
                     continue

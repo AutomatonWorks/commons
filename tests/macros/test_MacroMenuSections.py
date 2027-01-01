@@ -11,6 +11,7 @@ from automaton_commons.gui.menus.AccountSelectorCore import AccountSelectorCore
 from automaton_commons.gui.menus.MacroMenuCore import MacroMenuCore
 from automaton_commons.gui.overlay.StatusOverlay import StatusOverlay
 from automaton_commons.screen.window.GameDisplay import GameDisplay
+from automaton_commons.utils.diagnostics.DevMode import DevMode
 
 
 def _Menu(shown: int, total: int):
@@ -35,14 +36,20 @@ def test_BalancedSectionEvensOutItsShownButtons(shown, rows):
     assert len(section["items"]) == shown
 
 
-def test_OnlyAnUnfinishedMacroIsSentAsNotWorking():
+@pytest.mark.parametrize(("dev", "shown", "rows"), [
+    (True, [("mail", False), ("farm", True), ("all", True)], [2, 1]), (False, [("mail", False)], [1])])
+def test_UnfinishedMacrosAreMarkedAndOnlyThereInDevMode(monkeypatch, dev, shown, rows):
     class Menu(MacroMenuCore):
         @classmethod
         def Sections(cls) -> list[dict]:
-            return [{"title": "Combo", "cols": 2, "items": [
-                {"id": "mail", "run": lambda: None}, {"id": "farm", "run": lambda: None, "notWorking": True}]}]
+            return [{"title": "Combo", "cols": 2, "rows": [2, 1], "items": [
+                {"id": "mail", "run": lambda: None}, {"id": "farm", "run": lambda: None, "notWorking": True},
+                {"id": "all", "run": lambda: None, "notWorking": True}]}]
 
-    assert [item["id"] for item in Menu._SectionsJson()[0]["items"] if "notWorking" in item] == ["farm"]
+    monkeypatch.setattr(DevMode, "IsEnabled", staticmethod(lambda: dev))
+    section = Menu._SectionsJson()[0]
+    assert [(item["id"], "notWorking" in item) for item in section["items"]] == shown
+    assert section["rows"] == rows
 
 
 def test_AGameCanLeaveTheAccountSwitcherOut(monkeypatch):

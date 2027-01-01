@@ -8,7 +8,7 @@ Per game: key -> {label, tip, needsStage?, endsInGame?, needsGui?, lock?, lockSe
   needsGui    the mode opens a window first, so the manager neither lists nor starts it
   lock        the lock id the mode checks before it starts (the manager warns before running it, see RemoteLocks)
   lockSetting the account setting that turns that check on, when the mode only checks its lock while it is on
-  notWorking  the mode is not finished yet, its launch menu button is red
+  notWorking  the mode is not finished yet, its launch menu button is red and only there in dev mode
 """
 
 from __future__ import annotations
