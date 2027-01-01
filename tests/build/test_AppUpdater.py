@@ -183,6 +183,22 @@ def test_AHandCheckFindsTheNewerReleaseAndShowsTheStrip(updater):
     assert updater["toasts"] == []
 
 
+def _CheckButton(state) -> str:
+    return state["sent"][-1][1]["update_button"]
+
+
+def test_AHandCheckOffersTheUpdateOnlyWhenThereIsOneToInstall(updater, monkeypatch):
+    AppUpdater.CheckByHand()
+    assert _CheckButton(updater) == "Update"
+    monkeypatch.setattr(AppUpdater, "_state", AppUpdaterModule.DOWNLOADING)
+    AppUpdater.CheckByHand()
+    assert _CheckButton(updater) == ""
+    monkeypatch.setattr(AppUpdater, "_state", AppUpdaterModule.IDLE)
+    updater["latest"] = RUNNING
+    AppUpdater.CheckByHand()
+    assert _CheckButton(updater) == ""
+
+
 def test_AHandCheckSaysItIsUpToDate(updater):
     updater["latest"] = RUNNING
     AppUpdater.CheckByHand()

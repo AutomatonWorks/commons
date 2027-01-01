@@ -1,5 +1,5 @@
 """The automaton exe's own update: a newer release is looked up once per hand-started launch, announced with a tray
-toast and a strip in the launch and macro menus (automaton_gui.screens.UpdateNotice), and installed on the strip's
+toast and a strip in the launch and macro menus (automaton_gui.screens.UpdateNotice), and installed on an
 Update click: download, swap the exe (ExeSwap), restart into it.
 
 Unattended runs never see any of it. LaunchFlow.Decide calls CheckOnLaunch only after every remote branch returned
@@ -8,7 +8,7 @@ command-line run on its own too. Nothing installs without the click, and the ins
 manager run is active, both on the click and again right before the swap. Only the built exe updates itself.
 
 Help > Check for updates (the update_check notification) looks again at any time and answers with one line the GUI
-shows in a notice (update_check_result); a newer release also shows the strip."""
+shows in a notice (update_check_result); a newer release also shows the strip and gives the notice an Update button."""
 
 from __future__ import annotations
 
@@ -87,6 +87,7 @@ class AppUpdater:
 
     @classmethod
     def _CheckByHand(cls) -> None:
+        updateButton = ""
         try:
             release = cls._NewerRelease()
         except (OSError, ValueError) as error:
@@ -97,13 +98,18 @@ class AppUpdater:
             else:
                 cls._Found(release)
                 text, version = Locale.Get("update.available"), release.version
+                with cls._lock:
+                    downloading = (cls._state == DOWNLOADING)
+                if not downloading:
+                    updateButton = Locale.Get("update.button")
             text = text.replace("{app}", FileHelperModule.App.name).replace("{version}", version)
-        cls._SendCheckResult(text)
+        cls._SendCheckResult(text, updateButton)
 
     @staticmethod
-    def _SendCheckResult(text: str) -> None:
+    def _SendCheckResult(text: str, updateButton: str = "") -> None:
         # the strings give the notice's OK button its label
-        GuiBridge.Send(CHECK_RESULT_MESSAGE, {"text": text, "strings": GuiBridge.Strings()})
+        GuiBridge.Send(CHECK_RESULT_MESSAGE, {"text": text, "update_button": updateButton,
+                                              "strings": GuiBridge.Strings()})
 
     @staticmethod
     def _NewerRelease() -> Release | None:
@@ -124,7 +130,7 @@ class AppUpdater:
 
     @classmethod
     def Install(cls) -> None:
-        """The strip's Update click: starts the download unless something is running."""
+        """An Update click: starts the download unless something is running."""
         with cls._lock:
             release = cls._release
             if (release is None) or (cls._state == DOWNLOADING):
