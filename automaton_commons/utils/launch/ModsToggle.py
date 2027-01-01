@@ -29,7 +29,7 @@ from automaton_commons.utils.diagnostics.Logger import Logger, LogLevel
 from automaton_commons.utils.launch.XxmiLaunchOptions import XxmiLaunchOptions
 from automaton_commons.utils.storage import FileHelper as FileHelperModule
 from automaton_commons.utils.storage.FileHelper import FileHelper
-from yorha import Run, SetTimer, Sleep, TickCount, WinActivate
+from yorha import Run, SetTimer, SetTimerOnOwnThread, Sleep, TickCount, WinActivate
 
 _KEY_NAMES = {"esc": "ESCAPE", "enter": "RETURN", "pgup": "PRIOR", "pgdn": "NEXT", "ins": "INSERT", "del": "DELETE",
               "backspace": "BACK"}
@@ -68,7 +68,8 @@ class ModsToggle:
 
     _importer = ""
     _modsOff = False
-    _toggleId = 0
+    _target = 0
+    _retriesLeft = 0
     _expected = ""
     _expectedAt = 0
     _stateStamp = ""
@@ -206,19 +207,23 @@ class ModsToggle:
     @classmethod
     def _Toggle(cls, target: int, retriesLeft: int) -> None:
         from automaton_commons.LibCommon import ActivateGame
-        cls._toggleId += 1
-        toggleId = cls._toggleId
+        cls._target = target
+        cls._retriesLeft = retriesLeft
         cls._expected = target
         cls._expectedAt = TickCount()
         ActivateGame()
         cls._SendToggle()
-        SetTimer(lambda: cls._Verify(toggleId, target, retriesLeft), -cls.SETTLE_MS)
+        # a macro that starts meanwhile clears the macro timers, and a missed press would never be retried
+        SetTimerOnOwnThread(cls._Verify, -cls.SETTLE_MS, "mods-toggle")
 
     @classmethod
-    def _Verify(cls, toggleId: int, target: int, retriesLeft: int) -> None:
+    def _Verify(cls) -> None:
         with cls._lock:
-            if toggleId != cls._toggleId:
+            # a newer press came while this check waited for the lock, and has its own
+            if (TickCount() - cls._expectedAt) < cls.SETTLE_MS:
                 return
+            target = cls._target
+            retriesLeft = cls._retriesLeft
             if cls._State() == target:
                 Logger.Log(f"Mods {'enabled' if target else 'disabled'} through {cls._Binding()['migoto']}", LogLevel.DEBUG)
                 return
